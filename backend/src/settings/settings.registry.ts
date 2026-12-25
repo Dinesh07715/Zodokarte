@@ -73,6 +73,9 @@ export const SETTINGS = {
   'catering.maxBookingsPerSlot': define(false, z.int().positive().nullable(), null),
   'catering.maxGuestsPerSlot': define(false, guests.nullable(), null),
 
+  /** Farthest road distance for events. null: no limit is set, so staff check each address before confirming. */
+  'catering.maxDistanceKm': define(false, z.number().positive().max(5000).nullable(), null),
+
   /** The owner's switch. Ordering also needs what ordering-gate.service.ts lists. */
   'snacks.onlineOrderingEnabled': define(false, z.boolean(), false),
   'snacks.cancellationPolicy': define(true, z.string().trim().min(1).max(5000).nullable(), null),
@@ -96,6 +99,8 @@ export const SETTINGS = {
   'legal.terms': define(true, z.string().trim().min(1).max(50_000).nullable(), null),
   /** The owner's switch. It also needs a payment provider: see payment-rules.ts. */
   'payments.onlineEnabled': define(false, z.boolean(), false),
+  /** How to pay when online payment is off, such as a UPI ID. Shown only to customers with something to pay. */
+  'payments.instructions': define(false, z.string().trim().min(1).max(2000).nullable(), null),
   /** true: staff look at a booking request before asking for the advance. false: customers pay it straight away. */
   'payments.reviewBookingsFirst': define(false, z.boolean(), true),
   /** Hours a customer has for the advance once staff ask for it. null: no limit, staff decide. */

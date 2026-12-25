@@ -17,7 +17,7 @@ Each phase ends with builds, lint and tests passing, and this file updated.
 
 ## Before online booking can open
 
-The API keeps booking closed, and `/admin/settings` shows **Pending configuration**, until every item below exists. `/catering/book` offers WhatsApp meanwhile.
+The API keeps booking closed, and `/admin/settings` shows **Pending configuration**, until every item below exists. `/catering/book` offers an enquiry form and WhatsApp meanwhile.
 
 | Needed | Where it goes | Now |
 |---|---|---|
@@ -107,6 +107,8 @@ Decisions still open:
 
 - How long to hold unpaid snacks (30 minutes) and how many hours customers get for the advance.
 - Whether you review bookings before customers pay.
+- How far you travel for events ("Farthest event" under Admin, Settings). While it is empty, no address is refused online and you check each one yourself.
+- How customers pay while online payment is off ("How to pay without online payment" under Admin, Settings).
 - Refund amounts for each kind of cancellation.
 - WhatsApp needs customers to agree to messages. The forms say the number is used for them; your privacy policy should say so too.
 

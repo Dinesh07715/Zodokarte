@@ -5,7 +5,7 @@ import Link from "next/link";
 import { use, useState } from "react";
 import { ErrorNotice, Loading } from "@/components/form";
 import { TextLink } from "@/components/section";
-import { STATUS_NAMES, SLOT_NAMES, type BookingStatus } from "@/features/booking/api";
+import { EVENT_TYPE_NAMES, STATUS_NAMES, SLOT_NAMES, type BookingStatus } from "@/features/booking/api";
 import { BookingDetails } from "@/features/booking/booking-details";
 import { request } from "@/lib/browser-api";
 import { longDate, mapLink, phoneNumber, rupees } from "@/lib/format";
@@ -32,7 +32,7 @@ export function BookingsPage() {
                 {longDate(b.eventDate)}
               </Link>
               <p>
-                {SLOT_NAMES[b.slot]}, {b.guestCount} guests
+                {b.eventType && `${EVENT_TYPE_NAMES[b.eventType]}, `}{SLOT_NAMES[b.slot]}, {b.guestCount} guests
               </p>
             </div>
             <div>

@@ -10,11 +10,11 @@ import { PageHeader, TextLink } from "@/components/section";
 import { AccountNav, CancelButton, CustomerOnly, OtherNumberHint } from "@/features/auth/customer-only";
 import { SignOutButton } from "@/features/auth/login-page";
 import { ContactButtons } from "@/features/contact/contact-buttons";
-import { PaymentPanel } from "@/features/payments/payment-panel";
 import { request, RequestError } from "@/lib/browser-api";
 import { longDate, rupees } from "@/lib/format";
 import { booking, bookingSummary, SLOT_NAMES, STATUS_NAMES, type BookingStatus } from "./api";
 import { BookingDetails } from "./booking-details";
+import { BookingPayment } from "./booking-payment";
 
 export const MyBookings = () => (
   <CustomerOnly path="/my-bookings">
@@ -114,7 +114,7 @@ function BookingView({ number }: { number: string }) {
         </p>
       </PageHeader>
       <div className="container-page space-y-10 pb-20">
-        <PaymentPanel reference={query.data.bookingNumber} contact={query.data.contact} queryKey={queryKey} />
+        <BookingPayment booking={query.data} queryKey={queryKey} />
         <BookingDetails booking={query.data} />
         <section className="border-t border-line pt-6">
           <h2 className="mb-4 text-2xl text-green">Questions about this booking?</h2>

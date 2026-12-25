@@ -27,6 +27,7 @@ export class DueResponse extends PaymentAvailabilityResponse {
   @ApiProperty({ enum: PaymentPurpose, nullable: true, description: 'null: nothing to pay now' }) purpose!: PaymentPurpose | null;
   @ApiProperty({ type: String, nullable: true }) amount!: string | null;
   @ApiProperty({ type: String, nullable: true, description: 'Unpaid after this, the booking or order is cancelled' }) deadline!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: "The owner's own words on how to pay without online payment" }) instructions!: string | null;
 }
 export class PaymentRequestResponse {
   @ApiProperty() id!: string;

@@ -5,7 +5,7 @@ For the owner and staff. Everything here is done at **your-website/admin**, on a
 ## Every day
 
 1. **Dashboard** shows what waits for you. The bell shows the same on every page.
-2. **Bookings:** open each new request, then confirm it or ask for the advance. Confirm only what you can cook: a confirmation is a promise, and the customer gets a message.
+2. **Bookings:** open each new request, then confirm it or ask for the advance. Check the address too, unless you have set "Farthest event" under **Settings**. Confirm only what you can cook: a confirmation is a promise, and the customer gets a message.
 3. **Snack orders:** accept, pack, send, mark as delivered. The customer can follow each step.
 4. **Callbacks:** call back at the time the customer chose, then mark it as done.
 5. **Daily menu:** choose today's dishes and publish. When something runs out, mark it as sold out.
@@ -29,6 +29,7 @@ Changes show on the website at once. They never alter bookings and orders alread
 ## Good habits
 
 - Give each person their own account. Use **Staff** for those who only handle orders, and remove accounts when people leave.
+- While online payment is off, customers with something to pay see the text under **Settings**, "How to pay without online payment". If it is empty, they read that you will contact them.
 - Record cash and bank transfers under **Payments** on the booking or order. Otherwise the balance and the reports are wrong.
 - Never ask a customer for their sign-in code or card details.
 - To close for a while, switch off booking and snack ordering under **Settings**. The website stays up and offers WhatsApp instead.

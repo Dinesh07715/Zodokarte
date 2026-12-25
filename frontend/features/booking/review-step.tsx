@@ -1,0 +1,139 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { Button, Checkbox, ErrorNotice, Loading } from "@/components/form";
+import { useSession } from "@/features/auth/api";
+import { OtpForm } from "@/features/auth/otp-form";
+import { plainTime } from "@/features/contact/hours";
+import { usePaymentStatus } from "@/features/payments/api";
+import { longDate, rupees } from "@/lib/format";
+import { EVENT_TYPE_NAMES, SLOT_NAMES, type Quote } from "./api";
+import { needsList, venueText } from "./booking-details";
+import type { BookableMenu, BookingRules } from "./booking-wizard";
+import type { CheckedEvent } from "./event-form";
+import { PriceSummary } from "./price-summary";
+
+interface ReviewProps {
+  event: CheckedEvent;
+  menu: BookableMenu;
+  price: Quote;
+  policy: string | null;
+  windows: BookingRules["windows"];
+  busy: boolean;
+  onEditEvent: () => void;
+  onEditMenu: () => void;
+  onConfirm: () => void;
+  children: ReactNode;
+}
+
+/** Everything once more before it is sent. */
+export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price, policy, windows, busy, onEditEvent, onEditMenu, onConfirm, children }: ReviewProps) {
+  const session = useSession();
+  const payment = usePaymentStatus();
+  const [isAccepted, setIsAccepted] = useState(false);
+  const [isAsked, setIsAsked] = useState(false);
+  const { contact, venue, needs, guestCount } = payload;
+  const requests = needsList(needs);
+  const user = session.data?.user;
+  const window = windows[payload.slot];
+  const paysNext = payment.data?.isAvailable && !payment.data.reviewBookingsFirst;
+  const rows = [
+    ["Event", EVENT_TYPE_NAMES[payload.eventType]],
+    ["Event date", longDate(payload.eventDate)],
+    ["Delivery", [SLOT_NAMES[payload.slot], window && `${plainTime(window.start)} to ${plainTime(window.end)}`].filter(Boolean).join(", ")],
+    ["Guests", String(guestCount)],
+    ["Deliver to", venueText(venue)],
+    ["Contact", [contact.name, contact.email].filter(Boolean).join(", ")],
+    ...(requests.length > 0 ? [["Requests", requests.join(". ")]] : []),
+  ];
+  return (
+    <div className="grid items-start gap-10 lg:grid-cols-[1.3fr_1fr]">
+      <section aria-labelledby="summary-title" className="space-y-6 rounded-lg border border-line bg-white p-6">
+        <h3 id="summary-title" className="text-2xl text-green">Order summary</h3>
+        <dl className="grid grid-cols-[6.5rem_1fr] gap-x-6 gap-y-3">
+          {rows.map(([name, value]) => (
+            <div key={name} className="contents">
+              <dt className="text-muted">{name}</dt>
+              <dd className="text-right font-medium [overflow-wrap:anywhere]">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        {!isDeliveryChecked && <p className="text-muted">We check that we can deliver to this address before we confirm.</p>}
+        <Button variant="secondary" onClick={onEditEvent}>
+          Change event details
+        </Button>
+        <div className="border-t border-line pt-6">
+          <h3 className="text-xl text-green">{menu.name}</h3>
+          {menu.description && <p className="mt-1 text-muted">{menu.description}</p>}
+          <h4 className="mt-3 font-semibold">Dishes included</h4>
+          <ul className="mt-1 mb-5 list-disc pl-5 marker:text-terracotta sm:columns-2">
+            {price.dishes.map((dish) => (
+              <li key={dish}>{dish}</li>
+            ))}
+          </ul>
+          <Button variant="secondary" onClick={onEditMenu}>
+            Change menu
+          </Button>
+        </div>
+        <div className="space-y-4 border-t border-line pt-6">
+          <PriceSummary price={price} guestCount={guestCount} />
+          <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-2">
+            <dt>Balance</dt>
+            <dd className="text-right">{rupees(price.balanceAmount)}</dd>
+            <dt>Taxes</dt>
+            <dd className="text-right">Included in the price</dd>
+            <dt>Delivery</dt>
+            <dd className="text-right">Arranged after booking</dd>
+          </dl>
+        </div>
+      </section>
+      <section aria-labelledby="confirm-title" className="space-y-6 rounded-lg bg-sand p-6 lg:sticky lg:top-24">
+        <div>
+          <h3 id="confirm-title" className="text-2xl text-green">{paysNext ? "Payment comes next" : "Nothing to pay now"}</h3>
+          <p className="mt-2">
+            {paysNext
+              ? `You pay the advance on the next page. We hold your date for ${payment.data?.holdMinutes} minutes until then.`
+              : payment.data?.isAvailable
+                ? "Once we have checked your request, you can pay the advance on this website."
+                : "We check your request and contact you about the advance."}
+          </p>
+        </div>
+        <p>
+          We contact you on <strong className="font-semibold">{contact.phone}</strong>.
+        </p>
+        {session.isPending && <Loading />}
+        <ErrorNotice error={session.error} />
+        {session.data &&
+          (!user ? (
+            <>
+              <p>Confirm your mobile number with a code, so that you can follow your booking.</p>
+              <OtpForm initialPhone={contact.phone} />
+            </>
+          ) : user.role !== "CUSTOMER" ? (
+            <p>You are signed in as staff. Sign out of the admin area to book as a customer.</p>
+          ) : policy ? (
+            <>
+              <div>
+                <h4 className="font-semibold">Cancellation policy</h4>
+                <p className="mt-1 whitespace-pre-line">{policy}</p>
+                <Checkbox label="I accept the cancellation policy" checked={isAccepted} error={isAsked && !isAccepted ? "Please accept the cancellation policy." : undefined} onChange={(e) => setIsAccepted(e.target.checked)} />
+              </div>
+              <Button
+                busy={busy}
+                onClick={() => {
+                  setIsAsked(true);
+                  if (isAccepted) onConfirm();
+                }}
+              >
+                Confirm booking
+              </Button>
+              <p className="text-muted">Your date is reserved once you confirm. We then check your request.</p>
+            </>
+          ) : (
+            <p>The cancellation policy is being updated. Please reload this page in a minute.</p>
+          ))}
+        {children}
+      </section>
+    </div>
+  );
+}

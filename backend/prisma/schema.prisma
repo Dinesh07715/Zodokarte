@@ -371,6 +371,16 @@ model BookingAvailability {
   @@map("booking_availability")
 }
 
+/// What is being celebrated. Staff plan by it; it changes neither price nor capacity.
+enum EventType {
+  WEDDING
+  HOUSE_WARMING
+  BIRTHDAY
+  OFFICE
+  FESTIVAL
+  OTHER
+}
+
 model Booking {
   id             String        @id @default(uuid(7)) @db.Uuid
   bookingNumber  String        @unique @map("booking_number")
@@ -379,13 +389,15 @@ model Booking {
   /// Client-generated; a repeated submit returns the first booking.
   idempotencyKey String        @map("idempotency_key")
 
-  availabilityId String   @map("availability_id") @db.Uuid
-  eventDate      DateTime @map("event_date") @db.Date
+  availabilityId String     @map("availability_id") @db.Uuid
+  eventDate      DateTime   @map("event_date") @db.Date
   slot           MealSlot
   /// Delivery window as an instant; the advance-notice rule is measured against it.
-  eventStartsAt  DateTime @map("event_starts_at") @db.Timestamptz(3)
-  eventEndsAt    DateTime @map("event_ends_at") @db.Timestamptz(3)
-  guestCount     Int      @map("guest_count")
+  eventStartsAt  DateTime   @map("event_starts_at") @db.Timestamptz(3)
+  eventEndsAt    DateTime   @map("event_ends_at") @db.Timestamptz(3)
+  guestCount     Int        @map("guest_count")
+  /// null: booked before this was asked.
+  eventType      EventType? @map("event_type")
 
   contactName  String   @map("contact_name")
   contactPhone String   @map("contact_phone")

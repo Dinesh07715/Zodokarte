@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEMO_MENU, loadDemoData } from '../prisma/demo-data.js';
-import type { BookingResponse, DayResponse } from '../src/bookings/bookings.dto.js';
+import { DEMO_MENU, demoPincodes, loadDemoData } from '../prisma/demo-data.js';
+import type { BookingResponse, DayResponse, QuoteResponse } from '../src/bookings/bookings.dto.js';
 import type { CustomizationResponse } from '../src/catering/catering.responses.js';
 import { addDays, businessDay } from '../src/common/business-time.js';
 import { OtpSender } from '../src/auth/otp-sender.js';
@@ -38,6 +38,7 @@ const request = (overrides: object = {}) => ({
   addonIds: [] as string[],
   eventDate: DATE,
   slot: 'LUNCH',
+  eventType: 'WEDDING',
   contact: { name: 'Test Customer', phone: '9000000001', email: '' },
   venue: { addressLine: '1 Test Street', city: 'Hyderabad', pincode: '500050' },
   needs: { lessSpice: true, jainFood: false, hasLiftAccess: true, floorNumber: '3' },
@@ -57,11 +58,13 @@ describe('the complete journey', () => {
 
     // 120 guests × (₹290 + ₹15 swap) + ₹1,500 flat extra = ₹38,100; a 25% advance is ₹9,525.
     const choice = { menuSlug: DEMO_MENU, guestCount: 120, swapOptionIds: [options.swap], addonIds: [options.addon] };
-    const quote = (await t.agent().post('/api/v1/bookings/quote').send(choice).expect(200)).body as Record<string, string>;
+    const quote = (await t.agent().post('/api/v1/bookings/quote').send(choice).expect(200)).body as QuoteResponse;
     expect(quote).toMatchObject({ pricePerPerson: '305.00', additionalCharges: '1500.00', totalAmount: '38100.00', advanceAmount: '9525.00', balanceAmount: '28575.00' });
+    expect(quote.dishes).toContain('Guthuvankaya Curry');
+    expect(quote.dishes).not.toContain('Veg Curry');
 
     const booking = await book({ ...choice, expectedTotal: quote.totalAmount });
-    expect(booking).toMatchObject({ status: 'PENDING', canCancel: true, amountPaid: '0.00', needs: { lessSpice: true, floorNumber: '3' } });
+    expect(booking).toMatchObject({ status: 'PENDING', eventType: 'WEDDING', canCancel: true, amountPaid: '0.00', needs: { lessSpice: true, floorNumber: '3' } });
     expect(booking.bookingNumber).toMatch(/^ZB-[2-9A-HJ-NP-Z]{8}$/);
     const dishes = booking.courses.flatMap((c) => c.dishes);
     expect(dishes).toContain('Guthuvankaya Curry');
@@ -131,6 +134,63 @@ describe('capacity', () => {
   });
 });
 
+describe('checking an event before choosing a menu', () => {
+  const event = (overrides: object = {}) => ({ eventDate: DATE, slot: 'LUNCH', guestCount: 50, pincode: demoPincodes.local, ...overrides });
+  const check = (overrides: object = {}) => t.agent().post('/api/v1/bookings/check').send(event(overrides));
+
+  it('says yes to an event that can be booked, without reserving anything', async () => {
+    expect((await check().expect(200)).body).toEqual({ isDeliveryChecked: false });
+    expect(await ledger()).toBeNull();
+  });
+
+  it.each([
+    ['too few guests', { guestCount: 9 }, 422, 'TOO_FEW_GUESTS'],
+    ['too many guests', { guestCount: 201 }, 422, 'TOO_MANY_GUESTS'],
+    ['too little notice', { eventDate: addDays(businessDay('Asia/Kolkata'), 1) }, 409, 'SLOT_TOO_SOON'],
+    ['a date beyond the calendar', { eventDate: addDays(DATE, 400) }, 409, 'SLOT_TOO_FAR'],
+    ['an invalid PIN code', { pincode: '012345' }, 400, 'VALIDATION_FAILED'],
+  ])('explains %s', async (_name, overrides, status, code) => {
+    expect(refused((await check(overrides).expect(status)).body)).toBe(code);
+  });
+
+  it('sees dates that are full or closed', async () => {
+    await setting('catering.maxGuestsPerSlot', 80);
+    await book();
+    expect(refused((await check().expect(409)).body)).toBe('SLOT_FULL');
+    await check({ guestCount: 30 }).expect(200);
+    const admin = await t.signInStaff('ADMIN');
+    await admin.put(`/api/v1/admin/availability/${DATE}/LUNCH`).send({ isBlocked: true, isHoliday: false, maxBookings: null, maxGuests: null }).expect(200);
+    expect(refused((await check({ guestCount: 30 }).expect(409)).body)).toBe('SLOT_CLOSED');
+  });
+
+  it('keeps to the distance the owner has set, also when booking', async () => {
+    const admin = await t.signInStaff('ADMIN');
+    const limit = (km: number | null) => admin.patch('/api/v1/admin/settings').send({ values: { 'catering.maxDistanceKm': km } });
+    await limit(-1).expect(400);
+    await limit(30).expect(200);
+    const at = (pincode: string) => ({ venue: { addressLine: '1 Test Street', city: 'Test', pincode } });
+    expect((await check().expect(200)).body).toEqual({ isDeliveryChecked: true });
+    const far = await check({ pincode: demoPincodes.regional }).expect(422);
+    expect(refused(far.body)).toBe('OUTSIDE_SERVICE_AREA');
+    expect(far.text).toContain('150 km by road, and we travel up to 30 km');
+    expect(refused((await check({ pincode: '110001' }).expect(422)).body)).toBe('DISTANCE_UNKNOWN');
+    expect(refused(await book(at(demoPincodes.regional), 422))).toBe('OUTSIDE_SERVICE_AREA');
+    expect(await t.prisma.booking.count()).toBe(0);
+
+    // A repeated submission still finds its booking after the limit has shrunk.
+    const body = request(at(demoPincodes.local));
+    const first = (await customer.post('/api/v1/bookings').send(body).expect(201)).body as BookingResponse;
+    await limit(5).expect(200);
+    expect((await customer.post('/api/v1/bookings').send(body).expect(201)).body).toMatchObject({ bookingNumber: first.bookingNumber });
+    await limit(null).expect(200);
+  });
+
+  it('is closed together with booking', async () => {
+    await setting('catering.onlineBookingEnabled', false);
+    expect(refused((await check().expect(409)).body)).toBe('BOOKING_CLOSED');
+  });
+});
+
 describe('rules checked on the server', () => {
   it.each([
     ['too few guests', { guestCount: 9, expectedTotal: '2160.00' }, 422, 'TOO_FEW_GUESTS'],
@@ -141,6 +201,8 @@ describe('rules checked on the server', () => {
     ['a date beyond the calendar', { eventDate: addDays(DATE, 400) }, 409, 'SLOT_TOO_FAR'],
     ['a date that does not exist', { eventDate: '2027-02-30' }, 400, 'VALIDATION_FAILED'],
     ['an unknown menu', { menuSlug: 'nope' }, 422, 'MENU_UNAVAILABLE'],
+    ['no event type', { eventType: undefined }, 400, 'VALIDATION_FAILED'],
+    ['an unknown event type', { eventType: 'PARTY' }, 400, 'VALIDATION_FAILED'],
     ['the policy not accepted', { acceptedPolicy: false }, 400, 'VALIDATION_FAILED'],
     ['a price sent by the browser', { totalAmount: '1.00' }, 400, 'VALIDATION_FAILED'],
     ['a missing address', { venue: undefined }, 400, 'VALIDATION_FAILED'],
@@ -257,5 +319,25 @@ describe('pending configuration', () => {
     const swapId = after.items.flatMap((i) => i.swaps)[0]!.id;
     await admin.delete(`${path}/swaps/${swapId}`).expect(200);
     await admin.patch(path).send({ isCustomizable: false, customizationMinGuests: null }).expect(200);
+  });
+});
+
+describe('without a payment provider', () => {
+  it('takes the booking, says how to pay instead, and never pretends that money arrived', async () => {
+    const closed = await startApp({ PAYMENT_PROVIDER: 'none' });
+    try {
+      const guest = await closed.signInCustomer('+919000000003');
+      const { bookingNumber } = (await guest.post('/api/v1/bookings').send(request()).expect(201)).body as BookingResponse;
+      const admin = await closed.signInStaff('ADMIN');
+      await admin.patch('/api/v1/admin/settings').send({ values: { 'payments.instructions': 'Test instructions' } }).expect(200);
+      await admin.patch(`/api/v1/admin/bookings/${bookingNumber}/status`).send({ status: 'AWAITING_PAYMENT' }).expect(200);
+      const due = await guest.get(`/api/v1/payments/due?reference=${bookingNumber}`).expect(200);
+      expect(due.body).toMatchObject({ isAvailable: false, purpose: 'BOOKING_ADVANCE', amount: '3000.00', instructions: 'Test instructions' });
+      expect(refused((await guest.post('/api/v1/payments').send({ reference: bookingNumber }).expect(409)).body)).toBe('PAYMENT_CLOSED');
+      expect((await guest.get(`/api/v1/bookings/${bookingNumber}`)).body).toMatchObject({ status: 'AWAITING_PAYMENT', amountPaid: '0.00' });
+      await admin.patch('/api/v1/admin/settings').send({ values: { 'payments.instructions': null } }).expect(200);
+    } finally {
+      await closed.app.close();
+    }
   });
 });

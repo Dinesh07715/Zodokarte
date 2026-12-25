@@ -4,6 +4,10 @@ export const SLOTS = ["LUNCH", "DINNER"] as const;
 export type Slot = (typeof SLOTS)[number];
 export const SLOT_NAMES: Record<Slot, string> = { LUNCH: "Lunch", DINNER: "Dinner" };
 
+export const EVENT_TYPES = ["WEDDING", "HOUSE_WARMING", "BIRTHDAY", "OFFICE", "FESTIVAL", "OTHER"] as const;
+export type EventType = (typeof EVENT_TYPES)[number];
+export const EVENT_TYPE_NAMES: Record<EventType, string> = { WEDDING: "Wedding", HOUSE_WARMING: "House-warming", BIRTHDAY: "Birthday", OFFICE: "Office event", FESTIVAL: "Festival or puja", OTHER: "Other event" };
+
 export const STATUSES = ["PENDING", "AWAITING_PAYMENT", "CONFIRMED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"] as const;
 const status = z.enum(STATUSES);
 export type BookingStatus = z.output<typeof status>;
@@ -18,6 +22,9 @@ export const STATUS_NAMES: Record<BookingStatus, string> = {
 };
 
 export const bookingWindow = z.object({ isOpen: z.boolean(), today: z.iso.date() });
+
+/** `isDeliveryChecked: false`: the owner set no distance limit, so staff look at the address. */
+export const eventCheck = z.object({ isDeliveryChecked: z.boolean() });
 
 const slotStatus = z.enum(["AVAILABLE", "FULL", "CLOSED", "TOO_SOON", "TOO_FAR", "NOT_OFFERED"]);
 export type SlotStatus = z.output<typeof slotStatus>;
@@ -48,7 +55,8 @@ const price = z.object({
   ),
 });
 export type Price = z.output<typeof price>;
-export const quote = price.extend({ balanceAmount: z.string() });
+export const quote = price.extend({ balanceAmount: z.string(), dishes: z.array(z.string()).default([]) });
+export type Quote = z.output<typeof quote>;
 
 export const bookingSummary = z.object({
   bookingNumber: z.string(),
@@ -56,6 +64,8 @@ export const bookingSummary = z.object({
   eventDate: z.iso.date(),
   slot: z.enum(SLOTS),
   guestCount: z.number(),
+  /** null: booked before this was asked. */
+  eventType: z.enum(EVENT_TYPES).nullable().default(null),
   menuName: z.string(),
   totalAmount: z.string(),
 });

@@ -7,9 +7,9 @@ import { request, send } from "@/lib/browser-api";
 import { otpSent, useRefreshSession } from "./api";
 
 /** Mobile number, then code. */
-export function OtpForm({ onSignedIn }: { onSignedIn?: () => void }) {
+export function OtpForm({ onSignedIn, initialPhone = "" }: { onSignedIn?: () => void; initialPhone?: string }) {
   const refreshSession = useRefreshSession();
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState(initialPhone);
   const [code, setCode] = useState("");
   const [wait, setWait] = useState(0);
 

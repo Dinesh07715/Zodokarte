@@ -14,7 +14,7 @@ export const PAYMENT_STATUS_NAMES: Record<(typeof PAYMENT_STATUSES)[number], str
 };
 
 const availability = z.object({ isAvailable: z.boolean(), mode: z.enum(["LIVE", "TEST", "SIMULATED"]), holdMinutes: z.number(), reviewBookingsFirst: z.boolean() });
-const due = availability.extend({ purpose: z.enum(PURPOSES).nullable(), amount: z.string().nullable(), deadline: z.string().nullable() });
+const due = availability.extend({ purpose: z.enum(PURPOSES).nullable(), amount: z.string().nullable(), deadline: z.string().nullable(), instructions: z.string().nullable().default(null) });
 export type Due = z.output<typeof due>;
 
 export const paymentRequest = z.object({

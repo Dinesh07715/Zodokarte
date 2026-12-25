@@ -31,11 +31,13 @@ test("every internal link leads somewhere", async ({ request }) => {
   expect(seen.size).toBeGreaterThan(20);
 });
 
-test("while online booking is closed, the chosen menu goes into a WhatsApp message", async ({ page }) => {
+test("while online booking is closed, the chosen menu goes into an enquiry or a WhatsApp message", async ({ page }) => {
   await page.route("**/api/v1/bookings/window", (route) => route.fulfill({ json: { isOpen: false, today: "2026-12-25" } }));
   await page.goto("/catering/bagara-special");
   await page.getByRole("link", { name: "Book this menu" }).click();
   await expect(page.getByRole("link", { name: "Send details on WhatsApp" })).toHaveAttribute("href", /Menu%3A%20Bagara%20Special/);
+  await page.getByRole("button", { name: "Send a booking enquiry" }).click();
+  await expect(page.getByRole("dialog").getByLabel("Message (optional)")).toHaveValue(/^Menu: Bagara Special\n/);
 });
 
 test("unknown addresses say so and stay out of search results", async ({ page }) => {
