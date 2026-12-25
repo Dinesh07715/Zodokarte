@@ -14,6 +14,7 @@ PostgreSQL 16 through Prisma. The schema is `backend/prisma/schema.prisma`; its 
 
 ## Rules worth knowing
 
+- A customer has a verified phone number, a Google account (`google_subject`) or both. Staff never have a Google account.
 - **Role is an enum, not a table.** Permissions are enforced in code, so a new role needs code anyway.
 - **Snapshots.** Bookings and orders copy names, prices, address and policy at purchase time.
 - **Balance is not stored.** It is `total_amount - amount_paid`.

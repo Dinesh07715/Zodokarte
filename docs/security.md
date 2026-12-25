@@ -5,7 +5,9 @@ How the brief's requirements are met, what the Phase 8 review changed, and what 
 | Requirement | How |
 |---|---|
 | Customer sign-in | Six-digit code by SMS, valid for 5 minutes, 5 tries, one use. One code a minute and 5 an hour per number, 20 an hour per address, 300 an hour in total |
-| Staff sign-in | Password of at least 12 characters, stored with Argon2id. Locked for 15 minutes after 5 wrong tries |
+| Customer sign-in with Google | OpenID Connect with an authorization code, PKCE, state and nonce. The API checks the ID token's signature, issuer, audience, age, nonce and verified address. The secret stays on the API |
+| Joining accounts | Google's account id decides, never an equal email address: customers type their contact address themselves. They connect Google while signed in, which proves both |
+| Staff sign-in | Password of at least 12 characters, stored with Argon2id. Locked for 15 minutes after 5 wrong tries. Never with Google: the database refuses a Google account on staff |
 | Guessing | At most 10 tries a minute per address on every route that takes a password or code |
 | Sessions | Random token in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie; only its hash is stored. Signing out, suspension, a new role or a new password ends sessions at once |
 | Permissions | Decided by the API on every request. A route that does not say who may use it refuses everyone. A test asks every route as a visitor and every admin route as a customer |

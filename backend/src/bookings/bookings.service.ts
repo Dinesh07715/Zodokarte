@@ -1,5 +1,5 @@
 import { ConflictException, Inject, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
-import { OtpSender } from '../auth/otp-sender.js';
+import { SignInMethods } from '../auth/sign-in-methods.service.js';
 import { addDays, businessDay } from '../common/business-time.js';
 import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
@@ -51,7 +51,7 @@ export class BookingsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly settings: SettingsService,
-    private readonly otpSender: OtpSender,
+    private readonly signIn: SignInMethods,
     private readonly notifications: NotificationsService,
     private readonly distances: RoadDistanceService,
     private readonly places: PlacesService,
@@ -60,7 +60,7 @@ export class BookingsService {
 
   async getWindow() {
     const settings = await this.settings.getAll();
-    return { isOpen: isBookingOpen(settings, this.otpSender.isAvailable), today: businessDay(settings['business.timezone']) };
+    return { isOpen: isBookingOpen(settings, await this.signIn.isPossible()), today: businessDay(settings['business.timezone']) };
   }
 
   /** For display. `create` checks again, inside its transaction. */
@@ -304,7 +304,7 @@ export class BookingsService {
 
   private async openSettings(): Promise<BookingSettings> {
     const settings = await this.settings.getAll();
-    if (!isBookingOpen(settings, this.otpSender.isAvailable)) {
+    if (!isBookingOpen(settings, await this.signIn.isPossible())) {
       throw new ConflictException({ code: 'BOOKING_CLOSED', message: 'Online booking is not open yet. Please contact us to book.' });
     }
     return settings;

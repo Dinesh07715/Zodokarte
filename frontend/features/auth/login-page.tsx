@@ -5,13 +5,20 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Button, ErrorNotice, TextField } from "@/components/form";
 import { send } from "@/lib/browser-api";
-import { safeNext, useRefreshSession } from "./api";
-import { OtpForm } from "./otp-form";
+import { googleProblem, safeNext, useRefreshSession } from "./api";
+import { CustomerSignIn } from "./customer-sign-in";
 
 export function CustomerLogin() {
   const router = useRouter();
-  const next = useSearchParams().get("next");
-  return <OtpForm onSignedIn={() => router.replace(safeNext(next, "/my-bookings"))} />;
+  const params = useSearchParams();
+  const next = params.get("next");
+  const problem = googleProblem(params.get("google"));
+  return (
+    <div className="space-y-5">
+      {problem && <p role="alert" className="font-medium text-terracotta">{problem}</p>}
+      <CustomerSignIn next={next ?? "/my-bookings"} onSignedIn={() => router.replace(safeNext(next, "/my-bookings"))} />
+    </div>
+  );
 }
 
 export function StaffLogin() {

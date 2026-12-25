@@ -42,6 +42,8 @@ jobs:
       PAYMENT_PROVIDER: mock
       CORS_ORIGINS: http://localhost:3000
       SMS_PROVIDER: console
+      GOOGLE_CLIENT_ID: 1-test.apps.googleusercontent.com
+      GOOGLE_CLIENT_SECRET: test-google-secret
       EMAIL_PROVIDER: console
       WHATSAPP_PROVIDER: console
       OTP_HASH_SECRET: only-for-this-throwaway-ci-database
@@ -70,7 +72,8 @@ jobs:
           npm run db:seed
           npm run db:demo
           npm run staff:create -- --email "$STAFF_EMAIL" --role SUPER_ADMIN
-          npm run start:prod > ../api.log 2>&1 &
+          # A stand-in for Google, so that signing in with it is tested without real credentials.
+          node --import ./test/fake-google-preload.js dist/main.js > ../api.log 2>&1 &
           curl --fail --silent --retry 30 --retry-delay 2 --retry-all-errors http://localhost:4000/api/v1/health/ready
       - run: npm ci
         working-directory: frontend

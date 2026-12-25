@@ -3,12 +3,15 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button, ErrorNotice, Loading, TextField } from "@/components/form";
 import { PageHeader } from "@/components/section";
+import { googleProblem, useSignInMethods } from "@/features/auth/api";
 import { AccountNav, CustomerOnly } from "@/features/auth/customer-only";
+import { GoogleLink } from "@/features/auth/google-link";
 import { SignOutButton } from "@/features/auth/login-page";
 import { PAYMENT_STATUS_NAMES, PURPOSE_NAMES } from "@/features/payments/api";
 import { useChosenPlace } from "@/features/places/use-chosen-place";
@@ -49,6 +52,8 @@ const profileSchema = z.object({ name: contactFields.name, email: contactFields.
 
 function ProfileForm({ saved }: { saved: z.output<typeof profile> }) {
   const queryClient = useQueryClient();
+  const methods = useSignInMethods();
+  const problem = googleProblem(useSearchParams().get("google"));
   const { register, handleSubmit, reset, formState } = useForm({ resolver: zodResolver(profileSchema), defaultValues: { name: saved.name ?? "", email: saved.email ?? "" } });
   const save = useMutation({
     mutationFn: (values: z.output<typeof profileSchema>) => request(profile, "PUT", "/account/profile", values),
@@ -64,8 +69,26 @@ function ProfileForm({ saved }: { saved: z.output<typeof profile> }) {
       <TextField label="Name" autoComplete="name" error={formState.errors.name?.message} {...register("name")} />
       <TextField label="Email (optional)" type="email" autoComplete="email" error={formState.errors.email?.message} {...register("email")} />
       <p className="sm:col-span-2">
-        Mobile number <strong className="font-semibold">{saved.phone && phoneNumber(saved.phone)}</strong>. You sign in with it, so it cannot be changed here.
+        {saved.phone && (
+          <>
+            Mobile number <strong className="font-semibold">{phoneNumber(saved.phone)}</strong>. You sign in with it, so it cannot be changed here.
+          </>
+        )}
+        {saved.googleEmail && (
+          <span className="block">
+            Google account <strong className="font-semibold [overflow-wrap:anywhere]">{saved.googleEmail}</strong>. You can sign in with it.
+          </span>
+        )}
       </p>
+      {!saved.googleEmail && methods.data?.google && (
+        <div className="space-y-3 sm:col-span-2">
+          <p>Connect your Google account to sign in without a code.</p>
+          <GoogleLink next="/profile" connect>
+            Connect Google
+          </GoogleLink>
+        </div>
+      )}
+      {problem && <p role="alert" className="font-medium text-terracotta sm:col-span-2">{problem}</p>}
       <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
         <Button type="submit" busy={save.isPending}>
           Save details

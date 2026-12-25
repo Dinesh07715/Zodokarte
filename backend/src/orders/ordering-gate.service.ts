@@ -1,6 +1,6 @@
 import { ConflictException, Injectable } from '@nestjs/common';
-import { OtpSender } from '../auth/otp-sender.js';
-import { SMS_PROVIDER } from '../bookings/booking-rules.js';
+import { SignInMethods } from '../auth/sign-in-methods.service.js';
+import { CUSTOMER_SIGN_IN } from '../bookings/booking-rules.js';
 import { DeliveryService } from '../delivery/delivery.service.js';
 import { isConfigured } from '../delivery/delivery-rules.js';
 import { RoadDistanceService } from '../delivery/road-distance.service.js';
@@ -18,21 +18,22 @@ export class OrderingGate {
     private readonly settings: SettingsService,
     private readonly delivery: DeliveryService,
     private readonly distances: RoadDistanceService,
-    private readonly otpSender: OtpSender,
+    private readonly signIn: SignInMethods,
   ) {}
 
   async missing(settings: AllSettings): Promise<string[]> {
-    const [products, zones, hasDistances] = await Promise.all([
+    const [products, zones, hasDistances, canSignIn] = await Promise.all([
       this.prisma.product.count({ where: publicProduct }),
       this.delivery.activeZones(),
       this.distances.isAvailable(),
+      this.signIn.isPossible(),
     ]);
     const missing: string[] = [];
     if (settings['snacks.cancellationPolicy'] === null) missing.push('snacks.cancellationPolicy');
     if (products === 0) missing.push('publishedProduct');
     if (!zones.some(isConfigured)) missing.push('deliveryCharges');
     if (!hasDistances) missing.push('roadDistances');
-    if (!this.otpSender.isAvailable) missing.push(SMS_PROVIDER);
+    if (!canSignIn) missing.push(CUSTOMER_SIGN_IN);
     return missing;
   }
 

@@ -50,6 +50,10 @@ model User {
   phoneVerifiedAt     DateTime?  @map("phone_verified_at") @db.Timestamptz(3)
   /// Always stored lower-case. Sign-in identifier for staff only.
   email               String?    @unique
+  /// Google's id of the account a customer signs in with. Staff never have one.
+  googleSubject       String?    @unique @map("google_subject")
+  /// Lower-case, verified by Google. Shown to the customer; never used to find an account.
+  googleEmail         String?    @map("google_email")
   passwordHash        String?    @map("password_hash")
   failedLoginAttempts Int        @default(0) @map("failed_login_attempts")
   lockedUntil         DateTime?  @map("locked_until") @db.Timestamptz(3)

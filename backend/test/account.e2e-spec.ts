@@ -37,9 +37,9 @@ const list = async (agent = customer) => (await agent.get(ADDRESSES).expect(200)
 
 describe('profile', () => {
   it('can be edited, except for the proven phone number', async () => {
-    expect((await customer.get(`${V1}/account/profile`).expect(200)).body).toEqual({ phone: PHONE, name: null, email: null });
+    expect((await customer.get(`${V1}/account/profile`).expect(200)).body).toEqual({ phone: PHONE, googleEmail: null, name: null, email: null });
     const put = (body: object) => customer.put(`${V1}/account/profile`).send(body);
-    expect((await put({ name: ' Asha ', email: 'asha@example.com' }).expect(200)).body).toEqual({ phone: PHONE, name: 'Asha', email: 'asha@example.com' });
+    expect((await put({ name: ' Asha ', email: 'asha@example.com' }).expect(200)).body).toEqual({ phone: PHONE, googleEmail: null, name: 'Asha', email: 'asha@example.com' });
     expect((await customer.get(`${V1}/auth/session`)).body).toMatchObject({ user: { name: 'Asha', email: 'asha@example.com' } });
     expect((await put({ name: 'Asha', email: '' }).expect(200)).body).toMatchObject({ email: null });
     await put({ name: ' ' }).expect(400);

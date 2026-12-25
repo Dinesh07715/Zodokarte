@@ -13,13 +13,13 @@ const REQUIRED = [
 type RequiredKey = (typeof REQUIRED)[number];
 export type BookingSettings = AllSettings & { [K in RequiredKey]: NonNullable<AllSettings[K]> };
 
-/** Named in the missing list when no SMS provider is connected: customers could not sign in to finish a booking. */
-export const SMS_PROVIDER = 'smsProvider';
+/** Named in the missing list when neither Google nor an SMS provider works: customers could not sign in to finish a booking. */
+export const CUSTOMER_SIGN_IN = 'customerSignIn';
 
 export function missingForBooking(settings: AllSettings, canSignIn: boolean): string[] {
   const missing: string[] = REQUIRED.filter((key) => settings[key] === null);
   if (!settings['catering.lunchWindow'] && !settings['catering.dinnerWindow']) missing.push('catering.lunchWindow');
-  if (!canSignIn) missing.push(SMS_PROVIDER);
+  if (!canSignIn) missing.push(CUSTOMER_SIGN_IN);
   return missing;
 }
 

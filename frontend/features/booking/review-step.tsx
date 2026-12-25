@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { Button, Checkbox, ErrorNotice, Loading } from "@/components/form";
 import { useSession } from "@/features/auth/api";
-import { OtpForm } from "@/features/auth/otp-form";
+import { CustomerSignIn } from "@/features/auth/customer-sign-in";
 import { plainTime } from "@/features/contact/hours";
 import { usePaymentStatus } from "@/features/payments/api";
 import { longDate, rupees } from "@/lib/format";
@@ -20,6 +20,8 @@ interface ReviewProps {
   policy: string | null;
   windows: BookingRules["windows"];
   busy: boolean;
+  /** Before the browser leaves for Google. */
+  onLeave: () => void;
   onEditEvent: () => void;
   onEditMenu: () => void;
   onConfirm: () => void;
@@ -27,7 +29,7 @@ interface ReviewProps {
 }
 
 /** Everything once more before it is sent. */
-export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price, policy, windows, busy, onEditEvent, onEditMenu, onConfirm, children }: ReviewProps) {
+export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price, policy, windows, busy, onLeave, onEditEvent, onEditMenu, onConfirm, children }: ReviewProps) {
   const session = useSession();
   const payment = usePaymentStatus();
   const [isAccepted, setIsAccepted] = useState(false);
@@ -106,8 +108,8 @@ export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price,
         {session.data &&
           (!user ? (
             <>
-              <p>Confirm your mobile number with a code, so that you can follow your booking.</p>
-              <OtpForm initialPhone={contact.phone} />
+              <p>Sign in to confirm, so that you can follow your booking.</p>
+              <CustomerSignIn next="/catering/book" onLeave={onLeave} initialPhone={contact.phone} />
             </>
           ) : user.role !== "CUSTOMER" ? (
             <p>You are signed in as staff. Sign out of the admin area to book as a customer.</p>

@@ -57,6 +57,8 @@ Run in either folder: `npm run lint`, `npm run typecheck`, `npm run build`.
 
 Website tests: `npx playwright install chromium` once, then `npm run build && npm run test:e2e` in `frontend/`. The booking and ordering tests are skipped unless demo data is loaded, `STAFF_EMAIL` and `STAFF_PASSWORD` name a super admin, `API_LOG` is the path of a file receiving the API's output, and the API runs with a high `RATE_LIMIT_PER_MINUTE`.
 
+The Google sign-in tests also need the API started with a stand-in for Google: `GOOGLE_CLIENT_ID=1-test.apps.googleusercontent.com GOOGLE_CLIENT_SECRET=test-google-secret node --import ./test/fake-google-preload.js dist/main.js` in `backend/`.
+
 Backend tests: `npm test` (unit) and `npm run test:e2e` (API and database). The second needs a database whose name ends in `_test`:
 
 ```bash

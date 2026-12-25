@@ -14,6 +14,8 @@ Base path `/api/v1`. Swagger UI is at `/docs` on the API host (off in production
 | `GET /catering/daily-menu/today` | Today's published kitchen menu |
 | `GET /catering/menus/:slug/customization` | Dish swaps and extras offered on a menu |
 | `POST /auth/otp/request`, `/auth/otp/verify` | Customer sign-in |
+| `GET /auth/methods` | Which ways to sign in work now |
+| `GET /auth/google/start?next&connect`, `/auth/google/callback` | Customer sign-in with Google. Pages for the browser itself: they answer with redirects |
 | `POST /auth/staff/login`, `/auth/logout`; `GET /auth/session` | Staff sign-in, sign-out, who is signed in |
 | `GET /bookings/window` | Whether online booking is open |
 | `GET /bookings/availability?from&days&guests` | Which dates and meals are free |
