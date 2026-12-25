@@ -1,8 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { z } from "zod";
 import { PACKAGINGS } from "@/features/snacks/schemas";
 import { request } from "@/lib/browser-api";
+import { useSharedQuery } from "@/lib/use-shared-query";
 import { imageSchema } from "@/lib/image";
 
 const cart = z.object({
@@ -43,7 +44,7 @@ export type Cart = z.output<typeof cart>;
 export type CartItem = Cart["items"][number];
 
 const KEY = ["cart"];
-export const useCart = () => useQuery({ queryKey: KEY, queryFn: () => request(cart, "GET", "/cart"), staleTime: 30_000 });
+export const useCart = () => useSharedQuery({ queryKey: KEY, queryFn: () => request(cart, "GET", "/cart"), staleTime: 30_000 });
 
 type Change = { type: "add" | "set"; variantId: string; quantity: number } | { type: "pincode"; pincode: string; placeId?: string };
 

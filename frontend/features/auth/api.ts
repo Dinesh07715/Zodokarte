@@ -1,6 +1,7 @@
-import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { request } from "@/lib/browser-api";
+import { useSharedQuery } from "@/lib/use-shared-query";
 
 const session = z.object({
   user: z
@@ -14,7 +15,7 @@ const session = z.object({
 });
 
 const sessionQuery = queryOptions({ queryKey: ["session"], queryFn: () => request(session, "GET", "/auth/session"), staleTime: 60_000 });
-export const useSession = () => useQuery(sessionQuery);
+export const useSession = () => useSharedQuery(sessionQuery);
 
 /**
  * Call after signing in. Next.js keeps earlier pages alive in the background, so the
