@@ -12,6 +12,7 @@ const publicSettings = z
   .object({
     "business.name": z.string(),
     "business.tagline": z.string(),
+    "business.logoUrl": z.string().nullable(),
     "business.heroImage": imageSchema.nullable(),
     "business.phone": z.string().nullable(),
     "business.whatsapp": z.string().nullable(),
@@ -35,6 +36,7 @@ const publicSettings = z
   .transform((s) => ({
     name: s["business.name"],
     tagline: s["business.tagline"],
+    logoUrl: s["business.logoUrl"],
     heroImage: s["business.heroImage"],
     phone: s["business.phone"],
     whatsapp: s["business.whatsapp"],

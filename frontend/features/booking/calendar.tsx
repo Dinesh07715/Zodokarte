@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { ErrorNotice, Loading } from "@/components/form";
 import { request } from "@/lib/browser-api";
-import { longDate } from "@/lib/format";
+import { longDate, monthName, shiftMonth as shift } from "@/lib/format";
 import { availability, type Slot, type SlotStatus } from "./api";
 
 const REASONS: Record<Exclude<SlotStatus, "AVAILABLE">, string> = {
@@ -18,11 +18,6 @@ const REASONS: Record<Exclude<SlotStatus, "AVAILABLE">, string> = {
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 const monthOf = (day: string) => day.slice(0, 7);
-/** Moves "2026-12" by whole months. */
-const shift = (month: string, by: number) => {
-  const [year, index] = month.split("-").map(Number) as [number, number];
-  return new Date(Date.UTC(year, index - 1 + by, 1)).toISOString().slice(0, 7);
-};
 
 export function Calendar({ today, guests, slot, value, onChange }: { today: string; guests: number; slot: Slot; value: string | null; onChange: (day: string) => void }) {
   const [month, setMonth] = useState(monthOf(value ?? today));
@@ -34,7 +29,7 @@ export function Calendar({ today, guests, slot, value, onChange }: { today: stri
     queryFn: () => request(availability, "GET", `/bookings/availability?from=${first}&days=${dayCount}&guests=${guests}`),
     staleTime: 15_000,
   });
-  const title = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(first));
+  const title = monthName(month);
   const navClass = "grid size-12 place-items-center rounded-md text-green hover:bg-sand disabled:invisible";
 
   return (

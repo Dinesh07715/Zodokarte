@@ -1,0 +1,213 @@
+import { randomUUID } from "node:crypto";
+import { expect, test, type Page } from "@playwright/test";
+import { expectAccessible } from "./accessibility";
+import { canSignIn, enterCode, newPhone, staffSignIn } from "./sign-in";
+
+test.skip(!canSignIn, "needs API_LOG, STAFF_EMAIL and STAFF_PASSWORD: see the root README");
+
+const unique = (what: string) => `Sample ${what} ${randomUUID().slice(0, 8)}`;
+
+async function openAdmin(page: Page, path: string) {
+  await page.goto(path);
+  await staffSignIn(page);
+  await expect(page.getByRole("banner")).toBeVisible();
+}
+const isLoaded = (page: Page) => expect(page.getByText("Loading…")).toHaveCount(0);
+
+test("every new admin page loads and is accessible", async ({ page }) => {
+  test.slow();
+  await openAdmin(page, "/admin");
+  await expect(page).toHaveURL(/\/admin\/dashboard$/);
+  for (const [path, heading] of [
+    ["dashboard", "Dashboard"], ["reports", "Reports"], ["dishes", "Dishes"], ["daily-menu", "Daily menu"], ["categories", "Categories"],
+    ["customers", "Customers"], ["staff", "Staff"], ["profile", "My profile"], ["reviews", "Reviews"],
+  ] as const) {
+    await page.goto(`/admin/${path}`);
+    await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
+    await isLoaded(page);
+    await expectAccessible(page);
+  }
+});
+
+test("a new menu is seen by visitors at once, and gone at once when hidden", async ({ page }) => {
+  const name = unique("menu");
+  await openAdmin(page, "/admin/menus");
+  const form = page.getByRole("form", { name: "New menu" });
+  await form.getByLabel("New menu").fill(name);
+  await form.getByLabel("Rupees per person").fill("123.50");
+  await form.getByLabel("Fewest guests").fill("15");
+  await form.getByRole("button", { name: "Add hidden menu" }).click();
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show menu" })).toBeDisabled();
+  await page.getByLabel("White Rice", { exact: true }).check();
+  await page.getByLabel("Tomato Pappu", { exact: true }).check();
+  await page.getByRole("button", { name: "Save dishes" }).click();
+  await page.getByRole("button", { name: "Show menu" }).click();
+  await page.getByRole("link", { name: "See it on the site" }).click();
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+  await expect(page.getByRole("main").getByText("₹123.50").first()).toBeVisible();
+  const address = page.url();
+
+  await page.goto(address.replace("/catering/", "/admin/menus/"));
+  await page.getByLabel("Price per person, in rupees").fill("130");
+  await page.getByRole("button", { name: "Save details" }).click();
+  await expect(async () => expect(await (await page.request.get(address)).text()).toContain("₹130")).toPass({ timeout: 8000 });
+  // Every page made from the same content is still served whole, as search engines ask for it.
+  for (const other of ["/", "/catering", "/catering/grand-wedding-spread", "/snacks"]) {
+    const res = await page.request.get(other);
+    expect(res.status()).toBe(200);
+    expect(await res.text()).toContain("<h1");
+  }
+  await page.getByRole("button", { name: "Hide menu" }).click();
+  await expect(page.getByText("Hidden from customers.")).toBeVisible();
+  await page.goto(address);
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await expect(page.getByRole("contentinfo")).toBeVisible();
+});
+
+test("only staff can clear what the website has stored", async ({ page, request }) => {
+  expect((await request.post("/refresh-content")).status()).toBe(401);
+  await page.goto("/login");
+  await enterCode(page, newPhone());
+  await expect(page).toHaveURL(/my-bookings/);
+  expect((await page.request.post("/refresh-content")).status()).toBe(403);
+});
+
+test("a dish is added with a photograph that goes straight to Cloudinary", async ({ page }) => {
+  const name = unique("dish");
+  await page.route("**/api/v1/admin/uploads", (route) =>
+    route.fulfill({ json: route.request().method() === "GET" ? { isConnected: true } : { url: "https://api.cloudinary.com/v1_1/demo/image/upload", fields: { folder: "zodokarte/dishes", signature: "signed" } } }),
+  );
+  let sent = "";
+  await page.route("https://api.cloudinary.com/**", (route) => {
+    sent = route.request().postData() ?? "";
+    return route.fulfill({ json: { secure_url: "https://res.cloudinary.com/demo/image/upload/sample.jpg" }, headers: { "Access-Control-Allow-Origin": "*" } });
+  });
+  await page.route("**/_next/image?*", (route) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }));
+  await openAdmin(page, "/admin/dishes");
+  await page.getByRole("button", { name: "New dish" }).click();
+  await page.getByLabel("Name", { exact: true }).fill(name);
+  await page.getByLabel("Course").selectOption("Sweets");
+  await page.getByLabel("Choose a photograph").setInputFiles({ name: "notes.pdf", mimeType: "application/pdf", buffer: Buffer.from("x") });
+  await expect(page.getByText("Choose a JPG, PNG or WebP photograph.")).toBeVisible();
+  await page.getByLabel("Choose a photograph").setInputFiles({ name: "dish.jpg", mimeType: "image/jpeg", buffer: Buffer.from("photo bytes") });
+  await expect(page.getByAltText("The chosen photograph")).toBeVisible();
+  expect(sent).toContain("signed");
+  expect(sent).toContain("photo bytes");
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Add dish" }).click();
+  await page.getByRole("searchbox", { name: "Find a dish" }).fill(name);
+  await expect(page.getByText("On no menu")).toBeVisible();
+  // Out of use again, so that it does not pile up in the lists.
+  await page.getByRole("button", { name: `Change ${name}` }).click();
+  await page.getByLabel(/^In use/).uncheck();
+  await page.getByRole("button", { name: "Save dish" }).click();
+  await expect(page.getByText("Hidden. On no menu")).toBeVisible();
+});
+
+test("a daily menu is planned, published, marked sold out and deleted", async ({ page, isMobile }) => {
+  await openAdmin(page, "/admin/daily-menu");
+  // Phone and desktop run at the same time, so each has its own day.
+  const day = page.getByRole("list", { name: "Days" }).getByRole("button").nth(isMobile ? 5 : 6);
+  await day.click();
+  // Left behind if an earlier run was interrupted.
+  const remove = page.getByRole("button", { name: "Delete this day’s menu" });
+  if (await remove.isVisible()) await remove.click();
+  await expect(day).toContainText("No menu");
+  await page.getByLabel("White Rice", { exact: true }).check();
+  await page.getByLabel("Tomato Pappu", { exact: true }).check();
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(day).toContainText("Draft");
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(day).toContainText("Published");
+  await page.getByLabel("Tomato Pappu available").uncheck();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.reload();
+  await day.click();
+  await expect(page.getByLabel("Tomato Pappu sold out")).not.toBeChecked();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Delete this day’s menu" }).click();
+  await expect(day).toContainText("No menu");
+});
+
+test("many days are closed at once and shown in the calendar", async ({ page, isMobile }) => {
+  await openAdmin(page, "/admin/availability");
+  const month = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + (isMobile ? 7 : 8), 1)).toISOString().slice(0, 7);
+  const form = page.getByRole("form", { name: "Many days at once" });
+  await form.getByLabel("First day").fill(`${month}-10`);
+  await form.getByLabel("Last day").fill(`${month}-12`);
+  await form.getByLabel("Why").fill("Test holiday");
+  await form.getByRole("button", { name: "Save these days" }).click();
+  await expect(form.getByText("Saved.")).toBeVisible();
+  for (let i = 0; i < (isMobile ? 7 : 8); i++) await page.getByRole("button", { name: "Next month" }).click();
+  await expect(page.getByRole("button", { name: /lunch holiday; dinner holiday/ })).toHaveCount(3);
+  await expectAccessible(page);
+  await form.getByLabel("Make them").selectOption("OPEN");
+  await form.getByRole("button", { name: "Save these days" }).click();
+  await expect(page.getByRole("button", { name: /holiday/ })).toHaveCount(0);
+});
+
+test("a customer is found, suspended and let in again", async ({ page, browser }) => {
+  const phone = newPhone();
+  const customer = await (await browser.newContext()).newPage();
+  await customer.goto("/login");
+  await enterCode(customer, phone);
+  await expect(customer).toHaveURL(/my-bookings/);
+
+  await openAdmin(page, "/admin/dashboard");
+  await page.getByRole("searchbox", { name: "Search bookings, orders and customers" }).fill(phone);
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByRole("main").getByRole("link", { name: phone }).click();
+  await expect(page.getByRole("heading", { name: "No name yet" })).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Suspend account" }).click();
+  await expect(page.getByText("Suspended: cannot sign in")).toBeVisible();
+  await customer.reload();
+  await expect(customer).toHaveURL(/\/login/);
+  await page.getByRole("button", { name: "Reactivate account" }).click();
+  await expect(page.getByRole("button", { name: "Suspend account" })).toBeVisible();
+});
+
+test("a super admin adds staff, who see less and choose their own password", async ({ page, browser }) => {
+  test.slow();
+  const email = `${randomUUID().slice(0, 8)}@example.com`;
+  await openAdmin(page, "/admin/staff");
+  const form = page.getByRole("form", { name: "Add a person" });
+  await form.getByLabel("Name").fill("Sample staff");
+  await form.getByLabel("Email").fill(email);
+  await form.getByLabel("First password").fill("first long password");
+  await form.getByRole("button", { name: "Add person" }).click();
+  const row = page.getByRole("listitem").filter({ hasText: email });
+  await expect(row.getByText("Has not signed in yet")).toBeVisible();
+
+  const staff = await (await browser.newContext()).newPage();
+  const signIn = async (password: string) => {
+    await staff.getByLabel("Email").fill(email);
+    await staff.getByLabel("Password").fill(password);
+    await staff.getByRole("button", { name: "Sign in" }).click();
+  };
+  await staff.goto("/admin/login");
+  await signIn("first long password");
+  await expect(staff.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  await expect(staff.getByText("Pending bookings")).toBeVisible();
+  await expect(staff.getByText("Total revenue")).toHaveCount(0);
+  await expect(staff.locator("#admin-nav").getByText("Settings")).toHaveCount(0);
+  await staff.goto("/admin/reports");
+  await expect(staff.getByRole("main").getByRole("alert")).toBeVisible();
+
+  await staff.goto("/admin/profile");
+  await staff.getByLabel("Current password").fill("first long password");
+  await staff.getByLabel("New password", { exact: true }).fill("second long password");
+  await staff.getByLabel("New password again").fill("something else");
+  await expect(staff.getByText("This is not the same password.")).toBeVisible();
+  await staff.getByLabel("New password again").fill("second long password");
+  await staff.getByRole("button", { name: "Change password" }).click();
+  await expect(staff.getByText("Your password is changed.")).toBeVisible();
+
+  await row.getByRole("button", { name: "Suspend" }).click();
+  await expect(row.getByText("suspended")).toBeVisible();
+  await staff.goto("/admin/dashboard");
+  await expect(staff).toHaveURL(/\/admin\/login/);
+  await signIn("second long password");
+  await expect(staff.getByRole("main").getByRole("alert")).toBeVisible();
+});

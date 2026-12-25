@@ -120,7 +120,7 @@ test("a customer signs in, withdraws a request and signs out", async ({ page, is
   await expect(page).toHaveURL(/\/login\?next=/);
 });
 
-test("the owner sees what is pending and cannot remove a value booking needs", async ({ page }) => {
+test("the owner sees what is pending and cannot remove a value booking needs", async ({ page, isMobile }) => {
   await page.goto("/admin/settings");
   await staffSignIn(page);
   await expect(page.getByRole("heading", { name: "Online booking is open" })).toBeVisible();
@@ -133,9 +133,10 @@ test("the owner sees what is pending and cannot remove a value booking needs", a
   await page.getByRole("button", { name: "Save Guests per meal" }).click();
   await expect(page.getByText("Online booking still needs: Guests per meal")).toBeVisible();
 
-  for (const [link, heading] of [["Dates", "Dates"], ["Menu changes", "Menu changes"], ["Bookings", "Bookings"]] as const) {
-    await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: link }).click();
-    await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
+  for (const name of ["Dates", "Menus", "Bookings"]) {
+    if (isMobile) await page.getByRole("button", { name: "Open menu" }).click();
+    await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name }).click();
+    await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
     await expect(page.getByText("Loading…")).toHaveCount(0);
     await expectAccessible(page);
   }

@@ -161,7 +161,7 @@ test("choosing an address elsewhere at checkout works the order out again", asyn
 test("staff have no customer profile", async ({ page }) => {
   await page.goto("/admin/login");
   await staffSignIn(page);
-  await expect(page).toHaveURL(/\/admin\/bookings/);
+  await expect(page).toHaveURL(/\/admin\/dashboard/);
   await page.goto("/profile");
   await expect(page.getByRole("heading", { name: "You are signed in as staff" })).toBeVisible();
 });

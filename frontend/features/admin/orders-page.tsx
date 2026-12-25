@@ -3,24 +3,24 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { use, useState } from "react";
-import { ErrorNotice, Loading } from "@/components/form";
+import { Button, ErrorNotice, Loading, TextArea, TextField } from "@/components/form";
 import { TextLink } from "@/components/section";
-import { ORDER_STATUS_NAMES, type OrderStatus } from "@/features/orders/api";
+import { ORDER_STATUS_NAMES, type Order, type OrderStatus } from "@/features/orders/api";
 import { OrderDetails } from "@/features/orders/order-details";
 import { request } from "@/lib/browser-api";
 import { dateTime, mapLink, phoneNumber, rupees } from "@/lib/format";
 import { AdminTitle } from "./admin-shell";
 import { adminOrder, orderList, useChange } from "./api";
 import { PaymentsFor } from "./payments-page";
-import { ListFilter, Pager, StatusChange, toQuery } from "./list-parts";
+import { ContactCustomer, ListFilter, Pager, StatusChange, toQuery } from "./list-parts";
 
 export function OrdersPage() {
-  const [filter, setFilter] = useState({ status: "PLACED", search: "", page: "1" });
+  const [filter, setFilter] = useState({ status: "TO_ACCEPT", search: "", page: "1" });
   const query = useQuery({ queryKey: ["admin", "orders", filter], queryFn: () => request(orderList, "GET", `/admin/orders?${toQuery(filter)}`), refetchInterval: 60_000 });
   return (
     <>
       <AdminTitle title="Snack orders" />
-      <ListFilter filter={filter} statuses={ORDER_STATUS_NAMES} onChange={setFilter} />
+      <ListFilter filter={filter} statuses={{ TO_ACCEPT: "To accept", ...ORDER_STATUS_NAMES }} onChange={setFilter} />
       {query.isPending && <Loading />}
       <ErrorNotice error={query.error} />
       {query.data?.orders.length === 0 && <p className="text-lg">No orders match.</p>}
@@ -68,6 +68,7 @@ export function AdminOrderPage({ params }: { params: Promise<{ number: string }>
   const queryKey = ["admin", "order", number];
   const query = useQuery({ queryKey, queryFn: () => request(adminOrder, "GET", path) });
   const status = useChange(adminOrder, queryKey);
+  const delivery = useChange(adminOrder, queryKey);
   if (query.isPending) return <Loading />;
   if (!query.data) return <ErrorNotice error={query.error} />;
   const order = query.data;
@@ -81,9 +82,45 @@ export function AdminOrderPage({ params }: { params: Promise<{ number: string }>
         {order.status === "PLACED" && "Not paid yet. The packs are set aside; accept it only once you have agreed the payment with the customer."}
         {order.status === "READY_FOR_DISPATCH" && "Sending it out takes the packs out of your stock."}
       </StatusChange>
+      <ContactCustomer {...order.contact} about={`order ${order.orderNumber}`} />
       <OrderDetails order={order} />
+      {order.canEditDelivery && <DeliveryForm key={JSON.stringify([order.contact, order.address, order.instructions])} order={order} busy={delivery.isPending} error={delivery.error} onSave={(body) => delivery.mutate({ method: "PUT", path: `${path}/delivery`, body })} />}
       <PaymentsFor reference={order.orderNumber} balance={order.status === "CANCELLED" ? "0" : order.balanceAmount} queryKey={queryKey} />
       <p className="mt-8"><TextLink href={mapLink(order.address)}>Open the address in Google Maps</TextLink></p>
     </>
+  );
+}
+
+function DeliveryForm({ order, busy, error, onSave }: { order: Order; busy: boolean; error: unknown; onSave: (body: object) => void }) {
+  const [draft, setDraft] = useState({
+    name: order.contact.name,
+    phone: order.contact.phone,
+    addressLine: order.address.addressLine,
+    landmark: order.address.landmark ?? "",
+    instructions: order.instructions ?? "",
+  });
+  return (
+    <details className="mt-8 max-w-3xl rounded-lg bg-sand p-6">
+      <summary className="cursor-pointer text-xl font-semibold text-green">Change the delivery details</summary>
+      <form
+        className="mt-5 grid gap-4 sm:grid-cols-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSave(draft);
+        }}
+      >
+        <TextField label="Name" required maxLength={100} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+        <TextField label="Mobile number" type="tel" required value={draft.phone} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} />
+        <TextField className="sm:col-span-2" label={`Address in ${order.address.city} ${order.address.pincode}`} hint="City and PIN code decided the delivery charge. For another PIN code, cancel this order and let the customer order again." required maxLength={300} value={draft.addressLine} onChange={(e) => setDraft({ ...draft, addressLine: e.target.value })} />
+        <TextField className="sm:col-span-2" label="Landmark (optional)" maxLength={200} value={draft.landmark} onChange={(e) => setDraft({ ...draft, landmark: e.target.value })} />
+        <TextArea className="sm:col-span-2" label="Delivery instructions (optional)" rows={3} maxLength={500} value={draft.instructions} onChange={(e) => setDraft({ ...draft, instructions: e.target.value })} />
+        <Button type="submit" busy={busy} className="sm:justify-self-start">
+          Save delivery details
+        </Button>
+        <div className="empty:hidden sm:col-span-2">
+          <ErrorNotice error={error} />
+        </div>
+      </form>
+    </details>
   );
 }

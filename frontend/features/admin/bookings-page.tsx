@@ -11,7 +11,7 @@ import { request } from "@/lib/browser-api";
 import { longDate, mapLink, phoneNumber, rupees } from "@/lib/format";
 import { AdminTitle } from "./admin-shell";
 import { PaymentsFor } from "./payments-page";
-import { ListFilter, NoteList, Pager, StatusChange, toQuery } from "./list-parts";
+import { ContactCustomer, ListFilter, NoteList, Pager, StatusChange, toQuery } from "./list-parts";
 import { adminBooking, bookingList, useChange } from "./api";
 
 export function BookingsPage() {
@@ -85,6 +85,7 @@ export function AdminBookingPage({ params }: { params: Promise<{ number: string 
         {booking.status === "PENDING" && "Ask for the advance, and the booking is confirmed as soon as it is paid. Or confirm without it. Confirming checks the date and the price again."}
         {booking.status === "AWAITING_PAYMENT" && "Paying the advance confirms this booking by itself. If it is paid and still waiting, the date was closed meanwhile."}
       </StatusChange>
+      <ContactCustomer {...booking.contact} about={`booking ${booking.bookingNumber}`} />
       <BookingDetails booking={booking} />
       <PaymentsFor reference={booking.bookingNumber} balance={booking.status === "CANCELLED" ? "0" : booking.balanceAmount} queryKey={queryKey} />
       <p className="mt-8"><TextLink href={mapLink(booking.venue)}>Open the address in Google Maps</TextLink></p>

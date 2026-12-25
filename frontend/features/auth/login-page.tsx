@@ -24,7 +24,7 @@ export function StaffLogin() {
     mutationFn: () => send("POST", "/auth/staff/login", { email, password }),
     onSuccess: async () => {
       await refreshSession();
-      router.replace(safeNext(next, "/admin/bookings"));
+      router.replace(safeNext(next, "/admin/dashboard"));
     },
   });
   return (

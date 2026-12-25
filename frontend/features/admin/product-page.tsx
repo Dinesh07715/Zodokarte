@@ -11,6 +11,7 @@ import { request } from "@/lib/browser-api";
 import { rupees } from "@/lib/format";
 import { AdminTitle, PendingBadge } from "./admin-shell";
 import { adminProduct, useChange, type AdminProduct } from "./api";
+import { PhotoField } from "./photo-field";
 import { PRODUCT_STATUS_NAMES, useCategories } from "./products-page";
 
 type Change = ReturnType<typeof useChange<typeof adminProduct>>;
@@ -96,7 +97,7 @@ export function ProductPage({ params }: { params: Promise<{ id: string }> }) {
       {isOwner && (
         <section className="mt-12">
           <h2 className="mb-2 text-2xl text-green">Photographs</h2>
-          <p className="mb-5 text-lg text-muted">Only your own photographs of this product. Upload them in your Cloudinary account and paste the address here. Without one, the product is shown without a picture.</p>
+          <p className="mb-5 text-lg text-muted">Only your own photographs of this product. Without one, the product is shown without a picture.</p>
           <ul className="mb-6 grid gap-4 sm:grid-cols-3">
             {product.images.map((image) => (
               <li key={image.id} className="space-y-2">
@@ -220,9 +221,9 @@ function ImageForm({ busy, onAdd }: { busy: boolean; onAdd: (body: object) => vo
         onAdd(draft);
       }}
     >
-      <TextField label="Cloudinary address" type="url" placeholder="https://res.cloudinary.com/…" required value={draft.url} onChange={(e) => setDraft({ ...draft, url: e.target.value })} />
+      <PhotoField label="New photograph" folder="products" required value={draft.url} onChange={(url) => setDraft((now) => ({ ...now, url }))} />
       <TextField label="What the photograph shows" hint="Read out to people who cannot see it" required maxLength={200} value={draft.alt} onChange={(e) => setDraft({ ...draft, alt: e.target.value })} />
-      <Button type="submit" variant="secondary" busy={busy} className="sm:justify-self-start">
+      <Button type="submit" variant="secondary" disabled={!draft.url} busy={busy} className="sm:justify-self-start">
         Add photograph
       </Button>
     </form>

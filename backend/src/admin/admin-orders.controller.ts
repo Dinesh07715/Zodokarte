@@ -1,20 +1,21 @@
 import { BadRequestException, Body, ConflictException, Controller, Get, Param, Patch, Put, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { CurrentUser, StaffOnly, type AuthUser } from '../auth/access.js';
 import { Paginated } from '../common/response.js';
 import { IsIndianMobile, OptionalText, Text } from '../common/validators.js';
-import { OrderStatus } from '../generated/prisma/client.js';
+import { OrderStatus, type Prisma } from '../generated/prisma/client.js';
 import { toOrder, toOrderSummary, type OrderRow } from '../orders/order.mapper.js';
-import { NEXT_ORDER_STATUSES } from '../orders/order-rules.js';
+import { NEXT_ORDER_STATUSES, WAITING_FOR_STAFF } from '../orders/order-rules.js';
 import { OrderResponse, OrderSummaryResponse } from '../orders/orders.dto.js';
 import { OrdersService } from '../orders/orders.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AuditService } from './audit.service.js';
 
+const TO_ACCEPT = 'TO_ACCEPT';
 class ListOrdersQuery {
-  @ApiPropertyOptional({ enum: OrderStatus }) @IsOptional() @IsEnum(OrderStatus) status?: OrderStatus;
+  @ApiPropertyOptional({ enum: [TO_ACCEPT, ...Object.values(OrderStatus)] }) @IsOptional() @IsIn([TO_ACCEPT, ...Object.values(OrderStatus)]) status?: OrderStatus | typeof TO_ACCEPT;
   @ApiPropertyOptional({ description: 'Order number, name or phone' }) @OptionalText() @IsOptional() @IsString() @MaxLength(100) search?: string;
   @ApiPropertyOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100_000) page = 1;
 }
@@ -62,8 +63,8 @@ export class AdminOrdersController {
   @ApiOkResponse({ type: OrderListResponse })
   async list(@Query() { status, search, page }: ListOrdersQuery): Promise<OrderListResponse> {
     const contains = { contains: search, mode: 'insensitive' as const };
-    const where = {
-      status,
+    const where: Prisma.SnackOrderWhereInput = {
+      AND: status === TO_ACCEPT ? WAITING_FOR_STAFF : { status },
       ...(search && { OR: [{ orderNumber: contains }, { contactName: contains }, { contactPhone: { contains: search.replace(/\s/g, '') } }] }),
     };
     const [rows, total] = await Promise.all([

@@ -15,6 +15,10 @@
   --color-line: color-mix(in oklab, var(--color-charcoal) 16%, var(--color-cream));
   --color-muted: color-mix(in oklab, var(--color-charcoal) 78%, var(--color-cream)); /* Secondary text */
 
+  /* Series of charts. Checked together for colour-blind readers: change them as a pair. */
+  --color-catering: #0b6b45;
+  --color-snacks: #d9793b;
+
   --font-display: var(--font-young-serif), Georgia, serif;
   --font-sans: var(--font-hind), system-ui, sans-serif;
 }

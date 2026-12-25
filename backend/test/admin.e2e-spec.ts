@@ -308,3 +308,18 @@ describe('photographs', () => {
     expect((await owner.get(`${V1}/admin/uploads`).expect(200)).body).toEqual({ isConnected: true });
   });
 });
+
+describe('what customers said', () => {
+  it('is added, shown, hidden and removed by the owner', async () => {
+    const review = { authorName: 'Test customer', rating: null, body: 'Test words', isShown: true };
+    const shown = async () => ((await t.agent().get(`${V1}/reviews/featured`).expect(200)).body as { authorName: string }[]).filter((r) => r.authorName === 'Test customer').length;
+    const [added] = (await owner.post(`${V1}/admin/reviews`).send(review).expect(201)).body as { id: string }[];
+    expect(await shown()).toBe(1);
+    await owner.put(`${V1}/admin/reviews/${added!.id}`).send({ ...review, isShown: false }).expect(200);
+    expect(await shown()).toBe(0);
+    await owner.post(`${V1}/admin/reviews`).send({ ...review, rating: 6 }).expect(400);
+    await staff.get(`${V1}/admin/reviews`).expect(403);
+    await owner.delete(`${V1}/admin/reviews/${added!.id}`).expect(200);
+    await owner.delete(`${V1}/admin/reviews/${added!.id}`).expect(404);
+  });
+});

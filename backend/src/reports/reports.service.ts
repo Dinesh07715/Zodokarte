@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { addDays, businessDay, businessInstant } from '../common/business-time.js';
 import { money } from '../common/response.js';
 import { Prisma, type BookingStatus, type OrderStatus } from '../generated/prisma/client.js';
+import { WAITING_FOR_STAFF } from '../orders/order-rules.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import type { ActivityResponse, AttentionResponse, DashboardResponse, EventResponse, MoneyByPeriodResponse, OutstandingResponse, ReportResponse, SearchHitResponse } from './reports.dto.js';
@@ -28,7 +29,7 @@ export class ReportsService {
   async attention(): Promise<AttentionResponse> {
     const [bookings, orders, callbacks, failedMessages, [soldOut]] = await Promise.all([
       this.prisma.booking.count({ where: { status: 'PENDING' } }),
-      this.prisma.snackOrder.count({ where: { OR: [{ status: 'PAYMENT_CONFIRMED' }, { status: 'PLACED', holdExpiresAt: null }] } }),
+      this.prisma.snackOrder.count({ where: WAITING_FOR_STAFF }),
       this.prisma.callbackRequest.count({ where: { status: 'NEW' } }),
       this.prisma.notification.count({ where: { status: 'FAILED' } }),
       this.prisma.$queryRaw<[{ count: number }]>`

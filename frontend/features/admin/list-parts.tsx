@@ -1,8 +1,10 @@
 "use client";
 
+import { Mail, MessageCircle, Phone } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { ButtonLink } from "@/components/button-link";
 import { Button, ErrorNotice, Select, TextArea, TextField } from "@/components/form";
-import { dateTime } from "@/lib/format";
+import { dateTime, whatsappLink } from "@/lib/format";
 
 export interface Filter {
   status: string;
@@ -119,3 +121,19 @@ export function NoteList({ notes, busy, error, onAdd }: { notes: { body: string;
     </section>
   );
 }
+
+export const ContactCustomer = ({ name, phone, email, about }: { name: string | null; phone: string; email?: string | null; about?: string }) => (
+  <div className="mb-8 flex flex-wrap gap-3">
+    <ButtonLink href={`tel:${phone}`} variant="secondary">
+      <Phone aria-hidden size={20} /> Call
+    </ButtonLink>
+    <ButtonLink href={whatsappLink(phone, `Hello${name ? ` ${name}` : ""}${about ? `, about ${about}` : ""}: `)} variant="secondary">
+      <MessageCircle aria-hidden size={20} /> WhatsApp
+    </ButtonLink>
+    {email && (
+      <ButtonLink href={`mailto:${email}`} variant="secondary">
+        <Mail aria-hidden size={20} /> Email
+      </ButtonLink>
+    )}
+  </div>
+);

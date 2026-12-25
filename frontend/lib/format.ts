@@ -39,3 +39,15 @@ export const clockTime = (iso: string) => inKitchen({ timeStyle: "short" }).form
 
 /** "2026-12-25T05:30:00Z" → "25 Dec 2026, 11:00 am" */
 export const dateTime = (iso: string) => inKitchen({ dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
+
+/** "2026-12-25" → "Fri, 25 Dec" */
+export const shortDate = (day: string) => new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(day));
+
+/** "2026-12" → "December 2026" */
+export const monthName = (month: string) => new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01`));
+
+/** Moves "2026-12" by whole months. */
+export function shiftMonth(month: string, by: number): string {
+  const [year, index] = month.split("-").map(Number) as [number, number];
+  return new Date(Date.UTC(year, index - 1 + by, 1)).toISOString().slice(0, 7);
+}

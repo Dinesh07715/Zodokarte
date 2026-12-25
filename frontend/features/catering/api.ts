@@ -16,6 +16,7 @@ export type Dish = z.output<typeof dish>;
 const menu = z.object({
   slug: z.string(),
   name: z.string(),
+  category: z.string().nullable(),
   description: z.string().nullable(),
   pricePerPerson: z.string(),
   minGuests: z.number(),

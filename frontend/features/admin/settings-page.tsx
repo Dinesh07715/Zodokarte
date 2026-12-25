@@ -2,12 +2,13 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, useId, useState } from "react";
-import { Button, ErrorNotice, inputClass, Loading } from "@/components/form";
+import { Button, ErrorNotice, inputClass, Loading, TextField } from "@/components/form";
 import { request, type RequestError } from "@/lib/browser-api";
 import { AdminTitle, PendingBadge } from "./admin-shell";
 import { settings, useChange } from "./api";
+import { PhotoField } from "./photo-field";
 
-type Kind = "number" | "text" | "longText" | "window" | "advance" | "location" | "hours" | "switch";
+type Kind = "number" | "text" | "longText" | "window" | "advance" | "location" | "hours" | "switch" | "logo" | "photo";
 interface Setting {
   key: string;
   label: string;
@@ -56,6 +57,17 @@ const GROUPS: { title: string; settings: Setting[] }[] = [
     ],
   },
   {
+    title: "Your business",
+    settings: [
+      { key: "business.name", label: "Business name", help: "At the top and bottom of every page, and in messages.", kind: "text" },
+      { key: "business.tagline", label: "One line about you", help: "At the start of the home page and at the bottom of every page.", kind: "text" },
+      { key: "business.logoUrl", label: "Logo", help: "Shown at the top instead of the name. Best wide, with a clear background.", kind: "logo", optional: true },
+      { key: "business.heroImage", label: "Large photograph on the home page", help: "Your own food. Without one, the page draws a meal on a banana leaf.", kind: "photo", optional: true },
+      { key: "business.instagramUrl", label: "Instagram", help: "The full address of your page, starting with https://.", kind: "text", optional: true },
+      { key: "catering.startingPrice", label: "“Starting from” price", help: "Rupees per person, as announced on the home page. The price of each menu is set under Menus.", kind: "number" },
+    ],
+  },
+  {
     title: "Contact details",
     settings: [
       { key: "business.phone", label: "Phone", help: "What the Call us buttons dial. With country code, such as +91…", kind: "text", optional: true },
@@ -63,6 +75,13 @@ const GROUPS: { title: string; settings: Setting[] }[] = [
       { key: "business.hours", label: "Business hours", help: "When someone answers the phone. Leave a day empty if you are closed. Callbacks can be asked for only within these hours.", kind: "hours", optional: true },
       { key: "business.email", label: "Email", help: "Shown on the contact page.", kind: "text", optional: true },
       { key: "business.address", label: "Address", help: "Shown on the contact page.", kind: "text", optional: true },
+    ],
+  },
+  {
+    title: "Legal texts",
+    settings: [
+      { key: "legal.privacyPolicy", label: "Privacy policy", help: "Your approved text. An empty line starts a paragraph, and “## ” a heading.", kind: "longText", optional: true },
+      { key: "legal.terms", label: "Terms and conditions", help: "Your approved text, written the same way.", kind: "longText", optional: true },
     ],
   },
   {
@@ -100,7 +119,7 @@ export function SettingsPage() {
   return (
     <>
       <AdminTitle title="Settings">
-        <p>Changes reach the public pages within about a minute.</p>
+        <p>Changes show on the website at once.</p>
       </AdminTitle>
       <div className="grid gap-6 lg:grid-cols-2">
         <OpenSwitch name="Online booking" settingKey="catering.onlineBookingEnabled" isOpen={open.isBookingOpen} missing={open.missingForBooking} />
@@ -158,6 +177,7 @@ const toDraft = (kind: Kind, value: unknown): Draft => {
   if (kind === "window") return value ? [(value as { start: string }).start, (value as { end: string }).end] : ["", ""];
   if (kind === "advance") return value ? [(value as { type: string }).type, String((value as { value: number }).value)] : ["PERCENTAGE", ""];
   if (kind === "location") return value ? [String((value as { latitude: number }).latitude), String((value as { longitude: number }).longitude)] : ["", ""];
+  if (kind === "photo") return value ? [(value as { url: string }).url, (value as { alt: string }).alt] : ["", ""];
   // Start and end of each day, Monday first.
   if (kind === "hours") return DAYS.flatMap((_, i) => toDraft("window", (value as unknown[] | null)?.[i]));
   return [value === null || value === undefined ? "" : String(value as string | number), ""];
@@ -171,6 +191,7 @@ const fromDraft = (kind: Kind, draft: Draft): unknown => {
   if (kind === "advance") return b.trim() ? { type: a, value: Number(b) } : null;
   // A half-filled pair must be refused, not read as 0.
   if (kind === "location") return a.trim() || b.trim() ? { latitude: a.trim() ? Number(a) : null, longitude: b.trim() ? Number(b) : null } : null;
+  if (kind === "photo") return a ? { url: a, alt: b } : null;
   if (!a.trim()) return null;
   return kind === "number" ? Number(a) : a.trim();
 };
@@ -193,7 +214,7 @@ function SettingRow({ setting, value }: { setting: Setting; value: unknown }) {
       }}
     >
       <div>
-        <label htmlFor={kind === "hours" ? undefined : id} className="mr-3 text-lg font-medium">
+        <label htmlFor={["hours", "logo", "photo"].includes(kind) ? undefined : id} className="mr-3 text-lg font-medium">
           {label}
         </label>
         {(value === null || value === undefined) && <PendingBadge />}
@@ -204,7 +225,13 @@ function SettingRow({ setting, value }: { setting: Setting; value: unknown }) {
       <div className="space-y-3">
         <div className="flex gap-3">
           {kind === "longText" && <textarea rows={6} {...first} />}
-          {kind === "text" && <input {...first} />}
+          {kind === "text" && <input required={!optional} {...first} />}
+          {(kind === "logo" || kind === "photo") && (
+            <div id={id} role="group" aria-label={label} className="w-full space-y-4">
+              <PhotoField label={label} folder="site" value={draft[0] ?? ""} onChange={(url) => setDraft((now) => now.with(0, url))} />
+              {kind === "photo" && draft[0] && <TextField label="What the photograph shows" hint="Read out to people who cannot see it" required maxLength={500} value={draft[1]} onChange={(e) => setDraft(draft.with(1, e.target.value))} />}
+            </div>
+          )}
           {kind === "number" && <input inputMode="numeric" required={!optional} {...first} />}
           {kind === "window" && (
             <>

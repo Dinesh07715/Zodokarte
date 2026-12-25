@@ -1,17 +1,16 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import { Button, Checkbox, ErrorNotice, Loading, Select, TextField } from "@/components/form";
 import { useSession } from "@/features/auth/api";
 import { bookingWindow, SLOT_NAMES, SLOTS, type Slot } from "@/features/booking/api";
-import { request } from "@/lib/browser-api";
-import { longDate } from "@/lib/format";
+import { request, send } from "@/lib/browser-api";
+import { longDate, monthName, shiftMonth } from "@/lib/format";
 import { AdminTitle } from "./admin-shell";
 import { ledger, type Ledger } from "./api";
-
-const DAYS = 42;
 
 export function AvailabilityPage() {
   const today = useQuery({ queryKey: ["booking-window"], queryFn: () => request(bookingWindow, "GET", "/bookings/window") });
@@ -20,24 +19,52 @@ export function AvailabilityPage() {
   return <Dates today={today.data.today} />;
 }
 
+type Choice = { date: string; slot: Slot };
+const LETTERS: Record<Slot, string> = { LUNCH: "L", DINNER: "D" };
+
 function Dates({ today }: { today: string }) {
   const isOwner = useSession().data?.user?.role !== "STAFF";
-  const [from, setFrom] = useState(today);
-  const [editing, setEditing] = useState<{ date: string; slot: Slot }>({ date: today, slot: "LUNCH" });
-  const query = useQuery({ queryKey: ["admin", "availability", from], queryFn: () => request(z.array(ledger), "GET", `/admin/availability?from=${from}&days=${DAYS}`) });
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const [editing, setEditing] = useState<Choice>({ date: today, slot: "LUNCH" });
+  const first = `${month}-01`;
+  const dayCount = (Date.parse(`${shiftMonth(month, 1)}-01`) - Date.parse(first)) / 86_400_000;
+  const query = useQuery({ queryKey: ["admin", "availability", month], queryFn: () => request(z.array(ledger), "GET", `/admin/availability?from=${first}&days=${dayCount}`) });
   const rows = query.data?.filter((row) => row.bookedCount > 0 || row.isBlocked || row.isHoliday || row.maxBookings !== null || row.maxGuests !== null);
+  const navClass = "grid size-12 place-items-center rounded-md text-green hover:bg-sand";
   return (
     <>
       <AdminTitle title="Dates">
-        <p>Dates with bookings, or that you have closed or given their own limits. All others follow the general limits in Settings.</p>
+        <p>Bookings on each day, and the days you have closed or given their own limits. All others follow the general limits in Settings.</p>
       </AdminTitle>
-      <div className="grid gap-12 lg:grid-cols-[1.3fr_1fr]">
+      <div className="grid gap-12 xl:grid-cols-[1.5fr_1fr]">
         <section>
-          <TextField className="max-w-xs" label={`Show ${DAYS} days from`} type="date" value={from} onChange={(e) => e.target.value && setFrom(e.target.value)} />
-          {query.isPending && <Loading />}
+          <div className="mb-3 flex items-center justify-between">
+            <button type="button" aria-label="Previous month" className={navClass} onClick={() => setMonth(shiftMonth(month, -1))}>
+              <ChevronLeft aria-hidden />
+            </button>
+            <h2 aria-live="polite" className="text-2xl text-green">{monthName(month)}</h2>
+            <button type="button" aria-label="Next month" className={navClass} onClick={() => setMonth(shiftMonth(month, 1))}>
+              <ChevronRight aria-hidden />
+            </button>
+          </div>
           <ErrorNotice error={query.error} />
-          {rows?.length === 0 && <p className="mt-6 text-lg">Nothing in these six weeks yet.</p>}
-          <ul className="mt-4 divide-y divide-line">
+          <div aria-hidden className="grid grid-cols-7 text-center text-sm text-muted">
+            {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((name) => (
+              <span key={name}>{name}</span>
+            ))}
+          </div>
+          <div role="group" aria-label={monthName(month)} className="mt-1 grid grid-cols-7 gap-1">
+            {Array.from({ length: dayCount }, (_, i) => {
+              const date = `${month}-${String(i + 1).padStart(2, "0")}`;
+              return <Day key={date} date={date} column={i === 0 ? ((new Date(first).getUTCDay() + 6) % 7) + 1 : undefined} isToday={date === today} rows={rows?.filter((row) => row.date === date) ?? []} isChosen={isOwner && editing.date === date} onPick={isOwner ? () => setEditing({ ...editing, date }) : undefined} />;
+            })}
+          </div>
+          <p className="mt-3 text-muted">L is lunch and D is dinner, with the number of bookings.</p>
+
+          <h2 className="mt-10 text-2xl text-green">In detail</h2>
+          {query.isPending && <Loading />}
+          {rows?.length === 0 && <p className="mt-3 text-lg">Nothing in this month yet.</p>}
+          <ul className="divide-y divide-line">
             {rows?.map((row) => (
               <li key={`${row.date} ${row.slot}`} className="flex flex-wrap items-center justify-between gap-3 py-4">
                 <div>
@@ -63,13 +90,94 @@ function Dates({ today }: { today: string }) {
             ))}
           </ul>
         </section>
-        {isOwner && <SlotEditor {...editing} onPick={setEditing} />}
+        {isOwner && (
+          <div className="space-y-8">
+            <SlotEditor {...editing} onPick={setEditing} />
+            <RangeForm today={today} />
+          </div>
+        )}
       </div>
     </>
   );
 }
 
-function SlotEditor({ date, slot, onPick }: { date: string; slot: Slot; onPick: (pick: { date: string; slot: Slot }) => void }) {
+function Day({ date, column, isToday, rows, isChosen, onPick }: { date: string; column?: number; isToday: boolean; rows: Ledger[]; isChosen: boolean; onPick?: () => void }) {
+  const isClosed = (row: Ledger) => row.isBlocked || row.isHoliday;
+  const summary = rows.map((row) => `${SLOT_NAMES[row.slot].toLowerCase()} ${[row.bookedCount > 0 && `${row.bookedCount} booked`, isClosed(row) && (row.isHoliday ? "holiday" : "closed")].filter(Boolean).join(", ") || "own limits"}`);
+  const className = `flex min-h-16 w-full flex-col items-center rounded-md border p-1 text-center ${isChosen ? "border-2 border-green" : "border-line"} ${rows.length === 2 && rows.every(isClosed) ? "bg-sand" : "bg-white"} ${onPick ? "hover:border-green" : ""}`;
+  const content = (
+    <>
+      <span className="sr-only">
+        {longDate(date)}
+        {summary.length > 0 && `: ${summary.join("; ")}`}
+      </span>
+      <span aria-hidden className={isToday ? "min-w-7 rounded-full bg-green px-1.5 font-semibold text-white" : ""}>{Number(date.slice(8))}</span>
+      {rows.filter((row) => row.bookedCount > 0 || isClosed(row)).map((row) => (
+        <span key={row.slot} aria-hidden className="text-sm leading-tight">
+          {LETTERS[row.slot]} {row.bookedCount > 0 && <strong className="font-semibold">{row.bookedCount}</strong>} {isClosed(row) && <span className="text-terracotta max-sm:hidden">{row.isHoliday ? "holiday" : "closed"}</span>}
+          {isClosed(row) && <span className="text-terracotta sm:hidden">✕</span>}
+        </span>
+      ))}
+    </>
+  );
+  const style = { gridColumnStart: column };
+  return onPick ? (
+    <button type="button" aria-pressed={isChosen} onClick={onPick} style={style} className={className}>
+      {content}
+    </button>
+  ) : (
+    <div style={style} className={className}>
+      {content}
+    </div>
+  );
+}
+
+function RangeForm({ today }: { today: string }) {
+  const queryClient = useQueryClient();
+  const [draft, setDraft] = useState({ from: today, to: today, meals: "BOTH", state: "HOLIDAY", reason: "" });
+  const save = useMutation({
+    mutationFn: () => send("POST", "/admin/availability", { from: draft.from, to: draft.to, state: draft.state, reason: draft.reason, slots: draft.meals === "BOTH" ? SLOTS : [draft.meals] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "availability"] }),
+  });
+  const change = (part: Partial<typeof draft>) => {
+    save.reset();
+    setDraft({ ...draft, ...part });
+  };
+  return (
+    <form
+      aria-label="Many days at once"
+      className="space-y-4 rounded-lg bg-sand p-6"
+      onSubmit={(event) => {
+        event.preventDefault();
+        save.mutate();
+      }}
+    >
+      <h2 className="text-2xl text-green">Many days at once</h2>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField label="First day" type="date" required value={draft.from} onChange={(e) => change({ from: e.target.value, to: e.target.value > draft.to ? e.target.value : draft.to })} />
+        <TextField label="Last day" type="date" required min={draft.from} value={draft.to} onChange={(e) => change({ to: e.target.value })} />
+        <Select label="Meals" value={draft.meals} onChange={(e) => change({ meals: e.target.value })}>
+          <option value="BOTH">Lunch and dinner</option>
+          <option value="LUNCH">Only lunch</option>
+          <option value="DINNER">Only dinner</option>
+        </Select>
+        <Select label="Make them" value={draft.state} onChange={(e) => change({ state: e.target.value })}>
+          <option value="HOLIDAY">Holiday</option>
+          <option value="CLOSED">Closed</option>
+          <option value="OPEN">Open again</option>
+        </Select>
+      </div>
+      {draft.state !== "OPEN" && <TextField label="Why (only staff see it)" maxLength={200} value={draft.reason} onChange={(e) => change({ reason: e.target.value })} />}
+      <Button type="submit" busy={save.isPending}>
+        Save these days
+      </Button>
+      <ErrorNotice error={save.error} />
+      {save.isSuccess && <p role="status">Saved. Existing bookings stay.</p>}
+    </form>
+  );
+}
+
+function SlotEditor({ date, slot, onPick }: { date: string; slot: Slot; onPick: (pick: Choice) => void }) {
   const current = useQuery({
     queryKey: ["admin", "availability", "slot", date, slot],
     queryFn: async () => (await request(z.array(ledger), "GET", `/admin/availability?from=${date}&days=1`)).find((row) => row.slot === slot) ?? null,

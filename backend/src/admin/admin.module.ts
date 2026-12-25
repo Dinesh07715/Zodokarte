@@ -22,12 +22,13 @@ import { AdminPaymentsController } from './admin-payments.controller.js';
 import { AdminProductsController } from './admin-products.controller.js';
 import { AdminProductsService } from './admin-products.service.js';
 import { AdminSettingsController } from './admin-settings.controller.js';
+import { AdminReviewsController } from './admin-reviews.controller.js';
 import { AdminStaffController } from './admin-staff.controller.js';
 import { AuditService } from './audit.service.js';
 
 @Module({
   imports: [AuthModule, BookingsModule, NotificationsModule, OrdersModule, PaymentsModule, SettingsModule],
-  controllers: [AdminSettingsController, AdminAvailabilityController, AdminBookingsController, AdminMenusController, AdminProductsController, AdminDeliveryController, AdminOrdersController, AdminCallbacksController, AdminPaymentsController, AdminNotificationsController, AdminDishesController, AdminDailyMenusController, AdminCustomersController, AdminStaffController],
+  controllers: [AdminSettingsController, AdminAvailabilityController, AdminBookingsController, AdminMenusController, AdminProductsController, AdminDeliveryController, AdminOrdersController, AdminCallbacksController, AdminPaymentsController, AdminNotificationsController, AdminDishesController, AdminDailyMenusController, AdminCustomersController, AdminStaffController, AdminReviewsController],
   providers: [AuditService, AdminProductsService, AdminMenusService, AdminDishesService, AdminDeliveryService],
 })
 export class AdminModule {}

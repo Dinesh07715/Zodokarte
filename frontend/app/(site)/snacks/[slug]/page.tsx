@@ -12,6 +12,9 @@ import { env } from "@/lib/env";
 import { rupees } from "@/lib/format";
 import { pageMetadata } from "@/lib/metadata";
 
+/** Without this, a page cannot be made anew after a change: its shared shell has nothing to show before the name in the address is known. */
+export const instant = false;
+
 export async function generateStaticParams() {
   const products = await getProducts();
   // Next.js needs at least one page to build. Before anything is on sale, this one is "not found".
