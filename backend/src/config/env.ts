@@ -1,0 +1,50 @@
+import { z } from 'zod';
+
+const flag = z.enum(['true', 'false']).transform((v) => v === 'true');
+/** `KEY=` in an env file means "not set". */
+const optional = z.preprocess((v) => (v === '' ? undefined : v), z.string().optional());
+
+const isOrigin = (value: string) => {
+  const url = URL.parse(value);
+  return url !== null && /^https?:$/.test(url.protocol) && url.origin === value;
+};
+
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+    DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+    CORS_ORIGINS: z
+      .string()
+      .default('')
+      .transform((v) => v.split(',').map((o) => o.trim()).filter(Boolean))
+      .pipe(z.array(z.string().refine(isOrigin, 'must be an origin such as https://example.com, without a path or trailing slash'))),
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
+    LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+    ENABLE_API_DOCS: flag.optional(),
+    PAYMENT_PROVIDER: z.enum(['mock', 'razorpay']),
+    RAZORPAY_KEY_ID: optional,
+    RAZORPAY_KEY_SECRET: optional,
+    RAZORPAY_WEBHOOK_SECRET: optional,
+  })
+  .superRefine((env, ctx) => {
+    if (env.NODE_ENV === 'production' && env.PAYMENT_PROVIDER === 'mock') {
+      ctx.addIssue({ code: 'custom', path: ['PAYMENT_PROVIDER'], message: 'mock payments are not allowed in production' });
+    }
+    if (env.PAYMENT_PROVIDER === 'razorpay') {
+      for (const key of ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET'] as const) {
+        if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'required when PAYMENT_PROVIDER=razorpay' });
+      }
+    }
+  })
+  .transform((env) => ({ ...env, ENABLE_API_DOCS: env.ENABLE_API_DOCS ?? env.NODE_ENV !== 'production' }));
+
+export type Env = z.output<typeof envSchema>;
+
+/** Throws one readable error naming every bad variable. Values are never printed. */
+export function parseEnv(source: Record<string, string | undefined>): Env {
+  const result = envSchema.safeParse(source);
+  if (result.success) return result.data;
+  const lines = result.error.issues.map((i) => `  - ${i.path.join('.') || '(env)'}: ${i.message}`);
+  throw new Error(`Invalid environment configuration:\n${lines.join('\n')}`);
+}

@@ -1,0 +1,74 @@
+import { z } from 'zod';
+
+interface Definition<T extends z.ZodType> {
+  schema: T;
+  default: z.output<T>;
+  /** Returned by the unauthenticated settings endpoint. */
+  isPublic: boolean;
+}
+
+const define = <T extends z.ZodType>(isPublic: boolean, schema: T, value: z.output<T>): Definition<T> => ({
+  schema,
+  default: value,
+  isPublic,
+});
+
+function isTimeZone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const text = z.string().trim().min(1).max(500);
+const guests = z.int().positive();
+
+/**
+ * Every business setting: its type, its default and whether visitors may see it.
+ * The database stores only what the owner has changed.
+ * `null` means the owner has not decided yet. Features must handle that openly
+ * (hide the phone link, refuse advance payment) and never substitute a guess.
+ */
+export const SETTINGS = {
+  'business.name': define(true, text, 'Zodokarte'),
+  'business.tagline': define(true, text, 'Delicious catering & snacks, made with love and tradition.'),
+  'business.logoUrl': define(true, z.url().nullable(), null),
+  'business.phone': define(true, text.nullable(), null),
+  'business.whatsapp': define(true, z.string().regex(/^\+[1-9]\d{7,14}$/).nullable(), null),
+  'business.email': define(true, z.email().nullable(), null),
+  'business.address': define(true, text.nullable(), null),
+  'business.instagramUrl': define(true, z.url({ protocol: /^https$/ }).nullable(), null),
+  'business.timezone': define(true, z.string().refine(isTimeZone, 'unknown time zone'), 'Asia/Kolkata'),
+  /** Origin for road-distance calculations. */
+  'business.kitchenLocation': define(false, z.object({ latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180) }).nullable(), null),
+
+  'catering.startingPrice': define(true, z.number().positive(), 149),
+  'catering.minGuests': define(true, guests, 10),
+  'catering.maxGuests': define(true, guests, 200),
+  'catering.advanceNoticeHours': define(true, z.int().min(0), 48),
+  /** "Above 100 guests" in the brief. */
+  'catering.customizationMinGuests': define(true, guests, 101),
+  'catering.lunchTime': define(true, z.iso.time({ precision: -1 }).nullable(), null),
+  'catering.dinnerTime': define(true, z.iso.time({ precision: -1 }).nullable(), null),
+  'catering.maxBookingsPerSlot': define(false, z.int().positive().nullable(), null),
+  'catering.maxGuestsPerSlot': define(false, guests.nullable(), null),
+
+  'payments.advance': define(
+    true,
+    z
+      .discriminatedUnion('type', [
+        z.object({ type: z.literal('PERCENTAGE'), value: z.number().positive().max(100) }),
+        z.object({ type: z.literal('FIXED'), value: z.number().positive() }),
+      ])
+      .nullable(),
+    null,
+  ),
+  'payments.cancellationPolicy': define(true, z.string().trim().min(1).max(5000).nullable(), null),
+  /** How long an unpaid booking or order keeps its capacity or stock. */
+  'payments.holdMinutes': define(false, z.int().min(5).max(1440), 30),
+} as const;
+
+export type SettingKey = keyof typeof SETTINGS;
+export type SettingValue<K extends SettingKey> = z.output<(typeof SETTINGS)[K]['schema']>;

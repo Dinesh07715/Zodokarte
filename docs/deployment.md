@@ -1,0 +1,25 @@
+# Deployment
+
+Nothing is deployed yet. These settings follow from the Phase 1 build; confirm them on staging. The business owner should own every account. Use separate databases and credentials for development, staging and production.
+
+## API (Railway or similar)
+
+| Setting | Value |
+|---|---|
+| Root directory | `backend` |
+| Build | `npm ci && npm run build` |
+| Before each release | `npm run db:deploy` |
+| Start | `npm run start:prod` |
+| Health check | `/api/v1/health/ready` |
+
+Variables are listed in `backend/.env.example`. In production set `NODE_ENV=production`, `PAYMENT_PROVIDER=razorpay` with its three secrets, `CORS_ORIGINS` to the website's address, and `TRUST_PROXY_HOPS` to the real number of proxies. A bad value stops startup with a message naming it.
+
+Run `npm run db:seed` once on a new database.
+
+## Website (Vercel)
+
+Root directory `frontend`. Set the variables from `frontend/.env.example`. `API_URL` is read at build time, so changing it needs a redeploy. Keep `ALLOW_INDEXING=false` until launch.
+
+## Backups
+
+Turn on the database provider's daily backups and keep at least 7 days. Before launch, restore one into an empty database, point a staging API at it, and check `/health/ready` and a few recent bookings. A backup that has never been restored is not a backup.
