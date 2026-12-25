@@ -20,9 +20,17 @@ Base path `/api/v1`. Swagger UI is at `/docs` on the API host (off in production
 | `POST /bookings`; `GET /bookings`, `/bookings/:number`; `POST /bookings/:number/cancel` | **Customer.** Request, see and withdraw their own bookings |
 | `GET /admin/bookings`, `/admin/bookings/:number`; `PATCH …/status`; `POST …/notes` | **Staff.** Handle bookings |
 | `GET /admin/availability` | **Staff.** Load and blocks by date |
-| `PUT /admin/availability/:date/:slot` | **Admin.** Close or limit a date |
+| `PUT /admin/availability/:date/:slot`; `POST /admin/availability` | **Admin.** Close or limit a date; close or open many at once |
 | `GET`, `PATCH /admin/settings` | **Admin.** Business settings; `null` is pending configuration |
-| `/admin/menus`, `/admin/menus/:slug`, `…/swaps`, `…/addons` | **Admin.** Swaps, extras and their prices |
+| `/admin/menus`, `/admin/menus/:slug`, `…/status`, `…/dishes`, `…/swaps`, `…/addons` | **Admin.** Menus, their dishes and prices, swaps and extras |
+| `/admin/dishes`, `/admin/courses`, `/admin/menu-categories` | **Admin** (staff may list dishes). Every change answers with the whole list |
+| `GET /admin/daily-menus?from&days`; `PUT`, `DELETE …/:date` | **Staff.** What is cooked each day |
+| `GET /admin/dashboard`, `/admin/attention`, `/admin/search?q` | **Staff.** Figures (money only for admins), what waits, finding things |
+| `GET /admin/reports?from&to` | **Admin.** Revenue by day and month, sales, popular menus and snacks, open payments |
+| `GET /admin/customers`, `…/:id`; `PATCH …/:id/status` | **Staff.** Customers and their history. **Admin.** Suspend or reactivate |
+| `/admin/staff`, `…/:id`, `…/:id/password`; `POST /auth/staff/password` | **Super admin.** Staff accounts. **Staff.** Change their own password |
+| `/admin/reviews` | **Admin.** What customers told the owner |
+| `GET`, `POST /admin/uploads` | **Admin.** Permission to send one photograph to Cloudinary |
 | `GET /snacks/products?search&category&packaging&inStock&sort&featured` | Published snacks that have a price |
 | `GET /snacks/products/:slug`, `/snacks/categories` | One snack with its packs; categories in use |
 | `GET`, `PUT /account/profile`; `GET /account/payments` | The signed-in customer's name and email, and their payments. The phone number cannot be edited |
@@ -30,7 +38,7 @@ Base path `/api/v1`. Swagger UI is at `/docs` on the API host (off in production
 | `POST /cart/reorder` | Puts an earlier order's items in the cart at today's prices, and names those that could not be added in full |
 | `GET /cart`; `POST /cart/items`; `PUT /cart/items/:variantId`, `/cart/pincode` | The visitor's cart, with current prices, stock and delivery. Every change answers with the whole cart |
 | `POST /orders`; `GET /orders`, `/orders/:number`; `POST /orders/:number/cancel` | **Customer.** Order what is in the cart, follow it, cancel it before it is accepted |
-| `GET /admin/orders`, `/admin/orders/:number`; `PATCH …/status` | **Staff.** Handle snack orders |
+| `GET /admin/orders`, `/admin/orders/:number`; `PATCH …/status`; `PUT …/delivery` | **Staff.** Handle snack orders, correct the delivery details |
 | `GET /admin/products`, `/admin/product-categories`; `POST …/variants/:id/stock` | **Staff.** See products and count stock |
 | `/admin/products`, `…/status`, `…/variants`, `…/images`, `/admin/product-categories` | **Admin.** Change products, packs, prices and categories |
 | `GET /admin/delivery`; `PUT …/zones`; `PUT`, `DELETE …/pincodes/:pincode` | **Admin.** Distance bands, charges, minimum orders and road distances |

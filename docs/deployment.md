@@ -16,7 +16,11 @@ Variables are listed in `backend/.env.example`. In production set `NODE_ENV=prod
 
 Run `npm run db:seed` once on a new database. Never run `db:demo` there: its limits, products, prices, distances and terms are invented, and it refuses any database that is not local.
 
-Create the first owner account from a trusted machine with `npm run staff:create` (see the README).
+Create the owner's account from a trusted machine with `npm run staff:create` and `--role SUPER_ADMIN` (see the README). Everyone else is added under Admin, Staff. If the owner's account was made earlier as Admin, raise it once in the database, then sign in again:
+
+```sql
+UPDATE users SET role = 'SUPER_ADMIN' WHERE email = 'owner@example.com';
+```
 
 ## Connecting the providers
 
@@ -37,6 +41,8 @@ Do each on staging first. The API names any missing variable and does not start.
 4. After approval, enter each template's name under Admin, Messages.
 
 **SMS (MSG91):** complete DLT registration, have an OTP template approved, then set `SMS_PROVIDER=msg91`, `MSG91_AUTH_KEY` and `MSG91_OTP_TEMPLATE_ID`. Test sign-in before launch: nobody can order without it.
+
+**Photographs (Cloudinary):** set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET`. Then upload one under Admin, Menus, and check that it appears on the website. Not tried with a real account yet.
 
 Also set `WEBSITE_URL`, which messages link to.
 

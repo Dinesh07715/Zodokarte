@@ -80,7 +80,7 @@ test("a callback request reaches the staff, who work through it", async ({ page,
   await page.goto("/admin/callbacks");
   await staffSignIn(page);
   await page.getByLabel("Name or phone").fill(phone);
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("main").getByRole("button", { name: "Search" }).click();
   await expect(page.getByRole("link", { name })).toHaveCount(1);
   await expectAccessible(page);
   await page.getByRole("link", { name }).click();

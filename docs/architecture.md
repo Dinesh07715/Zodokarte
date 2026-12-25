@@ -40,7 +40,8 @@ One Next.js app serves customers and the owner. One NestJS modular monolith owns
 
 - Public pages are prerendered from the API at build time, then refreshed in the background about once a minute (the `content` profile in `next.config.ts`). If the API goes down they keep being served for up to a week. **The API must be up during a build.**
 - Today's menu is loaded per visit, so an old cached page never shows yesterday's food.
-- Each read has a cache tag (`settings`, `menus`, `daily-menu`, `products`, `delivery-zones`, `reviews`). Phase 7 clears these when the owner saves a change; until then it shows within about a minute.
+- Each read has a cache tag (`settings`, `menus`, `daily-menu`, `products`, `delivery-zones`, `reviews`). Admin pages call `POST /refresh-content` after a change (`requestChange` in `features/admin/api.ts`). That route asks the API whether the visitor is staff, then clears every tag, so the next visitor gets the new page. If the call fails, the change still shows within about a minute.
+- `/catering/[slug]` and `/snacks/[slug]` export `instant = false`. Without it Next.js cannot rebuild them after a clearing and answers 500; `e2e/admin.spec.ts` guards this.
 - An unknown menu address shows "Page not found" with `noindex`, but its HTTP status is 200, because the page shell is sent first.
 
 ## Bookings
@@ -70,6 +71,14 @@ One Next.js app serves customers and the owner. One NestJS modular monolith owns
 - **Sender** (`notification-sender.service.ts`, every ten seconds): claims each message for five minutes, so several servers do not send it twice. A refusal ends it; anything else is tried up to five times. If a server stops between sending and saving, a WhatsApp or SMS message can go out twice; Resend recognises the repeat.
 - **Wording** (`notifications/events.ts`): standard text in code, the owner's changes in `notification_templates`.
 
+## Admin
+
+- **Frames:** public pages live in `app/(site)`, whose layout adds the header and footer. `app/admin/(staff)` has its own frame with the sidebar.
+- **Permissions** are decided by the API (`@StaffOnly`, `@Roles`). The website only hides what would be refused. A change of role, a suspension or a new password ends that person's sessions. Nobody can change their own role.
+- **Reports** (`reports/reports.service.ts`) only read. Revenue comes from `payment_transactions`: successful charges less refunds, including refunds still on their way, by calendar day in the business time zone. "Outstanding" is what is unpaid on confirmed bookings and accepted orders.
+- **Photographs:** the API signs an upload (folder, allowed formats, time) and the browser sends the file straight to Cloudinary. The database stores the address only. The secret never leaves the API.
+- **Prices of past bookings and orders** do not change with a menu or product, because they keep their own copies.
+
 ## Addresses
 
 Suggestions come from Google Places through our API, so the key never reaches the browser. The server looks the chosen place up again instead of trusting coordinates from the page. Distance order: a road route to the chosen place, then the owner’s figure for the PIN code, then a route to the PIN code. A straight line is never used.
@@ -78,7 +87,7 @@ Next.js keeps earlier pages alive in the background. A page that redirects visit
 
 ## Design system
 
-- **Type:** Young Serif for headings, Hind for text. **Colour:** the six brand colours plus three mixes of them (`sand`, `line`, `muted`). Spice orange is too light for text on cream.
+- **Type:** Young Serif for headings, Hind for text. **Colour:** the six brand colours plus three mixes of them (`sand`, `line`, `muted`), and two for charts (`catering`, `snacks`) that stay distinguishable for colour-blind readers. Spice orange is too light for text on cream.
 - **Banana-leaf drawing** (`features/catering/leaf-meal.tsx`): drawn from a menu's real dishes wherever no photograph is uploaded. Setting a menu's cover image or `business.heroImage` replaces it.
 - Sections without content (reviews, popular dishes, products) are left out. Nothing is made up to fill them.
 

@@ -57,8 +57,8 @@ test("an order is paid after a failed attempt, and staff refund part of it", asy
   await expect(staff.getByText("Partly refunded")).toBeVisible();
   await expect(staff.getByLabel("Amount in rupees")).toHaveValue("220.00");
   await staff.goto("/admin/payments");
-  await staff.getByRole("searchbox").fill(number);
-  await staff.getByRole("button", { name: "Search" }).click();
+  await staff.getByRole("main").getByRole("searchbox").fill(number);
+  await staff.getByRole("main").getByRole("button", { name: "Search" }).click();
   await expect(staff.getByRole("link", { name: "₹280" })).toHaveCount(1);
   await expectAccessible(staff);
   await staffContext.close();

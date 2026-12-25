@@ -10,8 +10,8 @@ Each phase ends with builds, lint and tests passing, and this file updated.
 | 4. Snacks | Catalogue with search, filters and sorting; delivery by road distance; cart, checkout, orders and their timeline; admin screens for products, categories, prices, stock, delivery and snack orders | **Done**; closed to customers until configured |
 | 5. Customer accounts | Profile, saved addresses used by booking and checkout, payment history, ordering again, tracking page | **Done** |
 | 6. Payments, messages and contact | Razorpay with webhooks, refunds and deadlines; WhatsApp, email and SMS messages with history and wording; WhatsApp, call and callback options; address suggestions | **Done** in code; **no provider connected or tried live** |
-| 7. Admin dashboard | All management screens, reports, settings | Next |
-| 8. Production readiness | Security review, SEO, performance, accessibility, deployment, restore test | |
+| 7. Admin dashboard | Dashboard, search and alerts; menus, dishes, daily menu, categories, customers, staff accounts, reports, reviews and all settings; changes visible to visitors at once | **Done**; photograph upload waits for Cloudinary |
+| 8. Production readiness | Security review, SEO, performance, accessibility, deployment, restore test | Next |
 
 **Changes from the brief:** sign-in moved from Phase 5 to Phase 3, because a booking belongs to a customer. The admin screens that booking and snack ordering depend on moved from Phase 7 to Phases 3 and 4. Order history and progress came with Phase 4.
 
@@ -28,7 +28,7 @@ The API keeps booking closed, and `/admin/settings` shows **Pending configuratio
 | Delivery times | Admin, Settings | Lunch 11:00–14:00, dinner 18:00–21:00, from the current site; confirm |
 | SMS provider account and DLT registration, for customer sign-in codes | API variables `SMS_PROVIDER=msg91`, `MSG91_*` | Pending |
 
-Dish swaps with their prices, and extras with their charges, are set under Admin, Menu changes. No menu offers any until then, but booking can open without them.
+Dish swaps with their prices, and extras with their charges, are set under Admin, Menus. No menu offers any until then, but booking can open without them.
 
 ## Before snack ordering can open
 
@@ -45,6 +45,31 @@ Snack ordering has its own switch in `/admin/settings`, which lists whatever is 
 Optional: free delivery from an order value, an extra charge per km, and photographs. Products without a photograph are shown without one.
 
 **Not tested live:** the Google Maps lookup is covered by tests with prepared answers only, because there is no key yet. Try several PIN codes on staging before relying on it.
+
+## Phase 7 notes
+
+The owner can now run the business from `/admin` without a developer. No database change was needed.
+
+| Role | May do |
+|---|---|
+| Staff | Bookings, orders, recording payments, stock, daily menu, callbacks, messages, customers. No revenue totals |
+| Admin | All of that, and menus, dishes, prices, dates, delivery, refunds, suspending customers, reports, reviews, settings |
+| Super admin | All of that, and staff accounts |
+
+- **The owner's own account must be a super admin.** An account made earlier as Admin cannot add staff. [deployment.md](deployment.md) shows how to raise it.
+- **Photograph upload** is built and tested with a simulated Cloudinary only. Until the three `CLOUDINARY_` variables are set, the pages take the address of a photograph in Cloudinary instead.
+- **Revenue** is money received less money sent back, on the day it moved in Hyderabad. The value of bookings and orders is shown separately.
+- **Reviews** are only what the owner enters, with a box to confirm that a customer really said it and agreed.
+- **Snacks** are under `/admin/products`, not `/admin/snacks` as in the brief, because that page existed since Phase 4.
+
+Left out on purpose:
+
+- **Coupons** have a table but no screens. They need rules first: who gets them, and whether they reduce the advance.
+- **The dish cooked on a chosen date.** Booking still says "changes daily". It needs a rule for days when several dishes of one course are cooked.
+- **Reviews written by customers on the site.** They need a moderation rule.
+- **A page for the change log.** Every admin change is recorded in `audit_logs`; there is no screen to read it.
+
+Decision open: a menu or dish photograph that is replaced stays in Cloudinary. Clean up there by hand now and then.
 
 ## Phase 6: built, and what each part still waits for
 
@@ -97,9 +122,7 @@ Decisions still open:
 
 ## Left out of Phase 4 on purpose
 
-- **No photograph upload.** Admin accepts the address of a photograph already in Cloudinary. Uploading needs the Cloudinary account.
 - **No courier tracking.** The timeline shows the steps staff record.
-- **Coupons** have a table but no screens.
 
 ## Decisions still open in Phase 3
 
@@ -109,8 +132,7 @@ Decisions still open:
 
 ## Left out of Phase 3 on purpose
 
-- **Rotating dishes** are marked "changes daily" on menu pages. Showing the dish for the chosen date needs the daily-menu screens of Phase 7.
-- **Full menu, price and staff management** stays in Phase 7.
+- **Rotating dishes** are marked "changes daily" on menu pages. See Phase 7.
 
 ## Left out of Phase 2 on purpose
 

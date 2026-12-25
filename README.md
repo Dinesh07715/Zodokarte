@@ -8,7 +8,7 @@ Andhra vegetarian catering bookings and snacks ordering, on one website.
 | `backend/` | NestJS REST API, Prisma, PostgreSQL | Railway or similar |
 | `docs/` | [Architecture](docs/architecture.md), [plan and status](docs/plan.md), [current site](docs/reference-site.md), [database](docs/database.md), [API](docs/api.md), [deployment](docs/deployment.md) | |
 
-**Status:** Phases 1 (foundation), 2 (public pages), 3 (sign-in, custom menus and online event booking), 4 (snacks ordering), 5 (customer accounts and tracking) and 6 (payments, messages and contact) are done. No outside provider is connected yet; the [plan](docs/plan.md) lists what each waits for. Online booking and snack ordering stay closed, with WhatsApp in their place, until the owner supplies the values in the [plan](docs/plan.md).
+**Status:** Phases 1 (foundation), 2 (public pages), 3 (sign-in, custom menus and online event booking), 4 (snacks ordering), 5 (customer accounts and tracking), 6 (payments, messages and contact) and 7 (admin dashboard) are done. No outside provider is connected yet; the [plan](docs/plan.md) lists what each waits for. Online booking and snack ordering stay closed, with WhatsApp in their place, until the owner supplies the values in the [plan](docs/plan.md).
 
 ## Run it locally
 
@@ -40,10 +40,10 @@ Both are closed until their limits, prices and terms are set. For a **local** da
 npm run db:demo
 ```
 
-Create a staff account (there is no public registration):
+Create the owner's account (there is no public registration; the owner adds staff under Admin, Staff):
 
 ```bash
-STAFF_PASSWORD='at least 12 characters' npm run staff:create -- --email you@example.com --role ADMIN
+STAFF_PASSWORD='at least 12 characters' npm run staff:create -- --email you@example.com --role SUPER_ADMIN
 ```
 
 Run both in `backend/`. Customer sign-in codes are not texted in development: they appear in the API's terminal, as do the emails and messages it would send. Payments are simulated.
@@ -54,7 +54,7 @@ The website is built from live data, so start the API before `npm run build` or 
 
 Run in either folder: `npm run lint`, `npm run typecheck`, `npm run build`.
 
-Website tests: `npx playwright install chromium` once, then `npm run build && npm run test:e2e` in `frontend/`. The booking and ordering tests are skipped unless demo data is loaded, `STAFF_EMAIL` and `STAFF_PASSWORD` name a staff account, `API_LOG` is the path of a file receiving the API's output, and the API runs with a high `RATE_LIMIT_PER_MINUTE`.
+Website tests: `npx playwright install chromium` once, then `npm run build && npm run test:e2e` in `frontend/`. The booking and ordering tests are skipped unless demo data is loaded, `STAFF_EMAIL` and `STAFF_PASSWORD` name a super admin, `API_LOG` is the path of a file receiving the API's output, and the API runs with a high `RATE_LIMIT_PER_MINUTE`.
 
 Backend tests: `npm test` (unit) and `npm run test:e2e` (API and database). The second needs a database whose name ends in `_test`:
 
