@@ -5,11 +5,12 @@ import Link from "next/link";
 import { use } from "react";
 import { z } from "zod";
 import { ButtonLink } from "@/components/button-link";
-import { ErrorNotice, Loading } from "@/components/form";
+import { Button, ErrorNotice, Loading } from "@/components/form";
 import { PageHeader, TextLink } from "@/components/section";
-import { AccountNav, CancelButton, CustomerOnly } from "@/features/auth/customer-only";
+import { AccountNav, CancelButton, CustomerOnly, OtherNumberHint } from "@/features/auth/customer-only";
 import { SignOutButton } from "@/features/auth/login-page";
-import { request } from "@/lib/browser-api";
+import { useReorder } from "@/features/cart/api";
+import { request, RequestError } from "@/lib/browser-api";
 import { dateTime, rupees } from "@/lib/format";
 import { order, ORDER_STATUS_NAMES, orderSummary, type OrderStatus } from "./api";
 import { OrderDetails } from "./order-details";
@@ -92,17 +93,21 @@ function OrderView({ number }: { number: string }) {
     onError: () => void queryClient.invalidateQueries({ queryKey }),
   });
 
+  const reorder = useReorder(number);
+
   if (query.isPending) return <div className="container-page py-16"><Loading /></div>;
   if (!query.data) {
     return (
       <div className="container-page space-y-6 py-16">
         <h1 className="text-4xl text-green">Order {number}</h1>
         <ErrorNotice error={query.error} />
+        {query.error instanceof RequestError && query.error.status === 404 && <OtherNumberHint />}
         <TextLink href="/my-orders">All my orders</TextLink>
       </div>
     );
   }
   const { title, text } = HEADLINES[query.data.status];
+  const isOver = query.data.status === "DELIVERED" || query.data.status === "CANCELLED";
   return (
     <>
       <PageHeader title={title}>
@@ -113,9 +118,20 @@ function OrderView({ number }: { number: string }) {
       </PageHeader>
       <div className="container-page space-y-10 pb-20">
         <OrderDetails order={query.data} />
-        <ErrorNotice error={cancel.error} />
+        <ErrorNotice error={cancel.error ?? reorder.error} />
+        {reorder.data && reorder.data.skipped.length > 0 && (
+          <p role="status" className="text-lg">
+            {reorder.data.cart.itemCount > 0 ? "The rest is in your cart, but these cannot be ordered now: " : "These cannot be ordered now: "}
+            {reorder.data.skipped.join("; ")}. <TextLink href="/cart">See your cart</TextLink>
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-4">
           <TextLink href="/my-orders">All my orders</TextLink>
+          {isOver && (
+            <Button variant="secondary" busy={reorder.isPending} onClick={() => reorder.mutate()}>
+              Order again
+            </Button>
+          )}
           {query.data.canCancel && <CancelButton label="Cancel order" question="Cancel this order?" busy={cancel.isPending} onConfirm={() => cancel.mutate()} />}
         </div>
       </div>

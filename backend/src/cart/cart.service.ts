@@ -10,7 +10,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import { OrderingGate } from '../orders/ordering-gate.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { inStock } from '../snacks/snacks.service.js';
-import type { CartResponse } from './cart.dto.js';
+import type { CartResponse, ReorderResponse } from './cart.dto.js';
 import { cartLineInclude, isOnSale, priceCart } from './cart-pricing.js';
 
 const GUEST_LIFETIME = 30 * 24 * 3_600_000;
@@ -95,6 +95,27 @@ export class CartService {
     const id = await this.open(req, res);
     await this.prisma.cart.update({ where: { id }, data: { pincode } });
     return this.view(req, res);
+  }
+
+  /** Puts an earlier order's items in the cart at today's prices, as far as they can still be had. */
+  async reorder(req: AuthRequest, res: Response, customerId: string, orderNumber: string): Promise<ReorderResponse> {
+    await this.gate.assertOpen();
+    const order = await this.prisma.snackOrder.findFirst({ where: { orderNumber, customerId }, include: { items: true } });
+    if (!order) throw new NotFoundException({ code: 'ORDER_NOT_FOUND', message: 'We could not find this order.' });
+    const cartId = await this.open(req, res);
+    const skipped: string[] = [];
+    for (const { variantId, quantity, productName, variantLabel } of order.items) {
+      const inCart = variantId ? await this.prisma.cartItem.findUnique({ where: { cartId_variantId: { cartId, variantId } } }) : null;
+      try {
+        if (!variantId) throw new NotFoundException();
+        // Never less than what is there already, and not added twice when pressed twice.
+        await this.save(cartId, variantId, Math.max(quantity, inCart?.quantity ?? 0));
+      } catch (error) {
+        if (!(error instanceof NotFoundException || error instanceof ConflictException)) throw error;
+        skipped.push(`${productName}, ${variantLabel}`);
+      }
+    }
+    return { cart: await this.view(req, res), skipped };
   }
 
   private async save(cartId: string, variantId: string, quantity: number): Promise<void> {

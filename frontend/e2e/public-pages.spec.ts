@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
 
-const PAGES = ["/", "/catering", "/catering/bagara-special", "/catering/book?menu=bagara-special", "/snacks", "/snacks?search=sample&sort=price-low", "/cart", "/checkout", "/today-menu", "/about", "/contact", "/terms", "/login", "/admin/login"];
+const PAGES = ["/", "/catering", "/catering/bagara-special", "/catering/book?menu=bagara-special", "/snacks", "/snacks?search=sample&sort=price-low", "/cart", "/checkout", "/today-menu", "/track", "/about", "/contact", "/terms", "/login", "/admin/login"];
 
 for (const path of PAGES) {
   test(`${path} is accessible and fits the screen`, async ({ page }) => {
@@ -67,5 +67,20 @@ test("the header fits small phones", async ({ page }) => {
     await page.goto("/cart");
     await expect(page.getByRole("button", { name: "Open menu" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width}px`).toBe(width);
+  }
+});
+
+test("the header fits a small laptop", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Desktop only");
+  for (const width of [1024, 1100, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    // Nothing overlaps: the last link ends before the cart begins.
+    const nav = (await page.getByRole("navigation", { name: "Main" }).boundingBox())!;
+    const cart = (await page.getByRole("banner").getByRole("link", { name: /^Cart/ }).boundingBox())!;
+    const logo = (await page.getByRole("banner").getByRole("link").first().boundingBox())!;
+    expect(nav.x + nav.width).toBeLessThanOrEqual(cart.x);
+    expect(logo.x + logo.width).toBeLessThanOrEqual(nav.x);
   }
 });

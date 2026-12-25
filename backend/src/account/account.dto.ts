@@ -1,0 +1,34 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsEmail, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { VenueDto } from '../common/contact.dto.js';
+import { IsIndianMobile, OptionalText, Text } from '../common/validators.js';
+import { PaymentPurpose, PaymentStatus } from '../generated/prisma/client.js';
+
+export class SaveProfileDto {
+  @ApiProperty() @Text() @IsNotEmpty() @MaxLength(100) name!: string;
+  @ApiPropertyOptional() @OptionalText() @IsOptional() @IsEmail() @MaxLength(254) email?: string;
+}
+export class ProfileResponse {
+  @ApiProperty({ type: String, nullable: true }) name!: string | null;
+  @ApiProperty({ type: String, nullable: true }) email!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Proven by a code at sign-in, so it cannot be edited' }) phone!: string | null;
+}
+
+export class SaveAddressDto extends VenueDto {
+  @ApiPropertyOptional({ example: 'Home' }) @OptionalText() @IsOptional() @IsString() @MaxLength(50) label?: string;
+  @ApiProperty({ description: 'Who receives the food' }) @Text() @IsNotEmpty() @MaxLength(100) name!: string;
+  @ApiProperty() @IsIndianMobile() phone!: string;
+}
+export class AddressResponse extends SaveAddressDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() isDefault!: boolean;
+}
+
+export class PaymentResponse {
+  @ApiProperty({ description: 'Booking or order number' }) reference!: string;
+  @ApiProperty({ enum: PaymentPurpose }) purpose!: PaymentPurpose;
+  @ApiProperty({ enum: PaymentStatus }) status!: PaymentStatus;
+  @ApiProperty() amount!: string;
+  @ApiProperty() refundedAmount!: string;
+  @ApiProperty() at!: string;
+}

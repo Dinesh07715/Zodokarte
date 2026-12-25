@@ -68,6 +68,7 @@ export default async function HomePage() {
       <PopularDishes />
       <WhyZodokarte settings={settings} />
       <Reviews />
+      <Section title="Already ordered?" intro="See how far your snack order or catering booking has come." tone="sand" link={{ href: "/track", label: "Track your order" }} />
       <TalkToUs settings={settings} />
     </>
   );

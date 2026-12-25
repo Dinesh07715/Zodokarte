@@ -25,6 +25,9 @@ Base path `/api/v1`. Swagger UI is at `/docs` on the API host (off in production
 | `/admin/menus`, `/admin/menus/:slug`, `…/swaps`, `…/addons` | **Admin.** Swaps, extras and their prices |
 | `GET /snacks/products?search&category&packaging&inStock&sort&featured` | Published snacks that have a price |
 | `GET /snacks/products/:slug`, `/snacks/categories` | One snack with its packs; categories in use |
+| `GET`, `PUT /account/profile`; `GET /account/payments` | The signed-in customer's name and email, and their payments (none before Phase 6). The phone number cannot be edited |
+| `GET`, `POST /account/addresses`; `PUT`, `DELETE /account/addresses/:id`; `PUT /account/addresses/:id/default` | Saved addresses, at most ten. Every change answers with the whole list, default first |
+| `POST /cart/reorder` | Puts an earlier order's items in the cart at today's prices, and names those that could not be added in full |
 | `GET /cart`; `POST /cart/items`; `PUT /cart/items/:variantId`, `/cart/pincode` | The visitor's cart, with current prices, stock and delivery. Every change answers with the whole cart |
 | `POST /orders`; `GET /orders`, `/orders/:number`; `POST /orders/:number/cancel` | **Customer.** Order what is in the cart, follow it, cancel it before it is accepted |
 | `GET /admin/orders`, `/admin/orders/:number`; `PATCH …/status` | **Staff.** Handle snack orders |

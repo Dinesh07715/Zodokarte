@@ -8,8 +8,8 @@ Each phase ends with builds, lint and tests passing, and this file updated.
 | 2. Design system and homepage | Navigation, footer, UI components, homepage from real data, About, Contact, policy pages | **Done** |
 | 3. Catering | Customer OTP and staff sign-in; dish swaps and extras; availability, booking, confirmation and timeline; admin screens for bookings, dates, booking settings and menu changes | **Done**; closed to customers until configured |
 | 4. Snacks | Catalogue with search, filters and sorting; delivery by road distance; cart, checkout, orders and their timeline; admin screens for products, categories, prices, stock, delivery and snack orders | **Done**; closed to customers until configured |
-| 5. Customer accounts | Profile, saved addresses, reordering | Next |
-| 6. Payments and notifications | Razorpay, webhooks, refunds, WhatsApp, email, SMS | |
+| 5. Customer accounts | Profile, saved addresses used by booking and checkout, payment history, ordering again, tracking page | **Done** |
+| 6. Payments and notifications | Razorpay, webhooks, refunds, WhatsApp, email, SMS | Next |
 | 7. Admin dashboard | All management screens, reports, settings | |
 | 8. Production readiness | Security review, SEO, performance, accessibility, deployment, restore test | |
 
@@ -45,6 +45,20 @@ Snack ordering has its own switch in `/admin/settings`, which lists whatever is 
 Optional: free delivery from an order value, an extra charge per km, and photographs. Products without a photograph are shown without one.
 
 **Not tested live:** the Google Maps lookup is covered by tests with prepared answers only, because there is no key yet. Try several PIN codes on staging before relying on it.
+
+## Phase 5 notes
+
+It adds to Phases 1 to 4: no database change, and sign-in is untouched. It needs no configuration of its own, but customers can only sign in once the SMS provider is connected.
+
+- **Tracking asks for a code.** `/track` takes the order or booking number, then signs the customer in with their mobile number. Without that, anyone who sees a number could read an address. An unknown number and someone else's give the same answer.
+- **Orders belong to the number the customer signed in with**, not to the contact number typed at checkout. Orders on WhatsApp or by phone are not in the system, so they cannot be tracked.
+- **Editing an address never changes earlier orders**, which keep their own copy.
+- **Payment history is empty** until Phase 6 records payments.
+
+Decisions still open:
+
+- **Changing a mobile number.** Customers cannot; it needs a code to the new number and a rule for lost phones.
+- **Deleting an account.** There is no button. What must be kept for tax, and for how long, belongs in the privacy policy, which is still missing.
 
 ## Decisions still open in Phase 4
 

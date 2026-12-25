@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { z } from "zod";
 import { PACKAGINGS } from "@/features/snacks/schemas";
 import { request } from "@/lib/browser-api";
@@ -60,5 +61,19 @@ export function useCartChange() {
     scope: { id: "cart" },
     onSuccess: (updated) => queryClient.setQueryData(KEY, updated),
     onError: () => void queryClient.invalidateQueries({ queryKey: KEY }),
+  });
+}
+
+/** Fills the cart from an earlier order, and goes there unless something could not be added. */
+export function useReorder(orderNumber: string) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => request(z.object({ cart, skipped: z.array(z.string()) }), "POST", "/cart/reorder", { orderNumber }),
+    scope: { id: "cart" },
+    onSuccess: (answer) => {
+      queryClient.setQueryData(KEY, answer.cart);
+      if (answer.skipped.length === 0) router.push("/cart");
+    },
   });
 }

@@ -10,7 +10,7 @@ export function SiteHeader({ name }: { name: string }) {
       <div className="container-page flex h-18 items-center justify-between gap-2 sm:gap-4">
         <Link href="/" className="leading-none">
           <span className="block font-display text-2xl text-green">{name}</span>
-          <span className="mt-1 hidden text-sm text-muted sm:block">Andhra vegetarian kitchen</span>
+          <span className="mt-1 hidden text-sm whitespace-nowrap text-muted sm:block lg:hidden xl:block">Andhra vegetarian kitchen</span>
         </Link>
         <DesktopNav />
         <div className="flex items-center gap-1 sm:gap-2">

@@ -9,9 +9,11 @@ import { z } from "zod";
 import { ButtonLink } from "@/components/button-link";
 import { Button, Checkbox, ErrorNotice, Loading, TextArea, TextField } from "@/components/form";
 import { TextLink } from "@/components/section";
+import { useAddressChoice } from "@/features/account/address-choice";
+import { addressFields, localPhone, useAddresses, type Address } from "@/features/account/api";
 import { useSession } from "@/features/auth/api";
 import { OtpForm } from "@/features/auth/otp-form";
-import { useCart, type Cart } from "@/features/cart/api";
+import { useCart, useCartChange, type Cart } from "@/features/cart/api";
 import { OrderTotal } from "@/features/cart/cart-page";
 import { request } from "@/lib/browser-api";
 import { contactFields, optionalText } from "@/lib/fields";
@@ -21,6 +23,8 @@ import { order } from "./api";
 export function Checkout({ policy }: { policy: string | null }) {
   const cart = useCart();
   const session = useSession();
+  const user = session.data?.user;
+  const addresses = useAddresses(user?.role === "CUSTOMER");
   if (cart.isPending || session.isPending) return <Loading />;
   if (!cart.data || !session.data) return <ErrorNotice error={cart.error ?? session.error} />;
   if (cart.data.items.length === 0 || !cart.data.delivery || policy === null) {
@@ -31,7 +35,6 @@ export function Checkout({ policy }: { policy: string | null }) {
       </div>
     );
   }
-  const { user } = session.data;
   return (
     <div className="grid items-start gap-10 lg:grid-cols-[1.6fr_1fr]">
       <div className="lg:order-2">
@@ -45,7 +48,7 @@ export function Checkout({ policy }: { policy: string | null }) {
         </section>
       )}
       {user && user.role !== "CUSTOMER" && <p className="text-lg">You are signed in as staff. Sign in with a customer&apos;s mobile number to order.</p>}
-      {user?.role === "CUSTOMER" && <CheckoutForm cart={cart.data} pincode={cart.data.delivery.pincode} user={user} policy={policy} />}
+      {user?.role === "CUSTOMER" && (addresses.isPending ? <Loading /> : <CheckoutForm cart={cart.data} pincode={cart.data.delivery.pincode} user={user} policy={policy} addresses={addresses.data ?? []} />)}
     </div>
   );
 }
@@ -72,7 +75,17 @@ const Summary = ({ cart }: { cart: Cart }) => (
 
 const schema = z.object({ ...contactFields, instructions: optionalText(500), acceptedPolicy: z.literal(true, "Please accept the cancellation policy.") });
 
-function CheckoutForm({ cart, pincode, user, policy }: { cart: Cart; pincode: string; user: { name: string | null; phone: string | null }; policy: string }) {
+interface CheckoutFormProps {
+  cart: Cart;
+  pincode: string;
+  user: { name: string | null; phone: string | null; email: string | null };
+  policy: string;
+  addresses: Address[];
+}
+
+function CheckoutForm({ cart, pincode, user, policy, addresses }: CheckoutFormProps) {
+  const usual = addresses.find((a) => a.pincode === pincode); // The default comes first.
+  const changeCart = useCartChange();
   const router = useRouter();
   const queryClient = useQueryClient();
   /** The same answers keep their key, so sending them twice cannot order twice. */
@@ -94,13 +107,27 @@ function CheckoutForm({ cart, pincode, user, policy }: { cart: Cart; pincode: st
     },
     onError: () => void queryClient.invalidateQueries({ queryKey: ["cart"] }),
   });
-  const { register, handleSubmit, formState } = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({
+  const { register, handleSubmit, formState, setValue } = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({
     resolver: zodResolver(schema),
-    defaultValues: { name: user.name ?? "", phone: user.phone?.replace(/^\+91/, "") ?? "", email: "", addressLine: "", landmark: "", city: "", instructions: "" },
+    defaultValues: { name: user.name ?? "", phone: localPhone(user.phone), email: user.email ?? "", addressLine: "", landmark: "", city: "", instructions: "", ...(usual && addressFields(usual)) },
   });
   const { errors } = formState;
+  const choice = useAddressChoice(addresses, usual, (picked) => {
+    const fill = (values: Partial<ReturnType<typeof addressFields>>) => {
+      for (const [field, value] of Object.entries(values)) setValue(field as keyof typeof values, value, { shouldValidate: formState.isSubmitted });
+    };
+    if (picked?.pincode === pincode) return fill(addressFields(picked));
+    fill({ addressLine: "", landmark: "", city: "" });
+    // What can be sent and what it costs depend on the PIN code, so the cart is worked out again.
+    // The address follows only then: a street must never stand beside another place's PIN code.
+    if (picked) changeCart.mutate({ type: "pincode", pincode: picked.pincode }, { onSuccess: () => fill(addressFields(picked)) });
+  });
+  const submit = async (values: z.output<typeof schema>) => {
+    const { name, phone, addressLine, landmark, city } = values;
+    if (await choice.keep({ name, phone, addressLine, landmark, city, pincode })) place.mutate(values);
+  };
   return (
-    <form noValidate className="space-y-8" onSubmit={(event) => void handleSubmit((values) => place.mutate(values))(event)}>
+    <form noValidate className="space-y-8" onSubmit={(event) => void handleSubmit(submit)(event)}>
       <fieldset className="grid gap-5 sm:grid-cols-2">
         <legend className="mb-3 font-display text-2xl text-green">Contact</legend>
         <TextField label="Name" autoComplete="name" error={errors.name?.message} {...register("name")} />
@@ -109,6 +136,7 @@ function CheckoutForm({ cart, pincode, user, policy }: { cart: Cart; pincode: st
       </fieldset>
       <fieldset className="grid gap-5 sm:grid-cols-2">
         <legend className="mb-3 font-display text-2xl text-green">Where to deliver</legend>
+        {choice.picker}
         <TextField className="sm:col-span-2" label="Address" autoComplete="street-address" error={errors.addressLine?.message} {...register("addressLine")} />
         <TextField label="Landmark (optional)" error={errors.landmark?.message} {...register("landmark")} />
         <TextField label="City" autoComplete="address-level2" error={errors.city?.message} {...register("city")} />
@@ -116,6 +144,7 @@ function CheckoutForm({ cart, pincode, user, policy }: { cart: Cart; pincode: st
           PIN code <strong className="font-semibold">{pincode}</strong>, from your cart. <TextLink href="/cart">Change it</TextLink>
         </p>
         <TextArea className="sm:col-span-2" label="Delivery instructions (optional)" rows={3} error={errors.instructions?.message} {...register("instructions")} />
+        {choice.keeper}
       </fieldset>
       <section aria-labelledby="policy-title">
         <h2 id="policy-title" className="text-2xl text-green">Cancellation policy</h2>
@@ -123,13 +152,13 @@ function CheckoutForm({ cart, pincode, user, policy }: { cart: Cart; pincode: st
         <Checkbox label="I accept the cancellation policy" error={errors.acceptedPolicy?.message} {...register("acceptedPolicy")} />
       </section>
       <p>You pay nothing now. Online payment is not available yet, so we will contact you about it.</p>
-      <ErrorNotice error={place.error} />
+      <ErrorNotice error={place.error ?? changeCart.error} />
       {!cart.canCheckout && !place.isPending && !place.isSuccess && (
         <p role="alert" className="font-medium text-terracotta">
           Something in your cart needs your attention. <TextLink href="/cart">Review your cart</TextLink>
         </p>
       )}
-      <Button type="submit" busy={place.isPending || place.isSuccess} disabled={!cart.canCheckout}>
+      <Button type="submit" busy={place.isPending || place.isSuccess || choice.isPending || changeCart.isPending} disabled={!cart.canCheckout}>
         Place order for {rupees(cart.total)}
       </Button>
     </form>

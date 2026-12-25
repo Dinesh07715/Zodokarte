@@ -8,7 +8,7 @@ Andhra vegetarian catering bookings and snacks ordering, on one website.
 | `backend/` | NestJS REST API, Prisma, PostgreSQL | Railway or similar |
 | `docs/` | [Architecture](docs/architecture.md), [plan and status](docs/plan.md), [current site](docs/reference-site.md), [database](docs/database.md), [API](docs/api.md), [deployment](docs/deployment.md) | |
 
-**Status:** Phases 1 (foundation), 2 (public pages), 3 (sign-in, custom menus and online event booking) and 4 (snacks ordering) are done. Online booking and snack ordering stay closed, with WhatsApp in their place, until the owner supplies the values in the [plan](docs/plan.md).
+**Status:** Phases 1 (foundation), 2 (public pages), 3 (sign-in, custom menus and online event booking), 4 (snacks ordering) and 5 (customer accounts and tracking) are done. Online booking and snack ordering stay closed, with WhatsApp in their place, until the owner supplies the values in the [plan](docs/plan.md).
 
 ## Run it locally
 

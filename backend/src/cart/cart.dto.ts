@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsInt, IsUUID, Max, Min } from 'class-validator';
+import { IsInt, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 import { ImageResponse } from '../common/response.js';
 import { IsPincode } from '../common/validators.js';
 import { PackagingType } from '../generated/prisma/client.js';
@@ -13,6 +13,10 @@ export class SetQuantityDto {
 }
 export class SetPincodeDto {
   @ApiProperty({ example: '500050' }) @IsPincode() pincode!: string;
+}
+
+export class ReorderDto {
+  @ApiProperty({ example: 'ZS-7KQ2M9XA' }) @IsString() @MaxLength(20) orderNumber!: string;
 }
 
 export class CartItemResponse {
@@ -45,4 +49,8 @@ export class CartResponse {
   @ApiProperty({ type: CartDeliveryResponse, nullable: true }) delivery!: CartDeliveryResponse | null;
   @ApiProperty() total!: string;
   @ApiProperty() canCheckout!: boolean;
+}
+export class ReorderResponse {
+  @ApiProperty({ type: CartResponse }) cart!: CartResponse;
+  @ApiProperty({ type: [String], description: 'Items that could not be added in full' }) skipped!: string[];
 }

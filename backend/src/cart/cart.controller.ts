@@ -1,9 +1,9 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Req, Res } from '@nestjs/common';
 import { ApiConflictResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
-import { OptionalAuth, type AuthRequest } from '../auth/access.js';
+import { CurrentUser, OptionalAuth, Roles, type AuthRequest, type AuthUser } from '../auth/access.js';
 import { ErrorResponse } from '../common/error-response.js';
-import { AddItemDto, CartResponse, SetPincodeDto, SetQuantityDto } from './cart.dto.js';
+import { AddItemDto, CartResponse, ReorderDto, ReorderResponse, SetPincodeDto, SetQuantityDto } from './cart.dto.js';
 import { CartService } from './cart.service.js';
 
 @OptionalAuth()
@@ -26,6 +26,16 @@ export class CartController {
   @ApiConflictResponse({ type: ErrorResponse })
   add(@Req() req: AuthRequest, @Res({ passthrough: true }) res: Response, @Body() dto: AddItemDto): Promise<CartResponse> {
     return this.cart.add(req, res, dto.variantId, dto.quantity);
+  }
+
+  @Roles('CUSTOMER')
+  @Post('reorder')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Put the items of an earlier order in the cart, at current prices' })
+  @ApiOkResponse({ type: ReorderResponse })
+  @ApiConflictResponse({ type: ErrorResponse })
+  reorder(@CurrentUser() user: AuthUser, @Req() req: AuthRequest, @Res({ passthrough: true }) res: Response, @Body() dto: ReorderDto): Promise<ReorderResponse> {
+    return this.cart.reorder(req, res, user.id, dto.orderNumber);
   }
 
   @Put('items/:variantId')

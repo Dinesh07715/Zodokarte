@@ -7,9 +7,9 @@ import { z } from "zod";
 import { ButtonLink } from "@/components/button-link";
 import { ErrorNotice, Loading } from "@/components/form";
 import { PageHeader, TextLink } from "@/components/section";
-import { AccountNav, CancelButton, CustomerOnly } from "@/features/auth/customer-only";
+import { AccountNav, CancelButton, CustomerOnly, OtherNumberHint } from "@/features/auth/customer-only";
 import { SignOutButton } from "@/features/auth/login-page";
-import { request } from "@/lib/browser-api";
+import { request, RequestError } from "@/lib/browser-api";
 import { longDate, rupees } from "@/lib/format";
 import { booking, bookingSummary, SLOT_NAMES, STATUS_NAMES, type BookingStatus } from "./api";
 import { BookingDetails } from "./booking-details";
@@ -97,6 +97,7 @@ function BookingView({ number }: { number: string }) {
       <div className="container-page space-y-6 py-16">
         <h1 className="text-4xl text-green">Booking {number}</h1>
         <ErrorNotice error={query.error} />
+        {query.error instanceof RequestError && query.error.status === 404 && <OtherNumberHint />}
         <TextLink href="/my-bookings">All my bookings</TextLink>
       </div>
     );

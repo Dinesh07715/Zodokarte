@@ -3,12 +3,14 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { Button, Checkbox, Select, TextArea, TextField } from "@/components/form";
-import { contactFields, optionalText } from "@/lib/fields";
+import { Button, Checkbox, Loading, Select, TextArea, TextField } from "@/components/form";
+import { useAddressChoice } from "@/features/account/address-choice";
+import { addressFields, localPhone, useAddresses, type Address } from "@/features/account/api";
+import { contactFields, optionalText, pincodeText } from "@/lib/fields";
 
 const schema = z.object({
   ...contactFields,
-  pincode: z.string().trim().regex(/^[1-9]\d{5}$/, "Enter a 6-digit PIN code."),
+  pincode: pincodeText,
   lift: z.enum(["", "yes", "no"]),
   floorNumber: optionalText(50),
   parkingInfo: optionalText(300),
@@ -35,13 +37,27 @@ const toPayload = (v: z.output<typeof schema>) => ({
 });
 export type DetailsPayload = ReturnType<typeof toPayload>;
 
-export function DetailsForm({ user, policy, busy, onSubmit }: { user: { name: string | null; phone: string | null }; policy: string; busy: boolean; onSubmit: (details: DetailsPayload) => void }) {
-  const { register, handleSubmit, formState } = useForm<Input, unknown, z.output<typeof schema>>({
+interface DetailsFormProps {
+  user: { name: string | null; phone: string | null; email: string | null };
+  policy: string;
+  busy: boolean;
+  onSubmit: (details: DetailsPayload) => void;
+}
+
+export function DetailsForm(props: DetailsFormProps) {
+  const addresses = useAddresses();
+  // Without the saved addresses, everything can still be typed.
+  return addresses.isPending ? <Loading /> : <Fields {...props} addresses={addresses.data ?? []} />;
+}
+
+function Fields({ user, policy, busy, addresses, onSubmit }: DetailsFormProps & { addresses: Address[] }) {
+  const usual = addresses.find((a) => a.isDefault);
+  const { register, handleSubmit, formState, setValue } = useForm<Input, unknown, z.output<typeof schema>>({
     resolver: zodResolver(schema),
     defaultValues: {
       name: user.name ?? "",
-      phone: user.phone?.replace(/^\+91/, "") ?? "",
-      email: "",
+      phone: localPhone(user.phone),
+      email: user.email ?? "",
       addressLine: "",
       landmark: "",
       city: "Hyderabad",
@@ -52,11 +68,20 @@ export function DetailsForm({ user, policy, busy, onSubmit }: { user: { name: st
       lessSpice: false,
       jainFood: false,
       instructions: "",
+      ...(usual && { ...addressFields(usual), pincode: usual.pincode }),
     },
   });
   const { errors } = formState;
+  const choice = useAddressChoice(addresses, usual, (picked) => {
+    const values = picked ? { ...addressFields(picked), pincode: picked.pincode } : { addressLine: "", landmark: "", pincode: "" };
+    for (const [field, value] of Object.entries(values)) setValue(field as keyof typeof values, value, { shouldValidate: formState.isSubmitted });
+  });
+  const submit = async (values: z.output<typeof schema>) => {
+    const { name, phone, addressLine, landmark, city, pincode } = values;
+    if (await choice.keep({ name, phone, addressLine, landmark, city, pincode })) onSubmit(toPayload(values));
+  };
   return (
-    <form noValidate className="space-y-8" onSubmit={(event) => void handleSubmit((values) => onSubmit(toPayload(values)))(event)}>
+    <form noValidate className="space-y-8" onSubmit={(event) => void handleSubmit(submit)(event)}>
       <fieldset className="grid gap-5 sm:grid-cols-2">
         <legend className="mb-3 font-display text-2xl text-green">Contact</legend>
         <TextField label="Name" autoComplete="name" error={errors.name?.message} {...register("name")} />
@@ -65,6 +90,7 @@ export function DetailsForm({ user, policy, busy, onSubmit }: { user: { name: st
       </fieldset>
       <fieldset className="grid gap-5 sm:grid-cols-2">
         <legend className="mb-3 font-display text-2xl text-green">Where to deliver</legend>
+        {choice.picker}
         <TextField className="sm:col-span-2" label="Address" autoComplete="street-address" error={errors.addressLine?.message} {...register("addressLine")} />
         <TextField label="Landmark (optional)" error={errors.landmark?.message} {...register("landmark")} />
         <TextField label="City" autoComplete="address-level2" error={errors.city?.message} {...register("city")} />
@@ -76,6 +102,7 @@ export function DetailsForm({ user, policy, busy, onSubmit }: { user: { name: st
           <option value="no">No</option>
         </Select>
         <TextField label="Parking (optional)" error={errors.parkingInfo?.message} {...register("parkingInfo")} />
+        {choice.keeper}
       </fieldset>
       <fieldset>
         <legend className="mb-3 font-display text-2xl text-green">Food needs</legend>
@@ -88,7 +115,7 @@ export function DetailsForm({ user, policy, busy, onSubmit }: { user: { name: st
         <p className="mt-2 whitespace-pre-line">{policy}</p>
         <Checkbox label="I accept the cancellation policy" error={errors.acceptedPolicy?.message} {...register("acceptedPolicy")} />
       </section>
-      <Button type="submit" busy={busy}>
+      <Button type="submit" busy={busy || choice.isPending}>
         Send booking request
       </Button>
     </form>
