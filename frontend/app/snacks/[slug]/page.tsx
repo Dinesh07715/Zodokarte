@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/json-ld";
 import { TextLink } from "@/components/section";
 import { AddToCart } from "@/features/cart/add-to-cart";
+import { ContactButtons } from "@/features/contact/contact-buttons";
 import { getSettings } from "@/features/settings/api";
 import { getDeliveryZones, getProduct, getProducts } from "@/features/snacks/api";
 import { PACKAGING_NAMES, reach } from "@/features/snacks/schemas";
@@ -70,6 +71,10 @@ export default async function ProductPage({ params }: PageProps<"/snacks/[slug]"
           </ul>
         )}
       </div>
+      <section className="mt-14 border-t border-line pt-8">
+        <h2 className="mb-5 text-2xl text-green">Questions about this snack?</h2>
+        <ContactButtons reason="SNACKS" />
+      </section>
     </article>
   );
 }

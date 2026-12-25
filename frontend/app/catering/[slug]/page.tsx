@@ -5,6 +5,7 @@ import { JsonLd } from "@/components/json-ld";
 import { TextLink } from "@/components/section";
 import { byCourse, getMenu, getMenus } from "@/features/catering/api";
 import { MenuPicture } from "@/features/catering/menu-card";
+import { ContactButtons } from "@/features/contact/contact-buttons";
 import { env } from "@/lib/env";
 import { rupees } from "@/lib/format";
 import { pageMetadata } from "@/lib/metadata";
@@ -72,6 +73,10 @@ export default async function MenuPage({ params }: PageProps<"/catering/[slug]">
       ) : (
         <p className="mt-4 text-lg">The dish list for this menu is being updated. Please contact us for details.</p>
       )}
+      <section className="mt-14 border-t border-line pt-8">
+        <h2 className="mb-5 text-3xl text-green">Questions about this menu?</h2>
+        <ContactButtons reason="CATERING" />
+      </section>
     </article>
   );
 }

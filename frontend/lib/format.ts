@@ -25,6 +25,9 @@ export function whatsappLink(number: string, message: string): string {
 /** Times are always the kitchen's, wherever the reader is. */
 const inKitchen = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-IN", { ...options, timeZone: "Asia/Kolkata" });
 
+/** The kitchen's calendar day, some days from now, as YYYY-MM-DD. */
+export const kitchenDay = (daysAhead = 0) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(Date.now() + daysAhead * 86_400_000);
+
 /** "2026-12-25T05:30:00Z" → "11:00 am" */
 export const clockTime = (iso: string) => inKitchen({ timeStyle: "short" }).format(new Date(iso));
 

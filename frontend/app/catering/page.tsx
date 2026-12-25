@@ -2,6 +2,7 @@ import { ButtonLink } from "@/components/button-link";
 import { PageHeader, Section } from "@/components/section";
 import { getMenus } from "@/features/catering/api";
 import { MenuGrid } from "@/features/catering/menu-card";
+import { ContactButtons } from "@/features/contact/contact-buttons";
 import { getSettings } from "@/features/settings/api";
 import { pageMetadata } from "@/lib/metadata";
 
@@ -29,6 +30,9 @@ export default async function CateringPage() {
         tone="sand"
       >
         <ButtonLink href="/catering/book">Plan a large event</ButtonLink>
+      </Section>
+      <Section title="Not sure which menu fits?" intro="Tell us about your event, and we will help you choose.">
+        <ContactButtons reason="CATERING" />
       </Section>
     </>
   );

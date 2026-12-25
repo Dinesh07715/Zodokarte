@@ -48,6 +48,7 @@ export async function startApp() {
       return staff;
     },
     async reset() {
+      await prisma.callbackRequest.deleteMany();
       await prisma.bookingNote.deleteMany();
       await prisma.booking.deleteMany();
       await prisma.bookingAvailability.deleteMany();

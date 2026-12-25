@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Button, ErrorNotice, Select, TextField } from "@/components/form";
+import { Button, ErrorNotice, Select, TextArea, TextField } from "@/components/form";
+import { dateTime } from "@/lib/format";
 
 export interface Filter {
   status: string;
@@ -10,7 +11,7 @@ export interface Filter {
 }
 export const toQuery = (filter: Filter) => new URLSearchParams(Object.entries(filter).filter(([, value]) => value)).toString();
 
-export function ListFilter({ filter, statuses, onChange }: { filter: Filter; statuses: Record<string, string>; onChange: (filter: Filter) => void }) {
+export function ListFilter({ filter, statuses, searchLabel = "Number, name or phone", onChange }: { filter: Filter; statuses: Record<string, string>; searchLabel?: string; onChange: (filter: Filter) => void }) {
   const [search, setSearch] = useState(filter.search);
   return (
     <form
@@ -28,7 +29,7 @@ export function ListFilter({ filter, statuses, onChange }: { filter: Filter; sta
           </option>
         ))}
       </Select>
-      <TextField label="Number, name or phone" type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
+      <TextField label={searchLabel} type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
       <Button type="submit" variant="secondary">
         Search
       </Button>
@@ -83,6 +84,38 @@ export function StatusChange<S extends string>({
       </div>
       {children && <p className="text-muted">{children}</p>}
       <ErrorNotice error={error} />
+    </section>
+  );
+}
+
+export function NoteList({ notes, busy, error, onAdd }: { notes: { body: string; author: string | null; at: string }[]; busy: boolean; error: unknown; onAdd: (body: string, done: () => void) => void }) {
+  const [note, setNote] = useState("");
+  return (
+    <section className="mt-10 max-w-3xl border-t border-line pt-6">
+      <h2 className="mb-3 text-2xl text-green">Internal notes</h2>
+      <ul className="mb-5 space-y-3">
+        {notes.map((n, i) => (
+          <li key={i}>
+            <p className="whitespace-pre-line">{n.body}</p>
+            <p className="text-muted">
+              {n.author ?? "Former staff"}, {dateTime(n.at)}
+            </p>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="space-y-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onAdd(note, () => setNote(""));
+        }}
+      >
+        <TextArea label="New note" hint="Customers never see these." rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
+        <Button type="submit" variant="secondary" disabled={!note.trim()} busy={busy}>
+          Add note
+        </Button>
+        <ErrorNotice error={error} />
+      </form>
     </section>
   );
 }

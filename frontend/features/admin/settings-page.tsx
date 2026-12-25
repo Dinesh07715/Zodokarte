@@ -1,13 +1,13 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import { Button, ErrorNotice, inputClass, Loading } from "@/components/form";
 import { request, type RequestError } from "@/lib/browser-api";
 import { AdminTitle, PendingBadge } from "./admin-shell";
 import { settings, useChange } from "./api";
 
-type Kind = "number" | "text" | "longText" | "window" | "advance" | "location";
+type Kind = "number" | "text" | "longText" | "window" | "advance" | "location" | "hours" | "switch";
 interface Setting {
   key: string;
   label: string;
@@ -49,10 +49,18 @@ const GROUPS: { title: string; settings: Setting[] }[] = [
   {
     title: "Contact details",
     settings: [
-      { key: "business.phone", label: "Phone", help: "With country code, such as +91…", kind: "text", optional: true },
-      { key: "business.whatsapp", label: "WhatsApp", help: "With country code and no spaces.", kind: "text", optional: true },
+      { key: "business.phone", label: "Phone", help: "What the Call us buttons dial. With country code, such as +91…", kind: "text", optional: true },
+      { key: "business.whatsapp", label: "WhatsApp", help: "Where the WhatsApp buttons lead. With country code, such as +91…", kind: "text", optional: true },
+      { key: "business.hours", label: "Business hours", help: "When someone answers the phone. Leave a day empty if you are closed. Callbacks can be asked for only within these hours.", kind: "hours", optional: true },
       { key: "business.email", label: "Email", help: "Shown on the contact page.", kind: "text", optional: true },
       { key: "business.address", label: "Address", help: "Shown on the contact page.", kind: "text", optional: true },
+    ],
+  },
+  {
+    title: "Callback requests",
+    settings: [
+      { key: "callbacks.enabled", label: "Take callback requests", help: "Shows “Request a callback” on the website. Your staff make the calls.", kind: "switch" },
+      { key: "callbacks.daysAhead", label: "Days ahead", help: "How far ahead a customer can ask to be called.", kind: "number" },
     ],
   },
 ];
@@ -128,15 +136,21 @@ function OpenSwitch({ name, settingKey, isOpen, missing }: { name: string; setti
   );
 }
 
-type Draft = [string, string];
+type Draft = string[];
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const toDraft = (kind: Kind, value: unknown): Draft => {
   if (kind === "window") return value ? [(value as { start: string }).start, (value as { end: string }).end] : ["", ""];
   if (kind === "advance") return value ? [(value as { type: string }).type, String((value as { value: number }).value)] : ["PERCENTAGE", ""];
   if (kind === "location") return value ? [String((value as { latitude: number }).latitude), String((value as { longitude: number }).longitude)] : ["", ""];
+  // Start and end of each day, Monday first.
+  if (kind === "hours") return DAYS.flatMap((_, i) => toDraft("window", (value as unknown[] | null)?.[i]));
   return [value === null || value === undefined ? "" : String(value as string | number), ""];
 };
 /** Empty means "not decided", never zero. */
-const fromDraft = (kind: Kind, [a, b]: Draft): unknown => {
+const fromDraft = (kind: Kind, draft: Draft): unknown => {
+  const [a = "", b = ""] = draft;
+  if (kind === "hours") return draft.some(Boolean) ? DAYS.map((_, i) => fromDraft("window", draft.slice(i * 2, i * 2 + 2))) : null;
+  if (kind === "switch") return a === "true";
   if (kind === "window") return a || b ? { start: a, end: b } : null;
   if (kind === "advance") return b.trim() ? { type: a, value: Number(b) } : null;
   // A half-filled pair must be refused, not read as 0.
@@ -152,8 +166,8 @@ function SettingRow({ setting, value }: { setting: Setting; value: unknown }) {
   const [draft, setDraft] = useState(saved);
   const { save, isPending, ...failure } = useSave();
   const isChanged = draft.join("|") !== saved.join("|");
-  const first = { id, value: draft[0], "aria-describedby": `${id}-help`, className: inputClass, onChange: (e: { target: { value: string } }) => setDraft([e.target.value, draft[1]]) };
-  const second = { value: draft[1], className: inputClass, onChange: (e: { target: { value: string } }) => setDraft([draft[0], e.target.value]) };
+  const first = { id, value: draft[0], "aria-describedby": `${id}-help`, className: inputClass, onChange: (e: { target: { value: string } }) => setDraft([e.target.value, draft[1] ?? ""]) };
+  const second = { value: draft[1], className: inputClass, onChange: (e: { target: { value: string } }) => setDraft([draft[0] ?? "", e.target.value]) };
   return (
     <form
       className="grid gap-x-8 gap-y-3 border-t border-line py-5 md:grid-cols-[1fr_1.2fr]"
@@ -163,7 +177,7 @@ function SettingRow({ setting, value }: { setting: Setting; value: unknown }) {
       }}
     >
       <div>
-        <label htmlFor={id} className="mr-3 text-lg font-medium">
+        <label htmlFor={kind === "hours" ? undefined : id} className="mr-3 text-lg font-medium">
           {label}
         </label>
         {(value === null || value === undefined) && <PendingBadge />}
@@ -181,6 +195,24 @@ function SettingRow({ setting, value }: { setting: Setting; value: unknown }) {
               <input type="time" {...first} />
               <input type="time" aria-label={`${label}, until`} {...second} />
             </>
+          )}
+          {kind === "switch" && (
+            <select {...first}>
+              <option value="true">Yes</option>
+              <option value="false">No</option>
+            </select>
+          )}
+          {kind === "hours" && (
+            <div id={id} role="group" aria-label={label} aria-describedby={`${id}-help`} className="grid w-full grid-cols-[auto_1fr_1fr] items-center gap-x-3 gap-y-2">
+              {DAYS.map((day, i) => (
+                <Fragment key={day}>
+                  <span>{day}</span>
+                  {["from", "until"].map((edge, j) => (
+                    <input key={edge} type="time" aria-label={`${day}, ${edge}`} className={inputClass} value={draft[i * 2 + j]} onChange={(e) => setDraft(draft.with(i * 2 + j, e.target.value))} />
+                  ))}
+                </Fragment>
+              ))}
+            </div>
           )}
           {kind === "location" && (
             <>

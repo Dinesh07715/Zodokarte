@@ -68,6 +68,7 @@ model User {
   bookingStatusUpdates BookingStatusUpdate[]
   deliveryUpdates      DeliveryStatusUpdate[]
   bookingNotes         BookingNote[]
+  callbackNotes        CallbackNote[]
   recordedPayments     Payment[]
   auditLogs            AuditLog[]
   notifications        Notification[]
@@ -920,6 +921,58 @@ model WebhookEvent {
 }
 
 // ───────────────────────────── Notifications ─────────────────────────────
+
+enum CallbackReason {
+  CATERING
+  SNACKS
+  EXISTING_ORDER
+  OTHER
+}
+
+enum CallbackStatus {
+  NEW
+  CONTACTED
+  COMPLETED
+  CANCELLED
+}
+
+/// Someone asked staff to phone them. Nothing calls anybody automatically.
+model CallbackRequest {
+  id             String         @id @default(uuid(7)) @db.Uuid
+  /// Client-generated; a repeated submit returns the first request.
+  idempotencyKey String         @unique @map("idempotency_key") @db.Uuid
+  name           String
+  phone          String
+  reason         CallbackReason
+  preferredAt    DateTime       @map("preferred_at") @db.Timestamptz(3)
+  message        String?
+  status         CallbackStatus @default(NEW)
+  /// Only for limiting how many requests one visitor can send.
+  ipAddress      String?        @map("ip_address")
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  notes          CallbackNote[]
+
+  @@index([status, preferredAt])
+  @@index([phone, createdAt])
+  @@index([ipAddress, createdAt])
+  @@map("callback_requests")
+}
+
+/// Internal. Never returned by customer-facing endpoints.
+model CallbackNote {
+  id         String          @id @default(uuid(7)) @db.Uuid
+  callbackId String          @map("callback_id") @db.Uuid
+  authorId   String?         @map("author_id") @db.Uuid
+  body       String
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  callback   CallbackRequest @relation(fields: [callbackId], references: [id], onDelete: Cascade)
+  author     User?           @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([callbackId])
+  @@index([authorId])
+  @@map("callback_notes")
+}
 
 enum NotificationChannel {
   WHATSAPP

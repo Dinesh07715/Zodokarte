@@ -5,6 +5,7 @@ import { OrdersModule } from '../orders/orders.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { AdminAvailabilityController } from './admin-availability.controller.js';
 import { AdminBookingsController } from './admin-bookings.controller.js';
+import { AdminCallbacksController } from './admin-callbacks.controller.js';
 import { AdminDeliveryController } from './admin-delivery.controller.js';
 import { AdminDeliveryService } from './admin-delivery.service.js';
 import { AdminMenusController } from './admin-menus.controller.js';
@@ -16,7 +17,7 @@ import { AuditService } from './audit.service.js';
 
 @Module({
   imports: [AuthModule, BookingsModule, OrdersModule, SettingsModule],
-  controllers: [AdminSettingsController, AdminAvailabilityController, AdminBookingsController, AdminMenusController, AdminProductsController, AdminDeliveryController, AdminOrdersController],
+  controllers: [AdminSettingsController, AdminAvailabilityController, AdminBookingsController, AdminMenusController, AdminProductsController, AdminDeliveryController, AdminOrdersController, AdminCallbacksController],
   providers: [AuditService, AdminProductsService, AdminDeliveryService],
 })
 export class AdminModule {}

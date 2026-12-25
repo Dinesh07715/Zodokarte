@@ -3,6 +3,11 @@ import { z } from "zod";
 import { apiGet } from "@/lib/api";
 import { imageSchema } from "@/lib/image";
 
+const dayHours = z.object({ start: z.string(), end: z.string() }).nullable();
+/** Monday first. `null` for a day: closed. */
+const hours = z.array(dayHours).length(7);
+export type Hours = z.output<typeof hours>;
+
 const publicSettings = z
   .object({
     "business.name": z.string(),
@@ -10,6 +15,9 @@ const publicSettings = z
     "business.heroImage": imageSchema.nullable(),
     "business.phone": z.string().nullable(),
     "business.whatsapp": z.string().nullable(),
+    "business.hours": hours.nullable(),
+    "callbacks.enabled": z.boolean(),
+    "callbacks.daysAhead": z.number(),
     "business.email": z.string().nullable(),
     "business.address": z.string().nullable(),
     "business.instagramUrl": z.string().nullable(),
@@ -30,6 +38,8 @@ const publicSettings = z
     heroImage: s["business.heroImage"],
     phone: s["business.phone"],
     whatsapp: s["business.whatsapp"],
+    hours: s["business.hours"],
+    callbacks: { enabled: s["callbacks.enabled"], daysAhead: s["callbacks.daysAhead"] },
     email: s["business.email"],
     address: s["business.address"],
     instagramUrl: s["business.instagramUrl"],

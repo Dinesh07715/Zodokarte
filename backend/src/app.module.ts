@@ -9,6 +9,7 @@ import { AccessGuard } from './auth/access.guard.js';
 import { AuthModule } from './auth/auth.module.js';
 import { OriginGuard } from './auth/origin.guard.js';
 import { BookingsModule } from './bookings/bookings.module.js';
+import { CallbacksModule } from './callbacks/callbacks.module.js';
 import { CartModule } from './cart/cart.module.js';
 import { CateringModule } from './catering/catering.module.js';
 import { AllExceptionsFilter } from './common/all-exceptions.filter.js';
@@ -61,6 +62,7 @@ import { SnacksModule } from './snacks/snacks.module.js';
     SettingsModule,
     CateringModule,
     BookingsModule,
+    CallbacksModule,
     AdminModule,
     SnacksModule,
     DeliveryModule,

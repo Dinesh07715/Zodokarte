@@ -10,6 +10,7 @@ import { PageHeader, TextLink } from "@/components/section";
 import { AccountNav, CancelButton, CustomerOnly, OtherNumberHint } from "@/features/auth/customer-only";
 import { SignOutButton } from "@/features/auth/login-page";
 import { useReorder } from "@/features/cart/api";
+import { ContactButtons } from "@/features/contact/contact-buttons";
 import { request, RequestError } from "@/lib/browser-api";
 import { dateTime, rupees } from "@/lib/format";
 import { order, ORDER_STATUS_NAMES, orderSummary, type OrderStatus } from "./api";
@@ -118,6 +119,10 @@ function OrderView({ number }: { number: string }) {
       </PageHeader>
       <div className="container-page space-y-10 pb-20">
         <OrderDetails order={query.data} />
+        <section className="border-t border-line pt-6">
+          <h2 className="mb-4 text-2xl text-green">Questions about this order?</h2>
+          <ContactButtons reason="EXISTING_ORDER" reference={query.data.orderNumber} />
+        </section>
         <ErrorNotice error={cancel.error ?? reorder.error} />
         {reorder.data && reorder.data.skipped.length > 0 && (
           <p role="status" className="text-lg">

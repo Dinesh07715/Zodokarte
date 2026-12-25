@@ -4,6 +4,7 @@ import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type ComponentType } from "react";
+import { ContactRows } from "@/features/contact/contact-buttons";
 import { ACCOUNT_LINKS, NAV_LINKS } from "@/lib/navigation";
 
 const isCurrent = (pathname: string, href: string) => pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
@@ -29,7 +30,7 @@ export const MobileNav = withPathname(MobileMenu);
 function DesktopLinks({ pathname }: { pathname: string }) {
   return (
     <nav aria-label="Main" className="hidden lg:block">
-      <ul className="flex gap-4 whitespace-nowrap xl:gap-7">
+      <ul className="flex gap-3.5 whitespace-nowrap xl:gap-7">
         {NAV_LINKS.map(({ href, label }) => (
           <li key={href}>
             <Link
@@ -74,7 +75,7 @@ function MobileMenu({ pathname }: { pathname: string }) {
       >
         {isOpen ? <X aria-hidden /> : <Menu aria-hidden />}
       </button>
-      <nav id="mobile-nav" aria-label="Main" hidden={!isOpen} className="absolute inset-x-0 top-full border-b border-line bg-cream shadow-lg">
+      <nav id="mobile-nav" aria-label="Main" hidden={!isOpen} className="absolute inset-x-0 top-full max-h-[calc(100dvh-4.5rem)] overflow-y-auto overscroll-contain border-b border-line bg-cream shadow-lg">
         <ul className="container-page py-3">
           {[...NAV_LINKS, ...ACCOUNT_LINKS].map(({ href, label }) => (
             <li key={href} className="border-b border-line last:border-0">
@@ -89,6 +90,11 @@ function MobileMenu({ pathname }: { pathname: string }) {
             </li>
           ))}
         </ul>
+        <div className="bg-sand">
+          <div className="container-page py-3">
+            <ContactRows onChoose={() => setIsOpen(false)} />
+          </div>
+        </div>
       </nav>
     </div>
   );

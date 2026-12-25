@@ -3,14 +3,14 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { use, useState } from "react";
-import { Button, ErrorNotice, Loading, TextArea } from "@/components/form";
+import { ErrorNotice, Loading } from "@/components/form";
 import { TextLink } from "@/components/section";
 import { STATUS_NAMES, SLOT_NAMES, type BookingStatus } from "@/features/booking/api";
 import { BookingDetails } from "@/features/booking/booking-details";
 import { request } from "@/lib/browser-api";
-import { dateTime, longDate, phoneNumber, rupees } from "@/lib/format";
+import { longDate, phoneNumber, rupees } from "@/lib/format";
 import { AdminTitle } from "./admin-shell";
-import { ListFilter, Pager, StatusChange, toQuery } from "./list-parts";
+import { ListFilter, NoteList, Pager, StatusChange, toQuery } from "./list-parts";
 import { adminBooking, bookingList, useChange } from "./api";
 
 export function BookingsPage() {
@@ -69,7 +69,6 @@ export function AdminBookingPage({ params }: { params: Promise<{ number: string 
   const query = useQuery({ queryKey, queryFn: () => request(adminBooking, "GET", path) });
   const status = useChange(adminBooking, queryKey);
   const addNote = useChange(adminBooking, queryKey);
-  const [note, setNote] = useState("");
 
   if (query.isPending) return <Loading />;
   if (!query.data) return <ErrorNotice error={query.error} />;
@@ -84,32 +83,7 @@ export function AdminBookingPage({ params }: { params: Promise<{ number: string 
         {booking.status === "PENDING" && "Confirming checks the date and the price again. Online payment is not connected yet, so arrange the advance with the customer first."}
       </StatusChange>
       <BookingDetails booking={booking} />
-      <section className="mt-10 max-w-3xl border-t border-line pt-6">
-        <h2 className="mb-3 text-2xl text-green">Internal notes</h2>
-        <ul className="mb-5 space-y-3">
-          {booking.notes.map((n, i) => (
-            <li key={i}>
-              <p className="whitespace-pre-line">{n.body}</p>
-              <p className="text-muted">
-                {n.author ?? "Former staff"}, {dateTime(n.at)}
-              </p>
-            </li>
-          ))}
-        </ul>
-        <form
-          className="space-y-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            addNote.mutate({ method: "POST", path: `${path}/notes`, body: { body: note } }, { onSuccess: () => setNote("") });
-          }}
-        >
-          <TextArea label="New note" hint="Customers never see these." rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
-          <Button type="submit" variant="secondary" disabled={!note.trim()} busy={addNote.isPending}>
-            Add note
-          </Button>
-          <ErrorNotice error={addNote.error} />
-        </form>
-      </section>
+      <NoteList notes={booking.notes} busy={addNote.isPending} error={addNote.error} onAdd={(body, done) => addNote.mutate({ method: "POST", path: `${path}/notes`, body: { body } }, { onSuccess: done })} />
     </>
   );
 }

@@ -3,6 +3,7 @@ import { Loading } from "@/components/form";
 import { PageHeader } from "@/components/section";
 import { BookingEntry } from "@/features/booking/booking-entry";
 import { getMenus } from "@/features/catering/api";
+import { ContactButtons } from "@/features/contact/contact-buttons";
 import { getSettings } from "@/features/settings/api";
 import { pageMetadata } from "@/lib/metadata";
 
@@ -30,6 +31,10 @@ export default async function BookPage() {
             whatsapp={settings.whatsapp}
           />
         </Suspense>
+        <section className="mt-14 border-t border-line pt-8">
+          <h2 className="mb-5 text-2xl text-green">Need help with your booking?</h2>
+          <ContactButtons reason="CATERING" />
+        </section>
       </div>
     </>
   );

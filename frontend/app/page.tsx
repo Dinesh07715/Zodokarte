@@ -8,12 +8,13 @@ import { LeafMeal } from "@/features/catering/leaf-meal";
 import { MenuGrid } from "@/features/catering/menu-card";
 import { TodaysMenu } from "@/features/catering/todays-menu";
 import { getFeaturedReviews } from "@/features/home/api";
+import { ContactButtons } from "@/features/contact/contact-buttons";
 import { getSettings, type Settings } from "@/features/settings/api";
 import { getDeliveryZones, getProducts } from "@/features/snacks/api";
 import { DeliveryBands } from "@/features/snacks/delivery-bands";
 import { ProductGrid } from "@/features/snacks/product-grid";
 import { env } from "@/lib/env";
-import { rupees, whatsappLink } from "@/lib/format";
+import { rupees } from "@/lib/format";
 import { pageMetadata } from "@/lib/metadata";
 
 export const metadata = {
@@ -213,15 +214,16 @@ async function Reviews() {
   );
 }
 
-function TalkToUs({ settings: { instagramUrl, whatsapp } }: { settings: Settings }) {
-  if (!instagramUrl && !whatsapp) return null;
+function TalkToUs({ settings: { instagramUrl, whatsapp, phone, callbacks } }: { settings: Settings }) {
+  const canTalk = !!whatsapp || !!phone || callbacks.enabled;
+  if (!instagramUrl && !canTalk) return null;
   return (
     <Section title="See our food, or ask us anything" tone="sand">
       <div className="grid gap-10 md:grid-cols-2">
-        {whatsapp && (
+        {canTalk && (
           <div>
-            <p className="mb-5 max-w-md text-lg">Large weddings, special diets and repeat orders are easiest to discuss on WhatsApp.</p>
-            <ButtonLink href={whatsappLink(whatsapp, "Hi! I have a question about catering.")}>Chat on WhatsApp</ButtonLink>
+            <p className="mb-5 max-w-md text-lg">Large weddings, special diets and repeat orders are easiest to discuss directly.</p>
+            <ContactButtons reason="CATERING" />
           </div>
         )}
         {instagramUrl && (

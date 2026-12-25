@@ -82,5 +82,8 @@ test("the header fits a small laptop", async ({ page, isMobile }) => {
     const logo = (await page.getByRole("banner").getByRole("link").first().boundingBox())!;
     expect(nav.x + nav.width).toBeLessThanOrEqual(cart.x);
     expect(logo.x + logo.width).toBeLessThanOrEqual(nav.x);
+    // The row keeps to the page margins: as far from the right edge as from the left.
+    const book = (await page.getByRole("banner").getByRole("link", { name: "Book an Event" }).boundingBox())!;
+    expect(width - book.x - book.width).toBeGreaterThanOrEqual(logo.x - 1);
   }
 });

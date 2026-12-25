@@ -9,6 +9,7 @@ import { ErrorNotice, Loading } from "@/components/form";
 import { PageHeader, TextLink } from "@/components/section";
 import { AccountNav, CancelButton, CustomerOnly, OtherNumberHint } from "@/features/auth/customer-only";
 import { SignOutButton } from "@/features/auth/login-page";
+import { ContactButtons } from "@/features/contact/contact-buttons";
 import { request, RequestError } from "@/lib/browser-api";
 import { longDate, rupees } from "@/lib/format";
 import { booking, bookingSummary, SLOT_NAMES, STATUS_NAMES, type BookingStatus } from "./api";
@@ -113,6 +114,10 @@ function BookingView({ number }: { number: string }) {
       </PageHeader>
       <div className="container-page space-y-10 pb-20">
         <BookingDetails booking={query.data} />
+        <section className="border-t border-line pt-6">
+          <h2 className="mb-4 text-2xl text-green">Questions about this booking?</h2>
+          <ContactButtons reason="EXISTING_ORDER" reference={query.data.bookingNumber} />
+        </section>
         <ErrorNotice error={cancel.error} />
         <div className="flex flex-wrap items-center gap-4">
           <TextLink href="/my-bookings">All my bookings</TextLink>

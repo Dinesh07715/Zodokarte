@@ -26,6 +26,8 @@ const text = z.string().trim().min(1).max(500);
 const clock = z.iso.time({ precision: -1 });
 const window = z.object({ start: clock, end: clock }).refine((w) => w.start < w.end, 'must end after it starts');
 const guests = z.int().positive();
+/** Typed with spaces, hyphens or brackets, as people write numbers; stored without. */
+const typedNumber = z.string().transform((v) => v.replace(/[\s()-]/g, ''));
 
 /**
  * Every business setting: its type, its default and whether visitors may see it.
@@ -39,8 +41,13 @@ export const SETTINGS = {
   'business.logoUrl': define(true, z.url().nullable(), null),
   /** Homepage photograph. Until set, the site draws the featured menu on a banana leaf. */
   'business.heroImage': define(true, z.object({ url: z.url({ protocol: /^https$/ }), alt: text }).nullable(), null),
-  'business.phone': define(true, text.nullable(), null),
-  'business.whatsapp': define(true, z.string().regex(/^\+[1-9]\d{7,14}$/).nullable(), null),
+  'business.phone': define(true, typedNumber.pipe(z.string().regex(/^\+?\d{5,15}$/, 'Enter a phone number such as +91 98765 43210')).nullable(), null),
+  'business.whatsapp': define(true, typedNumber.pipe(z.string().regex(/^\+[1-9]\d{7,14}$/, 'Enter the number with its country code, such as +91 98765 43210')).nullable(), null),
+  /** When someone answers the phone, Monday first. A day without hours is closed. null: not decided, so the site says nothing. */
+  'business.hours': define(true, z.array(window.nullable()).length(7).refine((days) => days.some(Boolean), 'open on at least one day').nullable(), null),
+  'callbacks.enabled': define(true, z.boolean(), true),
+  /** How far ahead a callback can be asked for. */
+  'callbacks.daysAhead': define(true, z.int().min(1).max(90), 14),
   'business.email': define(true, z.email().nullable(), null),
   'business.address': define(true, text.nullable(), null),
   'business.instagramUrl': define(true, z.url({ protocol: /^https$/ }).nullable(), null),
