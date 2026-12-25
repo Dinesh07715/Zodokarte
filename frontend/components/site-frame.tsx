@@ -1,0 +1,26 @@
+import type { ReactNode } from "react";
+import { ContactProvider } from "@/features/contact/contact-provider";
+import { getSettings } from "@/features/settings/api";
+import { SiteFooter } from "./site-footer";
+import { SiteHeader } from "./site-header";
+import { WhatsAppButton } from "./whatsapp-button";
+
+/** Header, footer and contact options around every public page. */
+export async function SiteFrame({ children }: { children: ReactNode }) {
+  const settings = await getSettings();
+  const { phone, whatsapp, hours, callbacks } = settings;
+  return (
+    <ContactProvider details={{ phone, whatsapp, hours, callbacks }}>
+      <SiteHeader name={settings.name} logoUrl={settings.logoUrl} />
+      <main id="main" className="grow">
+        {children}
+      </main>
+      <SiteFooter settings={settings} />
+      {whatsapp && (
+        <aside aria-label="Quick help">
+          <WhatsAppButton number={whatsapp} />
+        </aside>
+      )}
+    </ContactProvider>
+  );
+}

@@ -1,0 +1,104 @@
+# Architecture
+
+```
+Browser ──► Next.js (Vercel) ──/api/* proxy──► NestJS API (Railway) ──► PostgreSQL
+                 └── server rendering ────────►      │
+                                                     └──► Razorpay, WhatsApp, email, SMS, Cloudinary, maps
+```
+
+One Next.js app serves customers and the owner. One NestJS modular monolith owns every business rule. One database holds both catering and snacks. Customers, payments, notifications and settings are shared; bookings and snack orders have separate tables, statuses and workflows.
+
+## Decisions
+
+| Decision | Why |
+|---|---|
+| **The browser calls the API through the website's own origin** (`/api/*` rewrite) | Session cookies are first-party everywhere, including Vercel previews. Separate `vercel.app` and `railway.app` domains would make them third-party, which browsers block. |
+| **Opaque session tokens in the database, not JWTs** | Signing out, suspending a user or changing a role takes effect at once. Only a SHA-256 hash is stored. The cookie is `HttpOnly`, `Secure`, `SameSite=Lax`. |
+| **CSRF: `SameSite=Lax` plus an `Origin` check on every state-changing request** | No token plumbing. Requests without an `Origin` are not from another website's page, so they pass; webhooks are checked by their signature instead. |
+| **The server computes all prices** | Requests carry only ids and quantities. Unknown fields such as `totalAmount` are rejected, and the database checks that totals add up. |
+| **Capacity and stock are reserved by one conditional `UPDATE`** in the same transaction as the booking or order | PostgreSQL's row lock prevents double booking. Confirming locks the same row and checks the date and price again. Unpaid holds expire and give the capacity back. |
+| **Payments count only after server-side signature or webhook verification** | Provider ids are unique, so replays do nothing. The API will not start in production with mock payments. |
+| **Notifications go through a database outbox** | Queued in the same transaction as the change, sent afterwards, retried. A provider outage cannot lose or block an order. |
+| **Delivery rules are data** | A product goes to a zone if they share a packaging type. The owner edits both. |
+| **Settings have a typed registry with `null` for "not decided"** | The site never shows an invented phone number, advance amount or delivery charge. |
+| **No Redis or queue service** | PostgreSQL covers sessions, holds, OTP limits and the outbox at this scale. |
+
+## Backend layout
+
+`src/<feature>/` holds a module, controller, service and DTOs. Controllers validate and map; services hold the rules. `src/common/` has the validation pipe and the error filter. `src/config/env.ts` is the only place that defines environment variables. Feature modules arrive with their phase, so there are no empty ones.
+
+## Frontend layout
+
+- `app/`: routes. Server Components by default.
+- `features/<name>/`: components and data access for one feature.
+- `lib/`: environment and API client.
+- `app/globals.css`: brand tokens. Tailwind's stock colours are switched off, so only brand colours exist.
+
+`frontend/AGENTS.md` points to the Next.js docs matching the installed version. Read them before using a Next.js API: this version uses Cache Components, so data is dynamic unless marked `use cache`.
+
+## Public content and caching
+
+- Public pages are prerendered from the API at build time, then refreshed in the background about once a minute (the `content` profile in `next.config.ts`). If the API goes down they keep being served for up to a week. **The API must be up during a build.**
+- Today's menu is loaded per visit, so an old cached page never shows yesterday's food.
+- Each read has a cache tag (`settings`, `menus`, `daily-menu`, `products`, `delivery-zones`, `reviews`). Admin pages call `POST /refresh-content` after a change (`requestChange` in `features/admin/api.ts`). That route asks the API whether the visitor is staff, then clears every tag, so the next visitor gets the new page. If the call fails, the change still shows within about a minute.
+- `/catering/[slug]` and `/snacks/[slug]` export `instant = false`. Without it Next.js cannot rebuild them after a clearing and answers 500; `e2e/admin.spec.ts` guards this.
+- An unknown menu address shows "Page not found" with `noindex`, but its HTTP status is 200, because the page shell is sent first.
+
+## Bookings
+
+`bookings/pricing.ts` is the only code that prices a booking, and `bookings/booking-rules.ts` holds when booking is open, which dates are free and which status may follow which. `BookingsService.create` runs in one transaction: lock the customer, return the earlier booking if this is a repeat, price again, reserve the place, save. Every status change goes through `changeStatus`, which also gives the place back and writes the timeline. Admin changes to settings, dates and menus are written to `audit_logs` in the same transaction.
+
+## Snack orders
+
+- **Road distance** (`delivery/road-distance.service.ts`): see "Addresses" below for the order. If no road distance is known the order cannot be placed online. A straight line is never used: it is always shorter, so it would promise fresh food to places it cannot reach in time. Lookups happen outside database transactions and are remembered for an hour in memory only.
+- **What may go where** (`delivery/delivery-rules.ts`): each zone lists the packaging it allows, and a product goes there if it has one of them. A limit belongs to the nearer zone: exactly 30 km is local.
+- **Price** (`cart/cart-pricing.ts`): one function prices the cart, both to show it and to place the order.
+- **Cart:** kept in the database. Visitors are recognised by an `HttpOnly` cookie whose hash is stored; signing in moves its contents into the customer's own cart. Carts never hold stock.
+- **Ordering** (`OrdersService.create`): one transaction that locks the customer, returns the earlier order if this is a repeat, checks every item, the minimum and the total, reserves the packs, saves and empties the cart. Packs are always reserved in the same order, so simultaneous orders cannot deadlock.
+- **Stock:** an order sets packs aside. Sending it out removes them from the stock; cancelling puts them back on sale. Staff add or take away packs instead of typing a total, so orders arriving meanwhile are not lost.
+- **Open or closed** (`orders/ordering-gate.service.ts`): the owner's switch, and nothing that ordering needs may be missing.
+
+## Payments
+
+- **Ledger** (`payments/payment-ledger.service.ts`): the only code that changes what is paid. It locks the booking or order first, records the charge or refund once per provider id, then works out the paid amount again from all charges and refunds.
+- **Proof:** a payment counts after a valid signature and after asking Razorpay for its amount and status, or after a signed webhook. Webhooks can come twice or in any order.
+- **Sweeper** (`payment-sweeper.service.ts`, each minute): cancels what was not paid in time, asks Razorpay about payments whose webhook never came, and follows refunds.
+- `PAYMENT_PROVIDER`: `mock` (refused in production), `razorpay`, or `none` (staff record payments).
+
+## Messages
+
+- **Outbox** (`notifications/notifications.service.ts`): `queue` runs inside the transaction of the change it reports, and stores the finished text. Nothing is queued for a channel that is off.
+- **Sender** (`notification-sender.service.ts`, every ten seconds): claims each message for five minutes, so several servers do not send it twice. A refusal ends it; anything else is tried up to five times. If a server stops between sending and saving, a WhatsApp or SMS message can go out twice; Resend recognises the repeat.
+- **Wording** (`notifications/events.ts`): standard text in code, the owner's changes in `notification_templates`.
+
+## Admin
+
+- **Frames:** public pages live in `app/(site)`, whose layout adds the header and footer. `app/admin/(staff)` has its own frame with the sidebar.
+- **Permissions** are decided by the API (`@StaffOnly`, `@Roles`). The website only hides what would be refused. A change of role, a suspension or a new password ends that person's sessions. Nobody can change their own role.
+- **Reports** (`reports/reports.service.ts`) only read. Revenue comes from `payment_transactions`: successful charges less refunds, including refunds still on their way, by calendar day in the business time zone. "Outstanding" is what is unpaid on confirmed bookings and accepted orders.
+- **Photographs:** the API signs an upload (folder, allowed formats, time) and the browser sends the file straight to Cloudinary. The database stores the address only. The secret never leaves the API.
+- **Prices of past bookings and orders** do not change with a menu or product, because they keep their own copies.
+
+## Addresses
+
+Suggestions come from Google Places through our API, so the key never reaches the browser. The server looks the chosen place up again instead of trusting coordinates from the page. Distance order: a road route to the chosen place, then the owner’s figure for the PIN code, then a route to the PIN code. A straight line is never used.
+
+Next.js keeps earlier pages alive in the background. A page that redirects visitors must therefore see a fresh session, and signing out reloads the site to drop personal data from memory.
+
+## Operations
+
+`src/health/` holds what keeps the system healthy: readiness for the hosting service, `work-monitor.service.ts` (finds work that has waited over 30 minutes, for an uptime monitor) and `housekeeping.service.ts` (hourly, deletes expired codes, sessions and visitors' carts). `ops/` has the backup and restore scripts. Security is described in [security.md](security.md).
+
+The website's Content-Security-Policy is in `frontend/next.config.ts`. A new outside service needs its address there, or the browser blocks it.
+
+## Design system
+
+- **Type:** Young Serif for headings, Hind for text. **Colour:** the six brand colours plus three mixes of them (`sand`, `line`, `muted`), and two for charts (`catering`, `snacks`) that stay distinguishable for colour-blind readers. Spice orange is too light for text on cream.
+- **Banana-leaf drawing** (`features/catering/leaf-meal.tsx`): drawn from a menu's real dishes wherever no photograph is uploaded. Setting a menu's cover image or `business.heroImage` replaces it.
+- Sections without content (reviews, popular dishes, products) are left out. Nothing is made up to fill them.
+
+## Known limits to handle
+
+- **Rate limiting** is 120 requests per minute per IP, route and API instance (`RATE_LIMIT_PER_MINUTE`). Server rendering reaches the API from Vercel's few IPs, so every public read is cached (`use cache`). Keep it that way.
+- **Client IP** depends on `TRUST_PROXY_HOPS`. Browser calls pass through Vercel and then Railway, so the wrong number makes all visitors look like one, and they would share one limit on requests and sign-in codes. Too high lets callers forge their address. Verify it on staging. The limits per phone number do not depend on it.
+- **Pinned versions:** Prisma stays on 7.10.1 until `@prisma/client` 8 is stable. TypeScript stays on 5.9 until typescript-eslint supports 7. `overrides` in `backend/package.json` patch two vulnerable packages inside the Prisma CLI; drop them when Prisma updates.

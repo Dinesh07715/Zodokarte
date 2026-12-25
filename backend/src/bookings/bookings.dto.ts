@@ -1,0 +1,110 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize, ArrayUnique, Equals, IsArray, IsBoolean, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested,
+} from 'class-validator';
+import { ContactDto, VenueDto } from '../common/contact.dto.js';
+import { IsDay, OptionalText } from '../common/validators.js';
+import { BookingStatus, ChargeType, CustomizationType, MealSlot } from '../generated/prisma/client.js';
+
+export class AvailabilityQuery {
+  @ApiProperty({ example: '2026-12-28' }) @IsDay() from!: string;
+  @ApiProperty() @Type(() => Number) @IsInt() @Min(1) @Max(42) days!: number;
+  @ApiProperty() @Type(() => Number) @IsInt() @Min(1) @Max(100_000) guests!: number;
+}
+
+export class QuoteDto {
+  @ApiProperty({ example: 'festive-veg-spread' }) @IsString() @MaxLength(200) menuSlug!: string;
+  @ApiProperty() @IsInt() @Min(1) @Max(100_000) guestCount!: number;
+  @ApiProperty({ type: [String] }) @IsArray() @ArrayMaxSize(50) @ArrayUnique() @IsUUID(undefined, { each: true }) swapOptionIds!: string[];
+  @ApiProperty({ type: [String] }) @IsArray() @ArrayMaxSize(50) @ArrayUnique() @IsUUID(undefined, { each: true }) addonIds!: string[];
+}
+
+export class NeedsDto {
+  @ApiProperty() @IsBoolean() lessSpice!: boolean;
+  @ApiProperty() @IsBoolean() jainFood!: boolean;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() hasLiftAccess?: boolean;
+  @ApiPropertyOptional() @OptionalText() @IsOptional() @IsString() @MaxLength(50) floorNumber?: string;
+  @ApiPropertyOptional() @OptionalText() @IsOptional() @IsString() @MaxLength(300) parkingInfo?: string;
+  @ApiPropertyOptional() @OptionalText() @IsOptional() @IsString() @MaxLength(1000) instructions?: string;
+}
+
+export class CreateBookingDto extends QuoteDto {
+  @ApiProperty({ description: 'New for each booking attempt; repeating it returns the same booking' }) @IsUUID() idempotencyKey!: string;
+  @ApiProperty({ example: '2026-12-28' }) @IsDay() eventDate!: string;
+  @ApiProperty({ enum: MealSlot }) @IsEnum(MealSlot) slot!: MealSlot;
+  @ApiProperty({ type: ContactDto }) @ValidateNested() @Type(() => ContactDto) @IsNotEmpty() contact!: ContactDto;
+  @ApiProperty({ type: VenueDto }) @ValidateNested() @Type(() => VenueDto) @IsNotEmpty() venue!: VenueDto;
+  @ApiProperty({ type: NeedsDto }) @ValidateNested() @Type(() => NeedsDto) @IsNotEmpty() needs!: NeedsDto;
+  @ApiProperty({ example: '12000.00', description: 'The total the customer saw. Never used as the price: the booking is refused if it differs from ours.' })
+  @Matches(/^\d{1,10}\.\d{2}$/)
+  expectedTotal!: string;
+  @ApiProperty({ description: 'The customer accepted the cancellation policy' }) @Equals(true, { message: 'Please accept the cancellation policy.' }) acceptedPolicy!: boolean;
+}
+
+export class SlotResponse {
+  @ApiProperty({ enum: MealSlot }) slot!: MealSlot;
+  @ApiProperty({ enum: ['AVAILABLE', 'FULL', 'CLOSED', 'TOO_SOON', 'TOO_FAR', 'NOT_OFFERED'] }) status!: string;
+}
+export class DayResponse {
+  @ApiProperty() date!: string;
+  @ApiProperty({ type: [SlotResponse] }) slots!: SlotResponse[];
+}
+export class BookingWindowResponse {
+  @ApiProperty() isOpen!: boolean;
+  @ApiProperty({ description: 'Today in the business time zone' }) today!: string;
+}
+
+export class QuoteLineResponse {
+  @ApiProperty({ enum: CustomizationType }) type!: CustomizationType;
+  @ApiProperty({ type: String, nullable: true }) replacedName!: string | null;
+  @ApiProperty() name!: string;
+  @ApiProperty({ enum: ChargeType }) chargeType!: ChargeType;
+  @ApiProperty() unitPrice!: string;
+  @ApiProperty() totalPrice!: string;
+}
+export class PriceResponse {
+  @ApiProperty() basePricePerPerson!: string;
+  @ApiProperty() pricePerPerson!: string;
+  @ApiProperty() additionalCharges!: string;
+  @ApiProperty() totalAmount!: string;
+  @ApiProperty() advanceAmount!: string;
+  @ApiProperty({ type: [QuoteLineResponse] }) lines!: QuoteLineResponse[];
+}
+export class QuoteResponse extends PriceResponse {
+  @ApiProperty() balanceAmount!: string;
+}
+
+export class TimelineEntryResponse {
+  @ApiProperty({ enum: BookingStatus }) status!: BookingStatus;
+  @ApiProperty({ type: String, nullable: true }) note!: string | null;
+  @ApiProperty() at!: string;
+}
+export class BookingSummaryResponse {
+  @ApiProperty() bookingNumber!: string;
+  @ApiProperty({ enum: BookingStatus }) status!: BookingStatus;
+  @ApiProperty() eventDate!: string;
+  @ApiProperty({ enum: MealSlot }) slot!: MealSlot;
+  @ApiProperty() guestCount!: number;
+  @ApiProperty() menuName!: string;
+  @ApiProperty() totalAmount!: string;
+}
+export class BookedCourseResponse {
+  @ApiProperty() name!: string;
+  @ApiProperty({ type: [String] }) dishes!: string[];
+}
+export class BookingResponse extends BookingSummaryResponse {
+  @ApiProperty() startsAt!: string;
+  @ApiProperty() endsAt!: string;
+  @ApiProperty({ type: ContactDto }) contact!: ContactDto;
+  @ApiProperty({ type: VenueDto }) venue!: VenueDto;
+  @ApiProperty({ type: NeedsDto }) needs!: NeedsDto;
+  @ApiProperty({ type: [BookedCourseResponse] }) courses!: BookedCourseResponse[];
+  @ApiProperty({ type: PriceResponse }) price!: PriceResponse;
+  @ApiProperty() amountPaid!: string;
+  @ApiProperty() balanceAmount!: string;
+  @ApiProperty() cancellationPolicy!: string;
+  @ApiProperty({ type: String, nullable: true }) cancellationReason!: string | null;
+  @ApiProperty({ type: [TimelineEntryResponse] }) timeline!: TimelineEntryResponse[];
+  @ApiProperty() canCancel!: boolean;
+}

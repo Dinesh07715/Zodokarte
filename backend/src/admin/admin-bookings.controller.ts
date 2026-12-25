@@ -1,0 +1,118 @@
+import { BadRequestException, Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { ApiOkResponse, ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { CurrentUser, StaffOnly, type AuthUser } from '../auth/access.js';
+import { toBooking, toSummary, type BookingRow } from '../bookings/booking.mapper.js';
+import { NEXT_STATUSES } from '../bookings/booking-rules.js';
+import { BookingResponse, BookingSummaryResponse } from '../bookings/bookings.dto.js';
+import { BookingsService } from '../bookings/bookings.service.js';
+import { Paginated } from '../common/response.js';
+import { OptionalText, Text } from '../common/validators.js';
+import { BookingStatus } from '../generated/prisma/client.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { AuditService } from './audit.service.js';
+
+class ListBookingsQuery {
+  @ApiPropertyOptional({ enum: BookingStatus }) @IsOptional() @IsEnum(BookingStatus) status?: BookingStatus;
+  @ApiPropertyOptional({ description: 'Booking number, name or phone' }) @OptionalText() @IsOptional() @IsString() @MaxLength(100) search?: string;
+  @ApiPropertyOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100_000) page = 1;
+}
+class UpdateStatusDto {
+  @ApiProperty({ enum: BookingStatus }) @IsEnum(BookingStatus) status!: BookingStatus;
+  @ApiPropertyOptional({ description: 'Shown to the customer. Required when cancelling.' }) @OptionalText() @IsOptional() @IsString() @MaxLength(500) note?: string;
+}
+class AddNoteDto {
+  @ApiProperty() @Text() @IsNotEmpty() @MaxLength(2000) body!: string;
+}
+class AdminBookingSummaryResponse extends BookingSummaryResponse {
+  @ApiProperty() contactName!: string;
+  @ApiProperty() contactPhone!: string;
+}
+class BookingListResponse extends Paginated {
+  @ApiProperty({ type: [AdminBookingSummaryResponse] }) bookings!: AdminBookingSummaryResponse[];
+}
+class NoteResponse {
+  @ApiProperty() body!: string;
+  @ApiProperty({ type: String, nullable: true }) author!: string | null;
+  @ApiProperty() at!: string;
+}
+class AdminBookingResponse extends BookingResponse {
+  @ApiProperty({ enum: BookingStatus, isArray: true }) nextStatuses!: BookingStatus[];
+  @ApiProperty({ type: [NoteResponse], description: 'Internal; customers never see these' }) notes!: NoteResponse[];
+}
+
+const PAGE_SIZE = 25;
+
+@StaffOnly()
+@ApiTags('admin')
+@Controller('admin/bookings')
+export class AdminBookingsController {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly bookings: BookingsService,
+    private readonly audit: AuditService,
+  ) {}
+
+  @Get()
+  @ApiOperation({ summary: 'Bookings, soonest event first' })
+  @ApiOkResponse({ type: BookingListResponse })
+  async list(@Query() { status, search, page }: ListBookingsQuery): Promise<BookingListResponse> {
+    const contains = { contains: search, mode: 'insensitive' as const };
+    const where = {
+      status,
+      ...(search && { OR: [{ bookingNumber: contains }, { contactName: contains }, { contactPhone: { contains: search.replace(/\s/g, '') } }] }),
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.booking.findMany({ where, orderBy: [{ eventDate: 'asc' }, { createdAt: 'asc' }], skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
+      this.prisma.booking.count({ where }),
+    ]);
+    return {
+      page,
+      pageSize: PAGE_SIZE,
+      total,
+      bookings: rows.map((row) => ({ ...toSummary(row), contactName: row.contactName, contactPhone: row.contactPhone })),
+    };
+  }
+
+  @Get(':bookingNumber')
+  @ApiOkResponse({ type: AdminBookingResponse })
+  async get(@Param('bookingNumber') bookingNumber: string): Promise<AdminBookingResponse> {
+    return this.withNotes(await this.bookings.find({ bookingNumber }));
+  }
+
+  @Patch(':bookingNumber/status')
+  @ApiOperation({ summary: 'Move a booking on. Confirming checks the date and price again.' })
+  @ApiOkResponse({ type: AdminBookingResponse })
+  async updateStatus(@CurrentUser() user: AuthUser, @Param('bookingNumber') bookingNumber: string, @Body() dto: UpdateStatusDto): Promise<AdminBookingResponse> {
+    if (dto.status === 'CANCELLED' && !dto.note) {
+      throw new BadRequestException({ code: 'REASON_REQUIRED', message: 'Give the customer a reason for the cancellation.' });
+    }
+    const booking = await this.bookings.find({ bookingNumber });
+    await this.bookings.changeStatus(booking, dto.status, {
+      changedById: user.id,
+      note: dto.note,
+      reason: dto.status === 'CANCELLED' ? dto.note : undefined,
+    });
+    return this.get(bookingNumber);
+  }
+
+  @Post(':bookingNumber/notes')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Add an internal note' })
+  @ApiOkResponse({ type: AdminBookingResponse })
+  async addNote(@CurrentUser() user: AuthUser, @Param('bookingNumber') bookingNumber: string, @Body() dto: AddNoteDto): Promise<AdminBookingResponse> {
+    const { id } = await this.bookings.find({ bookingNumber });
+    await this.prisma.bookingNote.create({ data: { bookingId: id, authorId: user.id, body: dto.body } });
+    return this.get(bookingNumber);
+  }
+
+  private async withNotes(booking: BookingRow): Promise<AdminBookingResponse> {
+    const notes = await this.prisma.bookingNote.findMany({ where: { bookingId: booking.id }, orderBy: { createdAt: 'asc' }, include: { author: true } });
+    return {
+      ...toBooking(booking),
+      nextStatuses: NEXT_STATUSES[booking.status],
+      notes: notes.map((note) => ({ body: note.body, author: note.author?.email ?? null, at: note.createdAt.toISOString() })),
+    };
+  }
+}

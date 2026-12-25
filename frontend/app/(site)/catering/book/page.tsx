@@ -1,0 +1,41 @@
+import { Suspense } from "react";
+import { Loading } from "@/components/form";
+import { PageHeader } from "@/components/section";
+import { BookingEntry } from "@/features/booking/booking-entry";
+import { getMenus } from "@/features/catering/api";
+import { ContactButtons } from "@/features/contact/contact-buttons";
+import { getSettings } from "@/features/settings/api";
+import { pageMetadata } from "@/lib/metadata";
+
+export const metadata = pageMetadata("/catering/book", "Book an event", "Book Andhra vegetarian catering for your event in Hyderabad.");
+
+export default async function BookPage() {
+  const [settings, menus] = await Promise.all([getSettings(), getMenus()]);
+  return (
+    <>
+      <PageHeader title="Book an event">
+        <p>Please book at least {settings.noticeHours} hours ahead. Your booking is final once we confirm it.</p>
+      </PageHeader>
+      <div className="container-page pb-20">
+        <Suspense fallback={<Loading />}>
+          <BookingEntry
+            menus={menus.map(({ slug, name, pricePerPerson, minGuests, maxGuests, dishes }) => ({
+              slug,
+              name,
+              pricePerPerson,
+              minGuests: Math.max(minGuests, settings.minGuests),
+              maxGuests,
+              dishes: dishes.map((d) => d.name),
+            }))}
+            rules={{ minGuests: settings.minGuests, maxGuests: settings.maxGuests, noticeHours: settings.noticeHours, policy: settings.cancellationPolicy }}
+            whatsapp={settings.whatsapp}
+          />
+        </Suspense>
+        <section className="mt-14 border-t border-line pt-8">
+          <h2 className="mb-5 text-2xl text-green">Need help with your booking?</h2>
+          <ContactButtons reason="CATERING" />
+        </section>
+      </div>
+    </>
+  );
+}

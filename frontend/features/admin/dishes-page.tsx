@@ -1,0 +1,129 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { Button, Checkbox, ErrorNotice, Loading, Select, TextField } from "@/components/form";
+import { TextLink } from "@/components/section";
+import { request } from "@/lib/browser-api";
+import { AdminTitle } from "./admin-shell";
+import { adminDishes, useChange, type AdminDish } from "./api";
+import { useGroups } from "./categories-page";
+import { PhotoField } from "./photo-field";
+
+const KEY = ["admin", "dishes"];
+export const useDishes = () => useQuery({ queryKey: KEY, queryFn: () => request(adminDishes, "GET", "/admin/dishes") });
+
+export function DishesPage() {
+  const query = useDishes();
+  const [search, setSearch] = useState("");
+  /** The dish being changed, or "new". */
+  const [open, setOpen] = useState<string | null>(null);
+  const found = query.data?.filter((dish) => `${dish.name} ${dish.course}`.toLowerCase().includes(search.trim().toLowerCase()));
+  return (
+    <div className="max-w-4xl">
+      <AdminTitle title="Dishes">
+        <p>Everything the kitchen can serve. Choose from these for menus, swaps and the daily menu.</p>
+      </AdminTitle>
+      <div className="mb-8 rounded-lg bg-sand p-6">
+        {open === "new" ? (
+          <>
+            <h2 className="mb-4 text-2xl text-green">New dish</h2>
+            <DishForm onClose={() => setOpen(null)} />
+          </>
+        ) : (
+          <div className="flex flex-wrap items-end gap-4">
+            <TextField className="grow" label="Find a dish" type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <Button onClick={() => setOpen("new")}>New dish</Button>
+          </div>
+        )}
+      </div>
+      {query.isPending && <Loading />}
+      <ErrorNotice error={query.error} />
+      {found?.length === 0 && <p className="text-lg">No dishes match.</p>}
+      {[...Map.groupBy(found ?? [], (dish) => dish.course)].map(([course, dishes]) => (
+        <section key={course} className="mb-10">
+          <h2 className="mb-1 text-2xl text-green">{course}</h2>
+          <ul className="divide-y divide-line">
+            {dishes.map((dish) => (
+              <li key={dish.id} className="py-3">
+                {open === dish.id ? (
+                  <DishForm dish={dish} onClose={() => setOpen(null)} />
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+                    <div>
+                      <p className="text-lg font-medium">{dish.name}</p>
+                      <p className="text-muted">
+                        {[!dish.isActive && "Hidden", dish.isPremium && "Premium", dish.isFeatured && "On the home page", dish.rotatesDaily && "Changes daily", dish.menus.length > 0 ? `On ${dish.menus.join(", ")}` : "On no menu"].filter(Boolean).join(". ")}
+                      </p>
+                    </div>
+                    <Button variant="secondary" aria-label={`Change ${dish.name}`} onClick={() => setOpen(dish.id)}>
+                      Change
+                    </Button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function DishForm({ dish, onClose }: { dish?: AdminDish; onClose: () => void }) {
+  const courses = useGroups("courses");
+  const change = useChange(adminDishes, KEY);
+  const [draft, setDraft] = useState({
+    name: dish?.name ?? "",
+    description: dish?.description ?? "",
+    categoryId: dish?.categoryId ?? "",
+    isPremium: dish?.isPremium ?? false,
+    isFeatured: dish?.isFeatured ?? false,
+    rotatesDaily: dish?.rotatesDaily ?? false,
+    isActive: dish?.isActive ?? true,
+    imageUrl: dish?.imageUrl ?? "",
+  });
+  return (
+    <form
+      aria-label={dish ? `Change ${dish.name}` : "New dish"}
+      className="grid gap-4 sm:grid-cols-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const body = { ...draft, imageUrl: draft.imageUrl || null };
+        change.mutate(dish ? { method: "PUT", path: `/admin/dishes/${dish.id}`, body } : { method: "POST", path: "/admin/dishes", body }, { onSuccess: onClose });
+      }}
+    >
+      <TextField label="Name" required maxLength={100} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+      <Select label="Course" required value={draft.categoryId} onChange={(e) => setDraft({ ...draft, categoryId: e.target.value })}>
+        <option value="">Choose…</option>
+        {courses.data?.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+          </option>
+        ))}
+      </Select>
+      <TextField className="sm:col-span-2" label="Description (optional)" maxLength={500} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
+      <div className="sm:col-span-2">
+        <Checkbox label="Premium dish (a note for staff; what it costs extra is set with each swap)" checked={draft.isPremium} onChange={(e) => setDraft({ ...draft, isPremium: e.target.checked })} />
+        <Checkbox label="Show under popular dishes on the home page" checked={draft.isFeatured} onChange={(e) => setDraft({ ...draft, isFeatured: e.target.checked })} />
+        <Checkbox label="Stands for whatever is cooked that day, such as “Curry of the day”" checked={draft.rotatesDaily} onChange={(e) => setDraft({ ...draft, rotatesDaily: e.target.checked })} />
+        <Checkbox label="In use (otherwise it disappears from every menu)" checked={draft.isActive} onChange={(e) => setDraft({ ...draft, isActive: e.target.checked })} />
+      </div>
+      <div className="sm:col-span-2">
+        <PhotoField label="Photograph (optional)" folder="dishes" value={draft.imageUrl} onChange={(imageUrl) => setDraft((now) => ({ ...now, imageUrl }))} />
+      </div>
+      <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+        <Button type="submit" busy={change.isPending}>
+          {dish ? "Save dish" : "Add dish"}
+        </Button>
+        <Button variant="secondary" onClick={onClose}>
+          Close
+        </Button>
+        <TextLink href="/admin/categories">Change the courses</TextLink>
+      </div>
+      <div className="empty:hidden sm:col-span-2">
+        <ErrorNotice error={change.error} />
+      </div>
+    </form>
+  );
+}

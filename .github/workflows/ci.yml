@@ -1,0 +1,88 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backend } }
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: zodokarte, POSTGRES_PASSWORD: zodokarte, POSTGRES_DB: zodokarte_test }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U zodokarte" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: npm, cache-dependency-path: backend/package-lock.json }
+      - run: npm ci
+      - run: npm run build
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:e2e
+      - run: npm audit --audit-level=high
+
+  frontend:
+    runs-on: ubuntu-latest
+    env:
+      API_URL: http://localhost:4000
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      DATABASE_URL: postgresql://zodokarte:zodokarte@localhost:5432/zodokarte
+      PAYMENT_PROVIDER: mock
+      CORS_ORIGINS: http://localhost:3000
+      SMS_PROVIDER: console
+      EMAIL_PROVIDER: console
+      WHATSAPP_PROVIDER: console
+      OTP_HASH_SECRET: only-for-this-throwaway-ci-database
+      RATE_LIMIT_PER_MINUTE: 5000
+      OTP_MAX_PER_ADDRESS: 500
+      API_LOG: ${{ github.workspace }}/api.log
+      STAFF_EMAIL: owner@example.com
+      STAFF_PASSWORD: only-for-this-throwaway-ci-database
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: zodokarte, POSTGRES_PASSWORD: zodokarte, POSTGRES_DB: zodokarte }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U zodokarte" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: npm, cache-dependency-path: "*/package-lock.json" }
+      # Pages are prerendered from the API, so it has to be running.
+      - name: Start the API
+        working-directory: backend
+        run: |
+          npm ci
+          npm run build
+          npm run db:deploy
+          npm run db:seed
+          npm run db:demo
+          npm run staff:create -- --email "$STAFF_EMAIL" --role SUPER_ADMIN
+          npm run start:prod > ../api.log 2>&1 &
+          curl --fail --silent --retry 30 --retry-delay 2 --retry-all-errors http://localhost:4000/api/v1/health/ready
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run lint
+        working-directory: frontend
+      - run: npm run typecheck
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - run: npm run test:e2e
+        working-directory: frontend
+      - run: npm audit --audit-level=high
+        working-directory: frontend

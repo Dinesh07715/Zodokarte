@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+/* Brand tokens. Components use these names and never raw hex values. */
+@theme {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-cream: #f8f5ed;
+  --color-green: #234d3a;
+  --color-terracotta: #a84e2b;
+  --color-spice: #e7a16c; /* Decorative only: too light for text on cream. */
+  --color-charcoal: #292722;
+  --color-white: #ffffff;
+  --color-sand: color-mix(in oklab, var(--color-spice) 11%, var(--color-cream)); /* Alternate section background */
+  --color-line: color-mix(in oklab, var(--color-charcoal) 16%, var(--color-cream));
+  --color-muted: color-mix(in oklab, var(--color-charcoal) 78%, var(--color-cream)); /* Secondary text */
+
+  /* Series of charts. Checked together for colour-blind readers: change them as a pair. */
+  --color-catering: #0b6b45;
+  --color-snacks: #d9793b;
+
+  --font-display: var(--font-young-serif), Georgia, serif;
+  --font-sans: var(--font-hind), system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    @apply scroll-pt-24;
+  }
+  body {
+    @apply bg-cream font-sans text-charcoal antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display leading-tight text-balance;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-terracotta;
+  }
+}
+
+@utility container-page {
+  @apply mx-auto w-full max-w-6xl px-5 sm:px-8;
+}

@@ -1,0 +1,325 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { demoPincodes, loadDemoData } from '../prisma/demo-data.js';
+import { addDays, businessDay } from '../src/common/business-time.js';
+import { startApp, STAFF_PASSWORD, type Agent } from './helpers.js';
+
+const V1 = '/api/v1';
+const PHOTO = 'https://res.cloudinary.com/demo/image/upload/sample.jpg';
+const today = businessDay('Asia/Kolkata');
+let t: Awaited<ReturnType<typeof startApp>>;
+let customer: Agent;
+let staff: Agent;
+let owner: Agent;
+let superAdmin: Agent;
+
+beforeAll(async () => {
+  t = await startApp({ CLOUDINARY_CLOUD_NAME: 'our-cloud', CLOUDINARY_API_KEY: '123', CLOUDINARY_API_SECRET: 'cloud-secret' });
+});
+beforeEach(async () => {
+  await t.reset();
+  await loadDemoData(t.prisma);
+  await t.prisma.businessSetting.update({ where: { key: 'payments.onlineEnabled' }, data: { value: false } });
+  [customer, staff, owner, superAdmin] = await Promise.all([t.signInCustomer('+919000000051'), t.signInStaff('STAFF'), t.signInStaff('ADMIN'), t.signInStaff('SUPER_ADMIN')]);
+});
+afterAll(async () => {
+  await t.reset();
+  await t.app.close();
+});
+
+const code = (res: { body: unknown }) => (res.body as { error: { code: string } }).error.code;
+const id = () => t.prisma.user.findFirstOrThrow({ where: { phone: '+919000000051' } }).then((u) => u.id);
+
+async function book(): Promise<string> {
+  const body = {
+    idempotencyKey: randomUUID(), menuSlug: 'festive-veg-spread', guestCount: 50, swapOptionIds: [], addonIds: [],
+    eventDate: addDays(today, 10), slot: 'LUNCH', contact: { name: 'Asha', phone: '9000000051' },
+    venue: { addressLine: '1 Test Street', city: 'Hyderabad', pincode: '500050' },
+    needs: { lessSpice: false, jainFood: false }, expectedTotal: '12000.00', acceptedPolicy: true,
+  };
+  return ((await customer.post(`${V1}/bookings`).send(body).expect(201)).body as { bookingNumber: string }).bookingNumber;
+}
+async function order(): Promise<string> {
+  const { id: variantId } = await t.prisma.productVariant.findUniqueOrThrow({ where: { sku: 'sample-dry-mixture-250 g' } });
+  await customer.post(`${V1}/cart/items`).send({ variantId, quantity: 2 }).expect(200);
+  const { total } = (await customer.put(`${V1}/cart/pincode`).send({ pincode: demoPincodes.local }).expect(200)).body as { total: string };
+  const body = { idempotencyKey: randomUUID(), contact: { name: 'Asha', phone: '9000000051' }, address: { addressLine: '1 Test Street', city: 'Hyderabad', pincode: demoPincodes.local }, expectedTotal: total, acceptedPolicy: true };
+  return ((await customer.post(`${V1}/orders`).send(body).expect(201)).body as { orderNumber: string }).orderNumber;
+}
+const pay = (reference: string, amount: string) => staff.post(`${V1}/admin/payments`).send({ id: randomUUID(), reference, amount, method: 'cash' }).expect(200);
+
+describe('menus and dishes', () => {
+  const menu = { name: 'Test menu', categoryId: null, pricePerPerson: '199.50', minGuests: 20, maxGuests: null, isFeatured: false, sortOrder: 90, imageUrl: PHOTO, imageAlt: 'A plate' };
+  type Menu = { slug: string; items: { dishId: string; name: string; id: string }[]; dishes: { id: string; name: string }[] };
+
+  it('are made, filled, shown, changed and hidden by the owner', async () => {
+    const made = (await owner.post(`${V1}/admin/menus`).send(menu).expect(201)).body as Menu;
+    expect(made).toMatchObject({ slug: 'test-menu', isActive: false, pricePerPerson: '199.50' });
+    const path = `${V1}/admin/menus/test-menu`;
+    expect(code(await owner.patch(`${path}/status`).send({ isActive: true }).expect(422))).toBe('MENU_EMPTY');
+    await t.agent().get(`${V1}/catering/menus/test-menu`).expect(404);
+
+    const [a, b, c] = made.dishes.map((d) => d.id);
+    await owner.put(`${path}/dishes`).send({ dishIds: [a, b] }).expect(200);
+    await owner.patch(`${path}/status`).send({ isActive: true }).expect(200);
+    expect((await t.agent().get(`${V1}/catering/menus/test-menu`).expect(200)).body).toMatchObject({ pricePerPerson: '199.50', image: { url: PHOTO, alt: 'A plate' }, category: null });
+
+    // A dish that stays keeps its swaps.
+    const item = (await t.prisma.menuItem.findFirstOrThrow({ where: { dishId: a, menu: { slug: 'test-menu' } } })).id;
+    await owner.post(`${path}/swaps`).send({ menuItemId: item, replacementDishId: c, extraPerPerson: '5' }).expect(201);
+    await owner.put(`${path}/dishes`).send({ dishIds: [a] }).expect(200);
+    expect(await t.prisma.menuCustomizationOption.count({ where: { menuItemId: item } })).toBe(1);
+    expect(code(await owner.put(`${path}/dishes`).send({ dishIds: [] }).expect(422))).toBe('MENU_EMPTY');
+
+    const category = (await owner.post(`${V1}/admin/menu-categories`).send({ name: 'Test weddings', sortOrder: 5 }).expect(201)).body as { id: string; name: string }[];
+    const categoryId = category.find((g) => g.name === 'Test weddings')!.id;
+    await owner.put(path).send({ ...menu, categoryId, name: 'Test renamed', pricePerPerson: '210' }).expect(200);
+    expect((await t.agent().get(`${V1}/catering/menus/test-menu`).expect(200)).body).toMatchObject({ name: 'Test renamed', pricePerPerson: '210.00', category: 'Test weddings' });
+    await owner.patch(`${path}/status`).send({ isActive: false }).expect(200);
+    await t.agent().get(`${V1}/catering/menus/test-menu`).expect(404);
+    expect(await t.prisma.auditLog.count({ where: { entityType: 'menu', entityId: 'test-menu' } })).toBeGreaterThanOrEqual(6);
+  });
+
+  it('refuse nonsense', async () => {
+    for (const bad of [{ pricePerPerson: '0' }, { pricePerPerson: '-5' }, { minGuests: 0 }, { imageUrl: 'https://evil.example/x.jpg' }, { name: '' }]) {
+      await owner.post(`${V1}/admin/menus`).send({ ...menu, ...bad }).expect(400);
+    }
+    expect(code(await owner.post(`${V1}/admin/menus`).send({ ...menu, maxGuests: 10 }).expect(422))).toBe('GUESTS_INVALID');
+    expect(code(await owner.post(`${V1}/admin/menus`).send({ ...menu, name: 'తెలుగు' }).expect(422))).toBe('NAME_UNUSABLE');
+    await owner.post(`${V1}/admin/menus`).send(menu).expect(201);
+    await owner.post(`${V1}/admin/menus`).send(menu).expect(409);
+  });
+
+  it('keep the price of bookings already made', async () => {
+    const number = await book();
+    const saved = (await owner.get(`${V1}/admin/menus/festive-veg-spread`).expect(200)).body as typeof menu;
+    const { name, categoryId, minGuests, maxGuests, isFeatured, sortOrder } = saved;
+    const save = (pricePerPerson: string) => owner.put(`${V1}/admin/menus/festive-veg-spread`).send({ name, categoryId, minGuests, maxGuests, isFeatured, sortOrder, description: (saved as { description?: string }).description, imageUrl: null, pricePerPerson }).expect(200);
+    await save('300');
+    expect((await customer.get(`${V1}/bookings/${number}`).expect(200)).body).toMatchObject({ totalAmount: '12000.00' });
+    await save(saved.pricePerPerson);
+  });
+
+  it('let the owner add dishes and courses, and never empty a menu on sale', async () => {
+    const courses = (await owner.post(`${V1}/admin/courses`).send({ name: 'Test course', sortOrder: 99 }).expect(201)).body as { id: string; name: string }[];
+    const categoryId = courses.find((c) => c.name === 'Test course')!.id;
+    const dish = { name: 'Test dish', categoryId, isPremium: true, isFeatured: false, rotatesDaily: false, isActive: true, imageUrl: null };
+    const list = (await owner.post(`${V1}/admin/dishes`).send(dish).expect(201)).body as { id: string; name: string; course: string }[];
+    const added = list.find((d) => d.name === 'Test dish')!;
+    expect(added).toMatchObject({ course: 'Test course', isPremium: true, menus: [] });
+
+    await owner.post(`${V1}/admin/menus`).send(menu).expect(201);
+    await owner.put(`${V1}/admin/menus/test-menu/dishes`).send({ dishIds: [added.id] }).expect(200);
+    await owner.patch(`${V1}/admin/menus/test-menu/status`).send({ isActive: true }).expect(200);
+    expect(code(await owner.put(`${V1}/admin/dishes/${added.id}`).send({ ...dish, isActive: false }).expect(422))).toBe('MENU_EMPTY');
+    await owner.patch(`${V1}/admin/menus/test-menu/status`).send({ isActive: false }).expect(200);
+    await owner.put(`${V1}/admin/dishes/${added.id}`).send({ ...dish, isActive: false }).expect(200);
+  });
+});
+
+describe('the daily menu', () => {
+  it('is planned ahead, published, and marked when something runs out', async () => {
+    const [a, b] = (await staff.get(`${V1}/admin/dishes`).expect(200)).body as { id: string; name: string }[];
+    const day = addDays(today, 3);
+    const items = [{ dishId: a!.id, isAvailable: true }, { dishId: b!.id, isAvailable: true }];
+    await staff.put(`${V1}/admin/daily-menus/${day}`).send({ isPublished: false, note: 'test', items }).expect(200);
+    const list = (await staff.get(`${V1}/admin/daily-menus?from=${day}&days=1`).expect(200)).body as { today: string; menus: unknown[] };
+    expect(list).toMatchObject({ today, menus: [{ date: day, isPublished: false, items: [{ name: a!.name }, { name: b!.name }] }] });
+
+    const before = (await staff.get(`${V1}/admin/daily-menus?from=${today}&days=1`)).body as { menus: { note?: string; isPublished: boolean; items: { dishId: string; isAvailable: boolean }[] }[] };
+    const save = (body: object) => staff.put(`${V1}/admin/daily-menus/${today}`).send(body);
+    await save({ isPublished: true, note: 'test', items: [items[0], { ...items[1], isAvailable: false }] }).expect(200);
+    expect((await t.agent().get(`${V1}/catering/daily-menu/today`).expect(200)).body).toMatchObject({ isPublished: true, dishes: expect.arrayContaining([expect.objectContaining({ name: b!.name, isAvailable: false })]) as unknown });
+
+    expect(code(await save({ isPublished: true, items: [] }).expect(422))).toBe('MENU_EMPTY');
+    expect(code(await save({ isPublished: true, items: [{ dishId: randomUUID(), isAvailable: true }] }).expect(422))).toBe('DISH_HIDDEN');
+    expect(code(await staff.put(`${V1}/admin/daily-menus/${addDays(today, -1)}`).send({ isPublished: false, items }).expect(422))).toBe('DAY_PAST');
+    await staff.delete(`${V1}/admin/daily-menus/${day}`).expect(204);
+    const [earlier] = before.menus;
+    if (earlier) await save({ isPublished: earlier.isPublished, note: earlier.note, items: earlier.items.map(({ dishId, isAvailable }) => ({ dishId, isAvailable })) }).expect(200);
+  });
+});
+
+describe('dates', () => {
+  it('are closed and opened many at a time, keeping their own limits', async () => {
+    const [from, to] = [addDays(today, 20), addDays(today, 22)];
+    await owner.put(`${V1}/admin/availability/${from}/LUNCH`).send({ isBlocked: false, isHoliday: false, maxBookings: 7, maxGuests: null }).expect(200);
+    const set = (body: object) => owner.post(`${V1}/admin/availability`).send({ from, to, slots: ['LUNCH', 'DINNER'], ...body });
+    await set({ state: 'HOLIDAY', reason: 'Sankranti' }).expect(204);
+    const list = async () => (await staff.get(`${V1}/admin/availability?from=${from}&days=3`).expect(200)).body as { isHoliday: boolean; maxBookings: number | null; reason?: string }[];
+    expect(await list()).toHaveLength(6);
+    expect((await list()).every((r) => r.isHoliday && r.reason === 'Sankranti')).toBe(true);
+    await set({ state: 'OPEN' }).expect(204);
+    expect((await list()).some((r) => r.isHoliday)).toBe(false);
+    expect((await list()).filter((r) => r.maxBookings === 7)).toHaveLength(1);
+    await set({ to: addDays(from, 200), state: 'CLOSED' }).expect(422);
+    await set({ to: addDays(from, -1), state: 'CLOSED' }).expect(422);
+    await staff.post(`${V1}/admin/availability`).send({ from, to, slots: ['LUNCH'], state: 'CLOSED' }).expect(403);
+  });
+});
+
+describe('customers', () => {
+  it('are found with their history, and a suspended one is out at once', async () => {
+    const number = await book();
+    const customerId = await id();
+    const body = (await staff.get(`${V1}/admin/customers?search=${encodeURIComponent('90000 00051')}`).expect(200)).body as unknown;
+    expect(body).toMatchObject({ total: 1, customers: [{ id: customerId, bookingCount: 1, status: 'ACTIVE' }] });
+    expect((await staff.get(`${V1}/admin/customers/${customerId}`).expect(200)).body).toMatchObject({ bookings: [{ bookingNumber: number }], orders: [] });
+
+    await staff.patch(`${V1}/admin/customers/${customerId}/status`).send({ status: 'SUSPENDED' }).expect(403);
+    await owner.patch(`${V1}/admin/customers/${customerId}/status`).send({ status: 'SUSPENDED' }).expect(200);
+    await customer.get(`${V1}/bookings`).expect(401);
+    const { id: staffId } = await t.prisma.user.findUniqueOrThrow({ where: { email: 'staff@example.com' } });
+    await owner.get(`${V1}/admin/customers/${staffId}`).expect(404);
+    await owner.patch(`${V1}/admin/customers/${staffId}/status`).send({ status: 'SUSPENDED' }).expect(404);
+    await owner.patch(`${V1}/admin/customers/${customerId}/status`).send({ status: 'ACTIVE' }).expect(200);
+    await t.prisma.otpVerification.deleteMany();
+    await t.signInCustomer('+919000000051');
+  });
+});
+
+describe('staff accounts', () => {
+  const login = (email: string, password: string) => t.agent().post(`${V1}/auth/staff/login`).send({ email, password });
+  const person = { name: 'Ravi', email: 'Ravi@Example.com', role: 'STAFF', password: 'a long first password' };
+
+  it('are managed by super admins only', async () => {
+    for (const agent of [customer, staff, owner]) {
+      await agent.get(`${V1}/admin/staff`).expect(403);
+      await agent.post(`${V1}/admin/staff`).send(person).expect(403);
+    }
+    await t.agent().post(`${V1}/admin/staff`).send(person).expect(401);
+    const res = await superAdmin.post(`${V1}/admin/staff`).send(person).expect(201);
+    expect(res.text).not.toMatch(/password|argon/i);
+    const ravi = (res.body as { id: string; email: string }[]).find((s) => s.email === 'ravi@example.com')!;
+    expect(ravi).toMatchObject({ name: 'Ravi', role: 'STAFF', status: 'ACTIVE' });
+    await superAdmin.post(`${V1}/admin/staff`).send(person).expect(409);
+    await superAdmin.post(`${V1}/admin/staff`).send({ ...person, email: 'x@example.com', password: 'short' }).expect(400);
+    await superAdmin.post(`${V1}/admin/staff`).send({ ...person, email: 'x@example.com', role: 'CUSTOMER' }).expect(400);
+
+    await login('ravi@example.com', person.password).expect(204);
+    await superAdmin.post(`${V1}/admin/staff/${ravi.id}/password`).send({ password: 'another long password' }).expect(204);
+    await login('ravi@example.com', person.password).expect(401);
+    await login('ravi@example.com', 'another long password').expect(204);
+    await superAdmin.patch(`${V1}/admin/staff/${ravi.id}`).send({ role: 'STAFF', status: 'SUSPENDED' }).expect(200);
+    await login('ravi@example.com', 'another long password').expect(401);
+    expect(JSON.stringify(await t.prisma.auditLog.findMany({ where: { entityId: ravi.id } }))).not.toMatch(/argon2|long/);
+  });
+
+  it('cannot shut themselves out, nor turn customers into staff', async () => {
+    const me = await t.prisma.user.findUniqueOrThrow({ where: { email: 'super_admin@example.com' } });
+    expect(code(await superAdmin.patch(`${V1}/admin/staff/${me.id}`).send({ role: 'STAFF', status: 'ACTIVE' }).expect(422))).toBe('OWN_ACCOUNT');
+    await superAdmin.patch(`${V1}/admin/staff/${await id()}`).send({ role: 'ADMIN', status: 'ACTIVE' }).expect(404);
+  });
+
+  it('lose access the moment their role changes', async () => {
+    const { id: ownerId } = await t.prisma.user.findUniqueOrThrow({ where: { email: 'admin@example.com' } });
+    await superAdmin.patch(`${V1}/admin/staff/${ownerId}`).send({ role: 'STAFF', status: 'ACTIVE' }).expect(200);
+    await owner.get(`${V1}/admin/settings`).expect(401);
+  });
+
+  it('change their own password, which ends their other sessions', async () => {
+    const other = await t.signInStaff('STAFF');
+    const change = (current: string) => staff.post(`${V1}/auth/staff/password`).send({ current, password: 'a brand new password' });
+    expect(code(await change('wrong').expect(422))).toBe('PASSWORD_WRONG');
+    await change(STAFF_PASSWORD).expect(204);
+    await staff.get(`${V1}/admin/bookings`).expect(200);
+    await other.get(`${V1}/admin/bookings`).expect(401);
+    await login('staff@example.com', 'a brand new password').expect(204);
+    await customer.post(`${V1}/auth/staff/password`).send({ current: 'x', password: 'a brand new password' }).expect(403);
+  });
+});
+
+describe('orders', () => {
+  it('have their delivery details corrected until they leave', async () => {
+    const number = await order();
+    const details = { name: 'Asha R', phone: '9000000052', addressLine: '2 Other Street', landmark: 'Near the temple', instructions: 'Ring twice' };
+    const save = () => staff.put(`${V1}/admin/orders/${number}/delivery`).send(details);
+    expect((await save().expect(200)).body).toMatchObject({ canEditDelivery: true, contact: { name: 'Asha R', phone: '+919000000052' }, address: { addressLine: '2 Other Street', pincode: demoPincodes.local }, instructions: 'Ring twice' });
+    await staff.put(`${V1}/admin/orders/${number}/delivery`).send({ ...details, pincode: '530001' }).expect(400);
+    await staff.patch(`${V1}/admin/orders/${number}/status`).send({ status: 'CANCELLED', note: 'Test' }).expect(200);
+    expect(code(await save().expect(409))).toBe('ORDER_LEFT');
+  });
+});
+
+describe('dashboard and reports', () => {
+  type Report = { days: { period: string; catering: string; snacks: string }[]; months: { period: string; catering: string }[] };
+
+  it('count money that moved, less refunds, and what is still owed', async () => {
+    const booking = await book();
+    const cancelled = await book();
+    const snacks = await order();
+    await staff.patch(`${V1}/admin/bookings/${booking}/status`).send({ status: 'CONFIRMED' }).expect(200);
+    await staff.patch(`${V1}/admin/bookings/${cancelled}/status`).send({ status: 'CANCELLED', note: 'Test' }).expect(200);
+    await pay(booking, '3000');
+    const { totalAmount } = await t.prisma.snackOrder.findUniqueOrThrow({ where: { orderNumber: snacks } });
+    await pay(snacks, totalAmount.toFixed(2));
+    const payment = await t.prisma.payment.findFirstOrThrow({ where: { bookingId: { not: null } } });
+    await owner.post(`${V1}/admin/payments/${payment.id}/refunds`).send({ id: randomUUID(), amount: '500', reason: 'Goodwill' }).expect(200);
+    // Yesterday, one minute before midnight in India: another day there, though the same day in UTC terms may differ.
+    const lateYesterday = new Date(Date.parse(`${today}T00:00:00+05:30`) - 60_000);
+    await t.prisma.paymentTransaction.updateMany({ where: { payment: { orderId: { not: null } } }, data: { createdAt: lateYesterday } });
+
+    const body = (await owner.get(`${V1}/admin/reports?from=${addDays(today, -2)}&to=${today}`).expect(200)).body as unknown;
+    expect((body as Report).days).toEqual([
+      { period: addDays(today, -2), catering: '0.00', snacks: '0.00' },
+      { period: addDays(today, -1), catering: '0.00', snacks: totalAmount.toFixed(2) },
+      { period: today, catering: '2500.00', snacks: '0.00' },
+    ]);
+    expect((body as Report).months).toHaveLength(12);
+    expect((body as Report).months.at(-1)).toMatchObject({ period: today.slice(0, 7), catering: '2500.00' });
+    expect(body).toMatchObject({
+      bookings: { count: 1, cancelled: 1, guests: 50, value: '12000.00' },
+      orders: { count: 1, cancelled: 0, packs: 2, value: totalAmount.toFixed(2) },
+      menus: [{ name: 'Festive Veg Spread', bookings: 1, guests: 50, value: '12000.00' }],
+      products: [{ packs: 2 }],
+      outstanding: [{ reference: booking, total: '12000.00', balance: '9500.00' }],
+    });
+
+    const forOwner = (await owner.get(`${V1}/admin/dashboard`).expect(200)).body as { activity: unknown[] };
+    expect(forOwner).toMatchObject({ today, bookings: { total: 2, pending: 0, confirmed: 1 }, orders: { total: 1, open: 1 }, money: { outstanding: '9500.00' }, upcoming: [{ bookingNumber: booking }], todaysEvents: [] });
+    expect(forOwner.activity.length).toBeGreaterThan(3);
+    expect((await staff.get(`${V1}/admin/dashboard`).expect(200)).body).toMatchObject({ money: null });
+
+    await staff.get(`${V1}/admin/reports?from=${today}&to=${today}`).expect(403);
+    await owner.get(`${V1}/admin/reports?from=${today}&to=${addDays(today, -1)}`).expect(422);
+    await owner.get(`${V1}/admin/reports?from=2020-01-01&to=${today}`).expect(422);
+    await owner.get(`${V1}/admin/reports?from=nonsense&to=${today}`).expect(400);
+  });
+
+  it('say what waits for staff, and find things', async () => {
+    const booking = await book();
+    const snacks = await order();
+    expect((await staff.get(`${V1}/admin/attention`).expect(200)).body).toMatchObject({ bookings: 1, orders: 1, callbacks: 0 });
+    const found = (await staff.get(`${V1}/admin/search?q=${encodeURIComponent('90000 00051')}`).expect(200)).body as { kind: string; id: string }[];
+    expect(found.map((h) => h.kind)).toEqual(['BOOKING', 'ORDER', 'CUSTOMER']);
+    expect(found.map((h) => h.id)).toEqual([booking, snacks, await id()]);
+    await staff.get(`${V1}/admin/search?q=a`).expect(400);
+    for (const path of ['attention', 'dashboard', 'search?q=asha', 'customers', 'daily-menus', 'dishes', 'uploads']) await customer.get(`${V1}/admin/${path}`).expect(403);
+  });
+});
+
+describe('photographs', () => {
+  it('get a signature without the secret', async () => {
+    const res = await owner.post(`${V1}/admin/uploads`).send({ folder: 'menus' }).expect(200);
+    expect(res.body).toMatchObject({ url: 'https://api.cloudinary.com/v1_1/our-cloud/image/upload', fields: { folder: 'zodokarte/menus', allowed_formats: 'jpg,png,webp', api_key: '123', signature: expect.stringMatching(/^[0-9a-f]{40}$/) as string } });
+    expect(res.text).not.toContain('cloud-secret');
+    await owner.post(`${V1}/admin/uploads`).send({ folder: '../x' }).expect(400);
+    await staff.post(`${V1}/admin/uploads`).send({ folder: 'menus' }).expect(403);
+    expect((await owner.get(`${V1}/admin/uploads`).expect(200)).body).toEqual({ isConnected: true });
+  });
+});
+
+describe('what customers said', () => {
+  it('is added, shown, hidden and removed by the owner', async () => {
+    const review = { authorName: 'Test customer', rating: null, body: 'Test words', isShown: true };
+    const shown = async () => ((await t.agent().get(`${V1}/reviews/featured`).expect(200)).body as { authorName: string }[]).filter((r) => r.authorName === 'Test customer').length;
+    const [added] = (await owner.post(`${V1}/admin/reviews`).send(review).expect(201)).body as { id: string }[];
+    expect(await shown()).toBe(1);
+    await owner.put(`${V1}/admin/reviews/${added!.id}`).send({ ...review, isShown: false }).expect(200);
+    expect(await shown()).toBe(0);
+    await owner.post(`${V1}/admin/reviews`).send({ ...review, rating: 6 }).expect(400);
+    await staff.get(`${V1}/admin/reviews`).expect(403);
+    await owner.delete(`${V1}/admin/reviews/${added!.id}`).expect(200);
+    await owner.delete(`${V1}/admin/reviews/${added!.id}`).expect(404);
+  });
+});
