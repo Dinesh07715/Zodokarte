@@ -30,7 +30,7 @@ export const MobileNav = withPathname(MobileMenu);
 function DesktopLinks({ pathname }: { pathname: string }) {
   return (
     <nav aria-label="Main" className="hidden lg:block">
-      <ul className="flex gap-3.5 whitespace-nowrap xl:gap-7">
+      <ul className="flex gap-3 whitespace-nowrap xl:gap-7">
         {NAV_LINKS.map(({ href, label }) => (
           <li key={href}>
             <Link

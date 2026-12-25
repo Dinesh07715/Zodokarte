@@ -10,6 +10,7 @@ import { Button, ErrorNotice, Loading, TextField } from "@/components/form";
 import { PageHeader } from "@/components/section";
 import { AccountNav, CustomerOnly } from "@/features/auth/customer-only";
 import { SignOutButton } from "@/features/auth/login-page";
+import { useChosenPlace } from "@/features/places/use-chosen-place";
 import { request } from "@/lib/browser-api";
 import { contactFields, optionalText, pincodeText } from "@/lib/fields";
 import { dateTime, phoneNumber, rupees } from "@/lib/format";
@@ -101,7 +102,8 @@ function Addresses() {
               {a.isDefault && <p className="font-semibold text-terracotta">Default</p>}
               <address className="mt-2 grow not-italic">
                 {a.addressLine}
-                {a.landmark && `, near ${a.landmark}`}, {a.city} {a.pincode}
+                {a.landmark && `, near ${a.landmark}`}, {a.city}
+                {a.state && `, ${a.state}`} {a.pincode}
                 <span className="block text-muted">
                   {a.name}, {phoneNumber(a.phone)}
                 </span>
@@ -150,27 +152,37 @@ function Addresses() {
   );
 }
 
-const { name, phone, addressLine, landmark, city } = contactFields;
-const addressSchema = z.object({ label: optionalText(50), name, phone, addressLine, landmark, city, pincode: pincodeText });
+const { name, phone, addressLine, landmark, city, state } = contactFields;
+const addressSchema = z.object({ label: optionalText(50), name, phone, addressLine, landmark, city, state, pincode: pincodeText });
 
 function AddressForm({ address, onClose }: { address?: Address; onClose: () => void }) {
   const change = useAddressChange();
-  const { register, handleSubmit, formState } = useForm({
+  const { register, handleSubmit, formState, setValue } = useForm({
     resolver: zodResolver(addressSchema),
     defaultValues: address
       ? { ...addressFields(address), label: address.label ?? "", phone: localPhone(address.phone), pincode: address.pincode }
-      : { label: "", name: "", phone: "", addressLine: "", landmark: "", city: "", pincode: "" },
+      : { label: "", name: "", phone: "", addressLine: "", landmark: "", city: "", state: "", pincode: "" },
   });
   const { errors } = formState;
-  const save = (body: z.output<typeof addressSchema>) => change.mutate(address ? { type: "save", id: address.id, body } : { type: "add", body }, { onSuccess: onClose });
+  const place = useChosenPlace(address, ({ addressLine, city, state, pincode }) => {
+    for (const [field, value] of Object.entries({ addressLine, city: city ?? "", state: state ?? "", pincode: pincode ?? "" })) {
+      setValue(field as "addressLine", value, { shouldValidate: formState.isSubmitted });
+    }
+  });
+  const save = (values: z.output<typeof addressSchema>) => {
+    const body = place.complete(values);
+    change.mutate(address ? { type: "save", id: address.id, body } : { type: "add", body }, { onSuccess: onClose });
+  };
   return (
     <form noValidate aria-label={address ? `Edit ${addressName(address)}` : "New address"} className="grid gap-5 rounded-lg bg-sand p-6 sm:grid-cols-2" onSubmit={(event) => void handleSubmit(save)(event)}>
       <TextField className="sm:col-span-2" label="Name for this address (optional)" hint="Such as Home or Office" error={errors.label?.message} {...register("label")} />
       <TextField label="Who receives the food" autoComplete="name" error={errors.name?.message} {...register("name")} />
       <TextField label="Mobile number" type="tel" autoComplete="tel-national" error={errors.phone?.message} {...register("phone")} />
-      <TextField className="sm:col-span-2" label="Address" autoComplete="street-address" error={errors.addressLine?.message} {...register("addressLine")} />
+      {place.search}
+      <TextField className="sm:col-span-2" label="Address" hint="House or flat, building, street and area" autoComplete="street-address" error={errors.addressLine?.message} {...register("addressLine")} />
       <TextField label="Landmark (optional)" error={errors.landmark?.message} {...register("landmark")} />
       <TextField label="City" autoComplete="address-level2" error={errors.city?.message} {...register("city")} />
+      <TextField label="State (optional)" autoComplete="address-level1" error={errors.state?.message} {...register("state")} />
       <TextField label="PIN code" inputMode="numeric" autoComplete="postal-code" error={errors.pincode?.message} {...register("pincode")} />
       <div className="empty:hidden sm:col-span-2">
         <ErrorNotice error={change.error} />

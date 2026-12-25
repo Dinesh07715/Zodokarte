@@ -32,6 +32,18 @@ describe('RoadDistanceService', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('measures to the exact place the customer chose, whatever the PIN code says', async () => {
+    answer(route(4200, []));
+    expect((await service({ entered: '12.5' }).find('500001', 'place-1'))?.toString()).toBe('4.2');
+    expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toMatchObject({ destination: { placeId: 'place-1' } });
+  });
+
+  it('goes by the PIN code when the place cannot be reached', async () => {
+    answer({ error: 'no' }, 500);
+    expect((await service({ entered: '12.5' }).find('500001', 'place-1'))?.toString()).toBe('12.5');
+    expect((await service({ entered: '12.5', provider: 'none' }).find('500001', 'place-1'))?.toString()).toBe('12.5');
+  });
+
   it('asks for a driving route from the kitchen, once per PIN code', async () => {
     answer(route(148_256));
     const distances = service();

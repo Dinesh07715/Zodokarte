@@ -22,6 +22,12 @@ export function whatsappLink(number: string, message: string): string {
   return `https://wa.me/${number.replace(/\D/g, "")}?text=${encodeURIComponent(message)}`;
 }
 
+/** Opens an address in Google Maps, at the exact place if the customer chose one. */
+export function mapLink({ addressLine, city, state, pincode, placeId }: { addressLine: string; city: string; state?: string; pincode: string; placeId?: string }): string {
+  const query = new URLSearchParams({ api: "1", query: [addressLine, city, state, pincode].filter(Boolean).join(", "), ...(placeId && { query_place_id: placeId }) });
+  return `https://www.google.com/maps/search/?${query}`;
+}
+
 /** Times are always the kitchen's, wherever the reader is. */
 const inKitchen = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-IN", { ...options, timeZone: "Asia/Kolkata" });
 

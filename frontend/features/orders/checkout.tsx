@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { ButtonLink } from "@/components/button-link";
@@ -15,6 +15,7 @@ import { useSession } from "@/features/auth/api";
 import { OtpForm } from "@/features/auth/otp-form";
 import { useCart, useCartChange, type Cart } from "@/features/cart/api";
 import { OrderTotal } from "@/features/cart/cart-page";
+import { useChosenPlace } from "@/features/places/use-chosen-place";
 import { request } from "@/lib/browser-api";
 import { contactFields, optionalText } from "@/lib/fields";
 import { rupees } from "@/lib/format";
@@ -48,7 +49,7 @@ export function Checkout({ policy }: { policy: string | null }) {
         </section>
       )}
       {user && user.role !== "CUSTOMER" && <p className="text-lg">You are signed in as staff. Sign in with a customer&apos;s mobile number to order.</p>}
-      {user?.role === "CUSTOMER" && (addresses.isPending ? <Loading /> : <CheckoutForm cart={cart.data} pincode={cart.data.delivery.pincode} user={user} policy={policy} addresses={addresses.data ?? []} />)}
+      {user?.role === "CUSTOMER" && (addresses.isPending ? <Loading /> : <CheckoutForm cart={cart.data} destination={cart.data.delivery} user={user} policy={policy} addresses={addresses.data ?? []} />)}
     </div>
   );
 }
@@ -77,22 +78,23 @@ const schema = z.object({ ...contactFields, instructions: optionalText(500), acc
 
 interface CheckoutFormProps {
   cart: Cart;
-  pincode: string;
+  destination: NonNullable<Cart["delivery"]>;
   user: { name: string | null; phone: string | null; email: string | null };
   policy: string;
   addresses: Address[];
 }
 
-function CheckoutForm({ cart, pincode, user, policy, addresses }: CheckoutFormProps) {
+function CheckoutForm({ cart, destination, user, policy, addresses }: CheckoutFormProps) {
+  const { pincode, placeId } = destination;
   const usual = addresses.find((a) => a.pincode === pincode); // The default comes first.
   const changeCart = useCartChange();
   const router = useRouter();
   const queryClient = useQueryClient();
   /** The same answers keep their key, so sending them twice cannot order twice. */
   const attempt = useRef({ body: "", key: "" });
-  const place = useMutation({
-    mutationFn: ({ name, phone, email, addressLine, landmark, city, ...rest }: z.output<typeof schema>) => {
-      const body = { contact: { name, phone, email }, address: { addressLine, landmark, city, pincode }, ...rest, expectedTotal: cart.total };
+  const placing = useMutation({
+    mutationFn: ({ name, phone, email, addressLine, landmark, city, state, ...rest }: z.output<typeof schema>) => {
+      const body = { contact: { name, phone, email }, address: { addressLine, landmark, city, state, pincode, placeId: placeId ?? undefined }, ...rest, expectedTotal: cart.total };
       const text = JSON.stringify(body);
       if (attempt.current.body !== text) attempt.current = { body: text, key: crypto.randomUUID() };
       return request(order, "POST", "/orders", { ...body, idempotencyKey: attempt.current.key });
@@ -109,22 +111,47 @@ function CheckoutForm({ cart, pincode, user, policy, addresses }: CheckoutFormPr
   });
   const { register, handleSubmit, formState, setValue } = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({
     resolver: zodResolver(schema),
-    defaultValues: { name: user.name ?? "", phone: localPhone(user.phone), email: user.email ?? "", addressLine: "", landmark: "", city: "", instructions: "", ...(usual && addressFields(usual)) },
+    defaultValues: { name: user.name ?? "", phone: localPhone(user.phone), email: user.email ?? "", addressLine: "", landmark: "", city: "", state: "", instructions: "", ...(usual && addressFields(usual)) },
   });
   const { errors } = formState;
-  const choice = useAddressChoice(addresses, usual, (picked) => {
-    const fill = (values: Partial<ReturnType<typeof addressFields>>) => {
-      for (const [field, value] of Object.entries(values)) setValue(field as keyof typeof values, value, { shouldValidate: formState.isSubmitted });
-    };
-    if (picked?.pincode === pincode) return fill(addressFields(picked));
-    fill({ addressLine: "", landmark: "", city: "" });
-    // What can be sent and what it costs depend on the PIN code, so the cart is worked out again.
-    // The address follows only then: a street must never stand beside another place's PIN code.
-    if (picked) changeCart.mutate({ type: "pincode", pincode: picked.pincode }, { onSuccess: () => fill(addressFields(picked)) });
+  const fill = (values: Partial<ReturnType<typeof addressFields>>) => {
+    for (const [field, value] of Object.entries(values)) setValue(field as keyof typeof values, value, { shouldValidate: formState.isSubmitted });
+  };
+  const empty = { addressLine: "", landmark: "", city: "", state: "" };
+  // What can be sent and what it costs depend on where it goes, so the cart is worked out again.
+  // The address follows only then: a street must never stand beside another place's PIN code.
+  const moveTo = (to: { pincode: string; placeId?: string }, values: Parameters<typeof fill>[0]) => {
+    if (to.pincode === pincode && (to.placeId ?? null) === placeId) return fill(values);
+    fill(empty);
+    changeCart.mutate({ type: "pincode", ...to }, { onSuccess: () => fill(values) });
+  };
+  const [isVague, setIsVague] = useState(false);
+  const saved = useState(usual?.id ?? "");
+  const [, setSavedId] = saved;
+  const place = useChosenPlace(usual, ({ addressLine, city, state, ...to }) => {
+    setSavedId("");
+    setIsVague(!to.pincode);
+    if (to.pincode) moveTo({ pincode: to.pincode, placeId: to.placeId }, { addressLine, city: city ?? "", state: state ?? "" });
   });
+  const choice = useAddressChoice(addresses, saved, (picked) => {
+    setIsVague(false);
+    place.set(picked);
+    if (picked) moveTo({ pincode: picked.pincode, placeId: picked.placeId }, addressFields(picked));
+    // Whatever is typed next is not the exact place chosen before.
+    else moveTo({ pincode }, empty);
+  });
+  const usualPlace = usual?.placeId;
+  const { mutate: moveCart } = changeCart;
+  useEffect(() => {
+    // The cart page asks only for a PIN code. The usual address there may be known more exactly.
+    if (usualPlace) moveCart({ type: "pincode", pincode, placeId: usualPlace });
+    // Once, for the address the form starts with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const submit = async (values: z.output<typeof schema>) => {
-    const { name, phone, addressLine, landmark, city } = values;
-    if (await choice.keep({ name, phone, addressLine, landmark, city, pincode })) place.mutate(values);
+    const { name, phone, landmark, city, state } = values;
+    const { addressLine } = place.complete({ addressLine: values.addressLine, pincode });
+    if (await choice.keep({ name, phone, addressLine, landmark, city, state, pincode, placeId: placeId ?? undefined })) placing.mutate({ ...values, addressLine });
   };
   return (
     <form noValidate className="space-y-8" onSubmit={(event) => void handleSubmit(submit)(event)}>
@@ -137,9 +164,16 @@ function CheckoutForm({ cart, pincode, user, policy, addresses }: CheckoutFormPr
       <fieldset className="grid gap-5 sm:grid-cols-2">
         <legend className="mb-3 font-display text-2xl text-green">Where to deliver</legend>
         {choice.picker}
-        <TextField className="sm:col-span-2" label="Address" autoComplete="street-address" error={errors.addressLine?.message} {...register("addressLine")} />
+        {place.search}
+        {isVague && (
+          <p role="alert" className="font-medium text-terracotta sm:col-span-2">
+            That area has more than one PIN code. Please choose a more exact address, or type yours below.
+          </p>
+        )}
+        <TextField className="sm:col-span-2" label="Address" hint="House or flat, building, street and area" autoComplete="street-address" error={errors.addressLine?.message} {...register("addressLine")} />
         <TextField label="Landmark (optional)" error={errors.landmark?.message} {...register("landmark")} />
         <TextField label="City" autoComplete="address-level2" error={errors.city?.message} {...register("city")} />
+        <TextField label="State (optional)" autoComplete="address-level1" error={errors.state?.message} {...register("state")} />
         <p className="sm:col-span-2">
           PIN code <strong className="font-semibold">{pincode}</strong>, from your cart. <TextLink href="/cart">Change it</TextLink>
         </p>
@@ -152,13 +186,13 @@ function CheckoutForm({ cart, pincode, user, policy, addresses }: CheckoutFormPr
         <Checkbox label="I accept the cancellation policy" error={errors.acceptedPolicy?.message} {...register("acceptedPolicy")} />
       </section>
       <p>You pay nothing now. Online payment is not available yet, so we will contact you about it.</p>
-      <ErrorNotice error={place.error ?? changeCart.error} />
-      {!cart.canCheckout && !place.isPending && !place.isSuccess && (
+      <ErrorNotice error={placing.error ?? changeCart.error} />
+      {!cart.canCheckout && !placing.isPending && !placing.isSuccess && (
         <p role="alert" className="font-medium text-terracotta">
           Something in your cart needs your attention. <TextLink href="/cart">Review your cart</TextLink>
         </p>
       )}
-      <Button type="submit" busy={place.isPending || place.isSuccess || choice.isPending || changeCart.isPending} disabled={!cart.canCheckout}>
+      <Button type="submit" busy={placing.isPending || placing.isSuccess || choice.isPending || changeCart.isPending} disabled={!cart.canCheckout}>
         Place order for {rupees(cart.total)}
       </Button>
     </form>

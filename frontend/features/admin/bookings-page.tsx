@@ -8,7 +8,7 @@ import { TextLink } from "@/components/section";
 import { STATUS_NAMES, SLOT_NAMES, type BookingStatus } from "@/features/booking/api";
 import { BookingDetails } from "@/features/booking/booking-details";
 import { request } from "@/lib/browser-api";
-import { longDate, phoneNumber, rupees } from "@/lib/format";
+import { longDate, mapLink, phoneNumber, rupees } from "@/lib/format";
 import { AdminTitle } from "./admin-shell";
 import { ListFilter, NoteList, Pager, StatusChange, toQuery } from "./list-parts";
 import { adminBooking, bookingList, useChange } from "./api";
@@ -83,6 +83,7 @@ export function AdminBookingPage({ params }: { params: Promise<{ number: string 
         {booking.status === "PENDING" && "Confirming checks the date and the price again. Online payment is not connected yet, so arrange the advance with the customer first."}
       </StatusChange>
       <BookingDetails booking={booking} />
+      <p className="mt-8"><TextLink href={mapLink(booking.venue)}>Open the address in Google Maps</TextLink></p>
       <NoteList notes={booking.notes} busy={addNote.isPending} error={addNote.error} onAdd={(body, done) => addNote.mutate({ method: "POST", path: `${path}/notes`, body: { body } }, { onSuccess: done })} />
     </>
   );

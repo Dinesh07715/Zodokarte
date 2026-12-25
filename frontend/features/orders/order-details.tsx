@@ -15,7 +15,7 @@ export function OrderDetails({ order }: { order: Order }) {
       <DetailBlock title="Delivery">
         <address className="not-italic">
           {address.addressLine}
-          {address.landmark && `, near ${address.landmark}`}, {address.city} {address.pincode}
+          {address.landmark && `, near ${address.landmark}`}, {address.city}{address.state && `, ${address.state}`} {address.pincode}
         </address>
         {order.distanceKm !== null && <p className="text-muted">{order.distanceKm} km by road</p>}
         <p className="mt-3">

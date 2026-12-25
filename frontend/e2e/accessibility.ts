@@ -7,6 +7,8 @@ const axeSource = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 /** No axe violations, and nothing wider than the screen. */
 export async function expectAccessible(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  // Titles of pages about one order are streamed in after the page.
+  await expect(page).toHaveTitle(/./);
   // Colours halfway through a transition are not what anyone reads.
   await page.evaluate(() => Promise.allSettled(document.getAnimations().map((animation) => animation.finished)));
   await page.evaluate(axeSource);

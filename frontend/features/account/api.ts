@@ -12,7 +12,9 @@ const address = z.object({
   addressLine: z.string(),
   landmark: z.string().optional(),
   city: z.string(),
+  state: z.string().optional(),
   pincode: z.string(),
+  placeId: z.string().optional(),
   isDefault: z.boolean(),
 });
 export type Address = z.output<typeof address>;
@@ -55,4 +57,4 @@ export function useAddressChange() {
 export const localPhone = (phone: string | null) => phone?.replace(/^\+91/, "") ?? "";
 export const addressName = (a: Address) => a.label ?? a.addressLine;
 /** The form fields a saved address fills in. */
-export const addressFields = (a: Address) => ({ name: a.name, phone: localPhone(a.phone), addressLine: a.addressLine, landmark: a.landmark ?? "", city: a.city });
+export const addressFields = (a: Address) => ({ name: a.name, phone: localPhone(a.phone), addressLine: a.addressLine, landmark: a.landmark ?? "", city: a.city, state: a.state ?? "" });

@@ -26,6 +26,7 @@ const cart = z.object({
   delivery: z
     .object({
       pincode: z.string(),
+      placeId: z.string().nullable(),
       status: z.enum(["READY", "DISTANCE_UNKNOWN", "OUT_OF_RANGE", "NOT_CONFIGURED"]),
       distanceKm: z.number().nullable(),
       allowedPackaging: z.array(z.enum(PACKAGINGS)),
@@ -44,7 +45,7 @@ export type CartItem = Cart["items"][number];
 const KEY = ["cart"];
 export const useCart = () => useQuery({ queryKey: KEY, queryFn: () => request(cart, "GET", "/cart"), staleTime: 30_000 });
 
-type Change = { type: "add" | "set"; variantId: string; quantity: number } | { type: "pincode"; pincode: string };
+type Change = { type: "add" | "set"; variantId: string; quantity: number } | { type: "pincode"; pincode: string; placeId?: string };
 
 /** Every change is answered with the whole cart, priced by the server. */
 export function useCartChange() {
@@ -53,7 +54,7 @@ export function useCartChange() {
     mutationFn: async (change: Change) => {
       // An older answer must not overwrite the newer one.
       await queryClient.cancelQueries({ queryKey: KEY });
-      if (change.type === "pincode") return request(cart, "PUT", "/cart/pincode", { pincode: change.pincode });
+      if (change.type === "pincode") return request(cart, "PUT", "/cart/pincode", { pincode: change.pincode, placeId: change.placeId });
       if (change.type === "add") return request(cart, "POST", "/cart/items", { variantId: change.variantId, quantity: change.quantity });
       return request(cart, "PUT", `/cart/items/${change.variantId}`, { quantity: change.quantity });
     },

@@ -36,7 +36,8 @@ export async function send(method: Method, path: `/${string}`, body?: unknown): 
   const json = (await res.json().catch(() => null)) as unknown;
   if (res.ok) return json;
   const error = (json as ErrorBody | null)?.error;
-  if (!error || res.status >= 500) throw new RequestError(res.status, error?.code ?? "UNKNOWN", "Something went wrong on our side. Please try again.");
+  // 503 comes with an explanation of what is unavailable. Other failures of ours have nothing useful to say.
+  if (!error || (res.status >= 500 && res.status !== 503)) throw new RequestError(res.status, error?.code ?? "UNKNOWN", "Something went wrong on our side. Please try again.");
   throw new RequestError(res.status, error.code, error.message, error.details);
 }
 

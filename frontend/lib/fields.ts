@@ -13,4 +13,5 @@ export const contactFields = {
   addressLine: requiredText("Enter the address for delivery.", 500),
   landmark: optionalText(200),
   city: requiredText("Enter the city.", 100),
+  state: optionalText(100),
 };

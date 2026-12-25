@@ -15,10 +15,12 @@ const toAddress = (row: Address): AddressResponse => ({
   addressLine: [row.line1, row.line2].filter(Boolean).join(', '),
   landmark: row.landmark ?? undefined,
   city: row.city,
+  state: row.state ?? undefined,
   pincode: row.pincode,
+  placeId: row.placeId ?? undefined,
   isDefault: row.isDefault,
 });
-const toColumns = ({ label, name, phone, addressLine, landmark, city, pincode }: SaveAddressDto) => ({
+const toColumns = ({ label, name, phone, addressLine, landmark, city, state, pincode, placeId }: SaveAddressDto) => ({
   label: label ?? null,
   recipientName: name,
   phone,
@@ -26,7 +28,9 @@ const toColumns = ({ label, name, phone, addressLine, landmark, city, pincode }:
   line2: null,
   landmark: landmark ?? null,
   city,
+  state: state ?? null,
   pincode,
+  placeId: placeId ?? null,
 });
 
 /** What signed-in customers keep with us. Bookings and orders copy these details, so edits here never change them. */

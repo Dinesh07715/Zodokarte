@@ -6,10 +6,10 @@ import { addressName, useAddressChange, type Address, type AddressInput } from "
 
 /**
  * Lets booking and checkout start from a saved address, or keep a new one.
+ * The form holds the id of the address picked (or "" for a new one), because the address search changes it too.
  * `keep` saves it if asked to, and answers whether the form may go on.
  */
-export function useAddressChoice(addresses: Address[], initial: Address | undefined, onPick: (address: Address | undefined) => void) {
-  const [pickedId, setPickedId] = useState(initial?.id ?? "");
+export function useAddressChoice(addresses: Address[], [pickedId, setPickedId]: [string, (id: string) => void], onPick: (address: Address | undefined) => void) {
   const [isKept, setIsKept] = useState(false);
   const change = useAddressChange();
   const isNew = !addresses.some((a) => a.id === pickedId);

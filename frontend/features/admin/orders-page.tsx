@@ -8,7 +8,7 @@ import { TextLink } from "@/components/section";
 import { ORDER_STATUS_NAMES, type OrderStatus } from "@/features/orders/api";
 import { OrderDetails } from "@/features/orders/order-details";
 import { request } from "@/lib/browser-api";
-import { dateTime, phoneNumber, rupees } from "@/lib/format";
+import { dateTime, mapLink, phoneNumber, rupees } from "@/lib/format";
 import { AdminTitle } from "./admin-shell";
 import { adminOrder, orderList, useChange } from "./api";
 import { ListFilter, Pager, StatusChange, toQuery } from "./list-parts";
@@ -81,6 +81,7 @@ export function AdminOrderPage({ params }: { params: Promise<{ number: string }>
         {order.status === "READY_FOR_DISPATCH" && "Sending it out takes the packs out of your stock."}
       </StatusChange>
       <OrderDetails order={order} />
+      <p className="mt-8"><TextLink href={mapLink(order.address)}>Open the address in Google Maps</TextLink></p>
     </>
   );
 }

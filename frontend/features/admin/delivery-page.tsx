@@ -109,7 +109,7 @@ function Pincodes({ pincodes }: { pincodes: { pincode: string; distanceKm: numbe
   return (
     <section className="mt-14">
       <h2 className="mb-2 text-2xl text-green">Road distances by PIN code</h2>
-      <p className="mb-5 text-lg text-muted">Look up the driving distance from your kitchen on a map and enter it here. It is used instead of the maps provider&apos;s answer. Customers from PIN codes without a known distance are asked to contact you.</p>
+      <p className="mb-5 text-lg text-muted">Look up the driving distance from your kitchen on a map and enter it here. It is used instead of the maps provider&apos;s answer for the PIN code. When a customer chooses an exact address from the suggestions, the road distance to that address counts. Customers from PIN codes without a known distance are asked to contact you.</p>
       <form
         className="grid items-start gap-4 sm:grid-cols-3"
         onSubmit={(event) => {

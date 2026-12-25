@@ -31,4 +31,7 @@ export const OptionalText = () =>
 
 export const IsPincode = () => Matches(/^[1-9]\d{5}$/, { message: 'Enter a 6-digit PIN code.' });
 
+/** Google's identifier of a place. The pattern keeps it safe to put in a URL path. */
+export const IsPlaceId = () => Matches(/^[\w-]{1,300}$/, { message: 'This is not a place identifier.' });
+
 export const IsMoney = () => Matches(/^\d{1,8}(\.\d{1,2})?$/, { message: 'Enter an amount in rupees, such as 15 or 15.50.' });

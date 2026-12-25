@@ -18,7 +18,7 @@ export const ORDER_STATUS_NAMES: Record<OrderStatus, string> = {
 export const orderSummary = z.object({ orderNumber: z.string(), status, placedAt: z.string(), itemCount: z.number(), totalAmount: z.string() });
 export const order = orderSummary.extend({
   contact: z.object({ name: z.string(), phone: z.string(), email: z.string().optional() }),
-  address: z.object({ addressLine: z.string(), landmark: z.string().optional(), city: z.string(), pincode: z.string() }),
+  address: z.object({ addressLine: z.string(), landmark: z.string().optional(), city: z.string(), state: z.string().optional(), pincode: z.string(), placeId: z.string().optional() }),
   instructions: z.string().nullable(),
   distanceKm: z.number().nullable(),
   items: z.array(z.object({ name: z.string(), pack: z.string(), packaging: z.enum(PACKAGINGS), unitPrice: z.string(), quantity: z.number(), lineTotal: z.string() })),

@@ -22,8 +22,8 @@ export class DeliveryService {
     return this.prisma.deliveryZone.findMany({ where: { isActive: true }, orderBy: { minKm: 'asc' } });
   }
 
-  async locate(pincode: string): Promise<Destination> {
-    const km = await this.distances.find(pincode);
+  async locate(pincode: string, placeId?: string | null): Promise<Destination> {
+    const km = await this.distances.find(pincode, placeId);
     if (!km) return { pincode, status: 'DISTANCE_UNKNOWN' };
     const zone = zoneFor(await this.activeZones(), km);
     if (!zone) return { pincode, status: 'OUT_OF_RANGE', km };

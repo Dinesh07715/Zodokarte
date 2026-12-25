@@ -26,7 +26,7 @@ export function BookingDetails({ booking }: { booking: Booking }) {
         </p>
         <address className="mt-3 not-italic">
           {venue.addressLine}
-          {venue.landmark && `, near ${venue.landmark}`}, {venue.city} {venue.pincode}
+          {venue.landmark && `, near ${venue.landmark}`}, {venue.city}{venue.state && `, ${venue.state}`} {venue.pincode}
         </address>
         <p className="mt-3">
           {contact.name}, {phoneNumber(contact.phone)}

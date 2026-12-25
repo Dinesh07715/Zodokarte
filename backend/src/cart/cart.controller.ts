@@ -54,6 +54,6 @@ export class CartController {
   @ApiOperation({ summary: 'Where the order should go. Decides what can be sent and the charge.' })
   @ApiOkResponse({ type: CartResponse })
   setPincode(@Req() req: AuthRequest, @Res({ passthrough: true }) res: Response, @Body() dto: SetPincodeDto): Promise<CartResponse> {
-    return this.cart.setPincode(req, res, dto.pincode);
+    return this.cart.setDestination(req, res, dto);
   }
 }

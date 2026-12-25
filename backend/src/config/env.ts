@@ -25,6 +25,8 @@ const envSchema = z
     RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(120),
     /** Keys the hash of one-time codes. Changing it only invalidates codes in flight. */
     OTP_HASH_SECRET: z.string().min(32),
+    /** Sign-in codes per hour for one visitor address. Raise it only for test runs or a shared office address. */
+    OTP_MAX_PER_ADDRESS: z.coerce.number().int().positive().default(20),
     /** console: print codes in the API log, for development. none: customers cannot sign in. */
     SMS_PROVIDER: z.enum(['console', 'none']).default('none'),
     /** google: road distances from the Routes API. none: only those the owner enters. */

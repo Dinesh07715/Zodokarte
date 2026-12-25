@@ -8,9 +8,10 @@ import type { Env } from '../config/env.js';
 import { DeliveryService } from '../delivery/delivery.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { OrderingGate } from '../orders/ordering-gate.service.js';
+import { PlacesService } from '../places/places.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { inStock } from '../snacks/snacks.service.js';
-import type { CartResponse, ReorderResponse } from './cart.dto.js';
+import type { CartResponse, ReorderResponse, SetPincodeDto } from './cart.dto.js';
 import { cartLineInclude, isOnSale, priceCart } from './cart-pricing.js';
 
 const GUEST_LIFETIME = 30 * 24 * 3_600_000;
@@ -27,6 +28,7 @@ export class CartService {
     private readonly prisma: PrismaService,
     private readonly delivery: DeliveryService,
     private readonly gate: OrderingGate,
+    private readonly places: PlacesService,
     @Inject(ENV) env: Env,
   ) {
     const secure = env.NODE_ENV === 'production';
@@ -40,7 +42,7 @@ export class CartService {
       where && this.prisma.cart.findUnique({ where, include: { items: { include: cartLineInclude, orderBy: { createdAt: 'asc' } } } }),
       this.gate.isOpen(),
     ]);
-    const destination = cart?.pincode ? await this.delivery.locate(cart.pincode) : null;
+    const destination = cart?.pincode ? await this.delivery.locate(cart.pincode, cart.placeId) : null;
     const priced = priceCart(cart?.items ?? [], destination);
     const zone = destination && 'zone' in destination ? destination.zone : null;
     return {
@@ -64,6 +66,7 @@ export class CartService {
       subtotal: money(priced.subtotal),
       delivery: destination && {
         pincode: destination.pincode,
+        placeId: cart?.placeId ?? null,
         status: destination.status,
         distanceKm: 'km' in destination ? destination.km.toNumber() : null,
         allowedPackaging: zone?.allowedPackaging ?? [],
@@ -91,9 +94,11 @@ export class CartService {
     return this.view(req, res);
   }
 
-  async setPincode(req: AuthRequest, res: Response, pincode: string): Promise<CartResponse> {
+  async setDestination(req: AuthRequest, res: Response, { pincode, placeId }: SetPincodeDto): Promise<CartResponse> {
     const id = await this.open(req, res);
-    await this.prisma.cart.update({ where: { id }, data: { pincode } });
+    // A place that cannot be confirmed to lie in the PIN code is dropped, and the PIN code decides alone.
+    const confirmed = placeId && (await this.places.isIn(placeId, pincode)) ? placeId : null;
+    await this.prisma.cart.update({ where: { id }, data: { pincode, placeId: confirmed } });
     return this.view(req, res);
   }
 
@@ -167,10 +172,10 @@ export class CartService {
   private async merge(guestTokenHash: string, userId: string): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       // The lock lets one of several simultaneous requests do this; the others find nothing left.
-      const [guest] = await tx.$queryRaw<{ id: string; pincode: string | null }[]>`
-        SELECT id, pincode FROM carts WHERE guest_token_hash = ${guestTokenHash} FOR UPDATE`;
+      const [guest] = await tx.$queryRaw<{ id: string; pincode: string | null; placeId: string | null }[]>`
+        SELECT id, pincode, place_id AS "placeId" FROM carts WHERE guest_token_hash = ${guestTokenHash} FOR UPDATE`;
       if (!guest) return;
-      const pincode = guest.pincode ? { pincode: guest.pincode } : {};
+      const pincode = guest.pincode ? { pincode: guest.pincode, placeId: guest.placeId } : {};
       const { id } = await tx.cart.upsert({ where: { userId }, create: { userId, ...pincode }, update: pincode });
       await tx.$executeRaw`
         INSERT INTO cart_items (id, cart_id, variant_id, quantity)

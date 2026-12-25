@@ -11,7 +11,6 @@ export const OTP_RULES = {
   resendAfterSeconds: 60,
   maxAttempts: 5,
   maxPerPhonePerHour: 5,
-  maxPerIpPerHour: 20,
 };
 
 const tooMany = (message: string) => new HttpException({ code: 'TOO_MANY_CODES', message }, HttpStatus.TOO_MANY_REQUESTS);
@@ -38,7 +37,7 @@ export class OtpService {
       if (last && now - last.createdAt.getTime() < OTP_RULES.resendAfterSeconds * 1000) {
         throw tooMany('Please wait a minute before asking for another code.');
       }
-      if (recent.length >= OTP_RULES.maxPerPhonePerHour || fromIp >= OTP_RULES.maxPerIpPerHour) {
+      if (recent.length >= OTP_RULES.maxPerPhonePerHour || fromIp >= this.env.OTP_MAX_PER_ADDRESS) {
         throw tooMany('Too many codes requested. Please try again in an hour.');
       }
       const row = await tx.otpVerification.create({

@@ -101,6 +101,8 @@ model Address {
   city          String
   state         String?
   pincode       String    @db.Char(6)
+  /// Google place the customer chose. Its coordinates are not stored: the provider's terms limit that.
+  placeId       String?   @map("place_id")
   latitude      Decimal?  @db.Decimal(9, 6)
   longitude     Decimal?  @db.Decimal(9, 6)
   /// At most one per user (partial unique index).
@@ -392,6 +394,9 @@ model Booking {
   landmark     String?
   city         String
   pincode      String   @db.Char(6)
+  state        String?
+  /// Google place the customer chose. Its coordinates are not stored: the provider's terms limit that.
+  placeId      String?  @map("place_id")
   latitude     Decimal? @db.Decimal(9, 6)
   longitude    Decimal? @db.Decimal(9, 6)
 
@@ -630,6 +635,8 @@ model Cart {
   guestTokenHash String?    @unique @map("guest_token_hash")
   /// Where the order should go. Decides what may be sent and for how much.
   pincode        String?    @db.Char(6)
+  /// The exact place within that PIN code, if chosen. Always checked against the PIN code first.
+  placeId        String?    @map("place_id")
   createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
   user           User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -704,6 +711,9 @@ model SnackOrder {
   landmark             String?
   city                 String
   pincode              String   @db.Char(6)
+  state                String?
+  /// Google place the customer chose. Its coordinates are not stored: the provider's terms limit that.
+  placeId              String?  @map("place_id")
   latitude             Decimal? @db.Decimal(9, 6)
   longitude            Decimal? @db.Decimal(9, 6)
   deliveryInstructions String?  @map("delivery_instructions")

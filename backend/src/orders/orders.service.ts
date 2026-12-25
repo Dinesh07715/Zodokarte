@@ -39,7 +39,7 @@ export class OrdersService {
 
     const settings = await this.gate.assertOpen();
     // Before the transaction, because it may wait for the maps provider.
-    const destination = await this.delivery.locate(dto.address.pincode);
+    const destination = await this.delivery.locate(dto.address.pincode, dto.address.placeId);
     if (destination.status !== 'READY') {
       throw new ConflictException({ code: 'CANNOT_DELIVER', message: 'We cannot take online orders for this PIN code. Please contact us.' });
     }
@@ -57,8 +57,8 @@ export class OrdersService {
 
       const cart = await tx.cart.findUnique({ where: { userId: customerId }, include: { items: { include: cartLineInclude, orderBy: { createdAt: 'asc' } } } });
       if (!cart?.items.length) throw new ConflictException({ code: 'CART_EMPTY', message: 'Your cart is empty.' });
-      if (cart.pincode !== dto.address.pincode) {
-        throw new ConflictException({ code: 'PINCODE_CHANGED', message: 'The PIN code of your cart has changed. Please review your cart.' });
+      if (cart.pincode !== dto.address.pincode || cart.placeId !== (dto.address.placeId ?? null)) {
+        throw new ConflictException({ code: 'PINCODE_CHANGED', message: 'The delivery address of your cart has changed. Please review your cart.' });
       }
       const priced = priceCart(cart.items, destination);
       const charge = this.assertOrderable(priced);
@@ -79,7 +79,9 @@ export class OrdersService {
           addressLine: address.addressLine,
           landmark: address.landmark,
           city: address.city,
+          state: address.state,
           pincode: address.pincode,
+          placeId: address.placeId,
           deliveryInstructions: dto.instructions,
           deliveryZoneId: destination.zone.id,
           distanceKm: destination.km,

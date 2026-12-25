@@ -48,7 +48,7 @@ export function toBooking(booking: BookingRow): BookingResponse {
     startsAt: booking.eventStartsAt.toISOString(),
     endsAt: booking.eventEndsAt.toISOString(),
     contact: { name: booking.contactName, phone: booking.contactPhone, email: booking.contactEmail ?? undefined },
-    venue: { addressLine: booking.addressLine, landmark: booking.landmark ?? undefined, city: booking.city, pincode: booking.pincode },
+    venue: { addressLine: booking.addressLine, landmark: booking.landmark ?? undefined, city: booking.city, state: booking.state ?? undefined, pincode: booking.pincode, placeId: booking.placeId ?? undefined },
     needs: {
       lessSpice: booking.lessSpice,
       jainFood: booking.jainFood,

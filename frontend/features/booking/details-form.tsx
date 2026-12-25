@@ -1,11 +1,13 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button, Checkbox, Loading, Select, TextArea, TextField } from "@/components/form";
 import { useAddressChoice } from "@/features/account/address-choice";
 import { addressFields, localPhone, useAddresses, type Address } from "@/features/account/api";
+import { useChosenPlace } from "@/features/places/use-chosen-place";
 import { contactFields, optionalText, pincodeText } from "@/lib/fields";
 
 const schema = z.object({
@@ -24,7 +26,7 @@ type Input = z.input<typeof schema>;
 /** The API's shape of the same answers. */
 const toPayload = (v: z.output<typeof schema>) => ({
   contact: { name: v.name, phone: v.phone, email: v.email },
-  venue: { addressLine: v.addressLine, landmark: v.landmark, city: v.city, pincode: v.pincode },
+  venue: { addressLine: v.addressLine, landmark: v.landmark, city: v.city, state: v.state, pincode: v.pincode },
   needs: {
     lessSpice: v.lessSpice,
     jainFood: v.jainFood,
@@ -35,7 +37,8 @@ const toPayload = (v: z.output<typeof schema>) => ({
   },
   acceptedPolicy: v.acceptedPolicy,
 });
-export type DetailsPayload = ReturnType<typeof toPayload>;
+type Payload = ReturnType<typeof toPayload>;
+export type DetailsPayload = Payload & { venue: Payload["venue"] & { placeId?: string } };
 
 interface DetailsFormProps {
   user: { name: string | null; phone: string | null; email: string | null };
@@ -61,6 +64,7 @@ function Fields({ user, policy, busy, addresses, onSubmit }: DetailsFormProps & 
       addressLine: "",
       landmark: "",
       city: "Hyderabad",
+      state: "",
       pincode: "",
       lift: "",
       floorNumber: "",
@@ -72,13 +76,23 @@ function Fields({ user, policy, busy, addresses, onSubmit }: DetailsFormProps & 
     },
   });
   const { errors } = formState;
-  const choice = useAddressChoice(addresses, usual, (picked) => {
-    const values = picked ? { ...addressFields(picked), pincode: picked.pincode } : { addressLine: "", landmark: "", pincode: "" };
+  const saved = useState(usual?.id ?? "");
+  const [, setSavedId] = saved;
+  const place = useChosenPlace(usual, ({ addressLine, city, state, pincode }) => {
+    setSavedId("");
+    for (const [field, value] of Object.entries({ addressLine, city: city ?? "", state: state ?? "", pincode: pincode ?? "" })) {
+      setValue(field as "addressLine", value, { shouldValidate: formState.isSubmitted });
+    }
+  });
+  const choice = useAddressChoice(addresses, saved, (picked) => {
+    const values = picked ? { ...addressFields(picked), pincode: picked.pincode } : { addressLine: "", landmark: "", state: "", pincode: "" };
+    place.set(picked);
     for (const [field, value] of Object.entries(values)) setValue(field as keyof typeof values, value, { shouldValidate: formState.isSubmitted });
   });
   const submit = async (values: z.output<typeof schema>) => {
-    const { name, phone, addressLine, landmark, city, pincode } = values;
-    if (await choice.keep({ name, phone, addressLine, landmark, city, pincode })) onSubmit(toPayload(values));
+    const { name, phone } = values;
+    const venue = place.complete(toPayload(values).venue);
+    if (await choice.keep({ name, phone, ...venue })) onSubmit({ ...toPayload(values), venue });
   };
   return (
     <form noValidate className="space-y-8" onSubmit={(event) => void handleSubmit(submit)(event)}>
@@ -91,9 +105,11 @@ function Fields({ user, policy, busy, addresses, onSubmit }: DetailsFormProps & 
       <fieldset className="grid gap-5 sm:grid-cols-2">
         <legend className="mb-3 font-display text-2xl text-green">Where to deliver</legend>
         {choice.picker}
-        <TextField className="sm:col-span-2" label="Address" autoComplete="street-address" error={errors.addressLine?.message} {...register("addressLine")} />
+        {place.search}
+        <TextField className="sm:col-span-2" label="Address" hint="House or flat, building, street and area" autoComplete="street-address" error={errors.addressLine?.message} {...register("addressLine")} />
         <TextField label="Landmark (optional)" error={errors.landmark?.message} {...register("landmark")} />
         <TextField label="City" autoComplete="address-level2" error={errors.city?.message} {...register("city")} />
+        <TextField label="State (optional)" autoComplete="address-level1" error={errors.state?.message} {...register("state")} />
         <TextField label="PIN code" inputMode="numeric" autoComplete="postal-code" error={errors.pincode?.message} {...register("pincode")} />
         <TextField label="Floor (optional)" error={errors.floorNumber?.message} {...register("floorNumber")} />
         <Select label="Is there a lift?" {...register("lift")}>

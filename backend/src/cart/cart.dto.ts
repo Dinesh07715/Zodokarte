@@ -1,7 +1,7 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsInt, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 import { ImageResponse } from '../common/response.js';
-import { IsPincode } from '../common/validators.js';
+import { IsPincode, IsPlaceId } from '../common/validators.js';
 import { PackagingType } from '../generated/prisma/client.js';
 
 export class AddItemDto {
@@ -13,6 +13,7 @@ export class SetQuantityDto {
 }
 export class SetPincodeDto {
   @ApiProperty({ example: '500050' }) @IsPincode() pincode!: string;
+  @ApiPropertyOptional({ description: 'An exact place in that PIN code' }) @IsOptional() @IsPlaceId() placeId?: string;
 }
 
 export class ReorderDto {
@@ -33,6 +34,7 @@ export class CartItemResponse {
 }
 export class CartDeliveryResponse {
   @ApiProperty() pincode!: string;
+  @ApiProperty({ type: String, nullable: true, description: 'The exact place, if the distance is measured to one' }) placeId!: string | null;
   @ApiProperty({ enum: ['READY', 'DISTANCE_UNKNOWN', 'OUT_OF_RANGE', 'NOT_CONFIGURED'] }) status!: string;
   @ApiProperty({ type: Number, nullable: true, description: 'By road from the kitchen' }) distanceKm!: number | null;
   @ApiProperty({ enum: PackagingType, isArray: true, description: 'What may be sent there' }) allowedPackaging!: PackagingType[];

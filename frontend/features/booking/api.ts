@@ -65,7 +65,7 @@ export const booking = bookingSummary.extend({
   startsAt: z.string(),
   endsAt: z.string(),
   contact: z.object({ name: z.string(), phone: z.string(), email: z.string().optional() }),
-  venue: z.object({ addressLine: z.string(), landmark: z.string().optional(), city: z.string(), pincode: z.string() }),
+  venue: z.object({ addressLine: z.string(), landmark: z.string().optional(), city: z.string(), state: z.string().optional(), pincode: z.string(), placeId: z.string().optional() }),
   needs: z.object({
     lessSpice: z.boolean(),
     jainFood: z.boolean(),
