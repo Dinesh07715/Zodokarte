@@ -14,7 +14,7 @@ One Next.js app serves customers and the owner. One NestJS modular monolith owns
 |---|---|
 | **The browser calls the API through the website's own origin** (`/api/*` rewrite) | Session cookies are first-party everywhere, including Vercel previews. Separate `vercel.app` and `railway.app` domains would make them third-party, which browsers block. |
 | **Opaque session tokens in the database, not JWTs** | Signing out, suspending a user or changing a role takes effect at once. Only a SHA-256 hash is stored. The cookie is `HttpOnly`, `Secure`, `SameSite=Lax`. |
-| **CSRF: `SameSite=Lax` plus an `Origin` check on every state-changing request** | No token plumbing. Webhooks are exempt because they are signed. |
+| **CSRF: `SameSite=Lax` plus an `Origin` check on every state-changing request** | No token plumbing. Requests without an `Origin` are not from another website's page, so they pass; webhooks are checked by their signature instead. |
 | **The server computes all prices** | Requests carry only ids and quantities. Unknown fields such as `totalAmount` are rejected, and the database checks that totals add up. |
 | **Capacity and stock are reserved by one conditional `UPDATE`** in the same transaction as the booking or order | PostgreSQL's row lock prevents double booking. Confirming locks the same row and checks the date and price again. Unpaid holds expire and give the capacity back. |
 | **Payments count only after server-side signature or webhook verification** | Provider ids are unique, so replays do nothing. The API will not start in production with mock payments. |
@@ -49,13 +49,30 @@ One Next.js app serves customers and the owner. One NestJS modular monolith owns
 
 ## Snack orders
 
-- **Road distance** (`delivery/road-distance.service.ts`): the owner's own figure for a PIN code, otherwise a driving route from Google. If neither is known the order cannot be placed online. A straight line is never used: it is always shorter, so it would promise fresh food to places it cannot reach in time. Lookups happen outside database transactions and are remembered for an hour in memory only.
+- **Road distance** (`delivery/road-distance.service.ts`): see "Addresses" below for the order. If no road distance is known the order cannot be placed online. A straight line is never used: it is always shorter, so it would promise fresh food to places it cannot reach in time. Lookups happen outside database transactions and are remembered for an hour in memory only.
 - **What may go where** (`delivery/delivery-rules.ts`): each zone lists the packaging it allows, and a product goes there if it has one of them. A limit belongs to the nearer zone: exactly 30 km is local.
 - **Price** (`cart/cart-pricing.ts`): one function prices the cart, both to show it and to place the order.
 - **Cart:** kept in the database. Visitors are recognised by an `HttpOnly` cookie whose hash is stored; signing in moves its contents into the customer's own cart. Carts never hold stock.
 - **Ordering** (`OrdersService.create`): one transaction that locks the customer, returns the earlier order if this is a repeat, checks every item, the minimum and the total, reserves the packs, saves and empties the cart. Packs are always reserved in the same order, so simultaneous orders cannot deadlock.
 - **Stock:** an order sets packs aside. Sending it out removes them from the stock; cancelling puts them back on sale. Staff add or take away packs instead of typing a total, so orders arriving meanwhile are not lost.
 - **Open or closed** (`orders/ordering-gate.service.ts`): the owner's switch, and nothing that ordering needs may be missing.
+
+## Payments
+
+- **Ledger** (`payments/payment-ledger.service.ts`): the only code that changes what is paid. It locks the booking or order first, records the charge or refund once per provider id, then works out the paid amount again from all charges and refunds.
+- **Proof:** a payment counts after a valid signature and after asking Razorpay for its amount and status, or after a signed webhook. Webhooks can come twice or in any order.
+- **Sweeper** (`payment-sweeper.service.ts`, each minute): cancels what was not paid in time, asks Razorpay about payments whose webhook never came, and follows refunds.
+- `PAYMENT_PROVIDER`: `mock` (refused in production), `razorpay`, or `none` (staff record payments).
+
+## Messages
+
+- **Outbox** (`notifications/notifications.service.ts`): `queue` runs inside the transaction of the change it reports, and stores the finished text. Nothing is queued for a channel that is off.
+- **Sender** (`notification-sender.service.ts`, every ten seconds): claims each message for five minutes, so several servers do not send it twice. A refusal ends it; anything else is tried up to five times. If a server stops between sending and saving, a WhatsApp or SMS message can go out twice; Resend recognises the repeat.
+- **Wording** (`notifications/events.ts`): standard text in code, the owner's changes in `notification_templates`.
+
+## Addresses
+
+Suggestions come from Google Places through our API, so the key never reaches the browser. The server looks the chosen place up again instead of trusting coordinates from the page. Distance order: a road route to the chosen place, then the owner’s figure for the PIN code, then a route to the PIN code. A straight line is never used.
 
 Next.js keeps earlier pages alive in the background. A page that redirects visitors must therefore see a fresh session, and signing out reloads the site to drop personal data from memory.
 

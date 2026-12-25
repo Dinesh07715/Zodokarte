@@ -25,7 +25,7 @@ Base path `/api/v1`. Swagger UI is at `/docs` on the API host (off in production
 | `/admin/menus`, `/admin/menus/:slug`, `…/swaps`, `…/addons` | **Admin.** Swaps, extras and their prices |
 | `GET /snacks/products?search&category&packaging&inStock&sort&featured` | Published snacks that have a price |
 | `GET /snacks/products/:slug`, `/snacks/categories` | One snack with its packs; categories in use |
-| `GET`, `PUT /account/profile`; `GET /account/payments` | The signed-in customer's name and email, and their payments (none before Phase 6). The phone number cannot be edited |
+| `GET`, `PUT /account/profile`; `GET /account/payments` | The signed-in customer's name and email, and their payments. The phone number cannot be edited |
 | `GET`, `POST /account/addresses`; `PUT`, `DELETE /account/addresses/:id`; `PUT /account/addresses/:id/default` | Saved addresses, at most ten. Every change answers with the whole list, default first |
 | `POST /cart/reorder` | Puts an earlier order's items in the cart at today's prices, and names those that could not be added in full |
 | `GET /cart`; `POST /cart/items`; `PUT /cart/items/:variantId`, `/cart/pincode` | The visitor's cart, with current prices, stock and delivery. Every change answers with the whole cart |
@@ -35,6 +35,13 @@ Base path `/api/v1`. Swagger UI is at `/docs` on the API host (off in production
 | `/admin/products`, `…/status`, `…/variants`, `…/images`, `/admin/product-categories` | **Admin.** Change products, packs, prices and categories |
 | `GET /admin/delivery`; `PUT …/zones`; `PUT`, `DELETE …/pincodes/:pincode` | **Admin.** Distance bands, charges, minimum orders and road distances |
 | `GET /delivery/zones` | Snack delivery bands |
+| `POST /callbacks` | Ask for a call |
+| `GET /admin/callbacks`, `…/:id`; `PATCH …/:id`; `POST …/:id/notes` | **Staff.** Handle callback requests |
+| `GET /payments/status`, `/payments/due`; `POST /payments`, `/payments/:id/confirm`, `/payments/:id/check` | Whether online payment is on. **Customer.** What is due, start a payment, prove it. `…/simulate` exists only with the mock provider |
+| `GET`, `POST /admin/payments`; `GET …/:id`; `POST …/:id/refunds` | **Staff.** See and record payments. **Admin.** Refund |
+| `GET /admin/notifications`; `POST …/:id/retry` | **Staff.** Messages sent and what became of them |
+| `GET`, `PUT`, `DELETE /admin/notifications/templates[/:event/:channel]` | **Admin.** Wording, on or off, and connected channels |
+| `POST /webhooks/razorpay`, `/webhooks/resend`; `GET`, `POST /webhooks/whatsapp` | **Providers only.** Each call must carry a valid signature |
 | `GET /reviews/featured` | Approved reviews picked for the homepage |
 
 ## Conventions
@@ -56,7 +63,7 @@ Base path `/api/v1`. Swagger UI is at `/docs` on the API host (off in production
 - Unknown request fields are rejected with 400.
 - Logs record method, path and status only: no query strings, headers or bodies.
 - Every route is closed unless its code marks it public. 401 means not signed in, 403 not allowed. Another customer's booking or order answers 404.
-- Requests that change something must come from an address in `CORS_ORIGINS`.
+- Requests that change something from a browser must come from an address in `CORS_ORIGINS`. Webhooks send no `Origin` and are checked by signature.
 - `POST /bookings` and `POST /orders` take the total the customer saw. The server works out its own price and answers `PRICE_CHANGED` if they differ. Repeating an `idempotencyKey` returns the first booking or order.
 - `POST /orders` sends no items: they come from the cart in the database. An item that cannot be ordered answers `ITEM_UNAVAILABLE`, `ITEM_OUT_OF_STOCK`, `ITEM_NOT_ENOUGH_STOCK` or `ITEM_CANNOT_TRAVEL`.
 - Money is sent as a decimal string (`"149.00"`), instants as ISO 8601 UTC, calendar days as `YYYY-MM-DD`. Lists take `page` and `pageSize`.

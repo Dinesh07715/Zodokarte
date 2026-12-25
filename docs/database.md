@@ -10,7 +10,7 @@ PostgreSQL 16 through Prisma. The schema is `backend/prisma/schema.prisma`; its 
 | Snacks | product_categories, products, product_images, product_variants, inventory, delivery_zones, delivery_pincodes |
 | Cart and orders | carts, cart_items, coupons, snack_orders, order_items, delivery_status_updates |
 | Payments | payments, payment_transactions, webhook_events |
-| Operations | notifications, notification_templates, reviews, business_settings, audit_logs |
+| Operations | callback_requests, notifications, notification_templates, reviews, business_settings, audit_logs |
 
 ## Rules worth knowing
 

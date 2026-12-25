@@ -9,8 +9,8 @@ Each phase ends with builds, lint and tests passing, and this file updated.
 | 3. Catering | Customer OTP and staff sign-in; dish swaps and extras; availability, booking, confirmation and timeline; admin screens for bookings, dates, booking settings and menu changes | **Done**; closed to customers until configured |
 | 4. Snacks | Catalogue with search, filters and sorting; delivery by road distance; cart, checkout, orders and their timeline; admin screens for products, categories, prices, stock, delivery and snack orders | **Done**; closed to customers until configured |
 | 5. Customer accounts | Profile, saved addresses used by booking and checkout, payment history, ordering again, tracking page | **Done** |
-| 6. Payments and notifications | Razorpay, webhooks, refunds, WhatsApp, email, SMS | Next |
-| 7. Admin dashboard | All management screens, reports, settings | |
+| 6. Payments, messages and contact | Razorpay with webhooks, refunds and deadlines; WhatsApp, email and SMS messages with history and wording; WhatsApp, call and callback options; address suggestions | **Done** in code; **no provider connected or tried live** |
+| 7. Admin dashboard | All management screens, reports, settings | Next |
 | 8. Production readiness | Security review, SEO, performance, accessibility, deployment, restore test | |
 
 **Changes from the brief:** sign-in moved from Phase 5 to Phase 3, because a booking belongs to a customer. The admin screens that booking and snack ordering depend on moved from Phase 7 to Phases 3 and 4. Order history and progress came with Phase 4.
@@ -26,7 +26,7 @@ The API keeps booking closed, and `/admin/settings` shows **Pending configuratio
 | Cancellation and refund policy | Admin, Settings | Pending |
 | Advance payment | Admin, Settings | 25%, from the current site; confirm |
 | Delivery times | Admin, Settings | Lunch 11:00–14:00, dinner 18:00–21:00, from the current site; confirm |
-| SMS provider account and DLT registration, for customer sign-in codes | Code (`auth/otp-sender.ts`) and API variables | Pending |
+| SMS provider account and DLT registration, for customer sign-in codes | API variables `SMS_PROVIDER=msg91`, `MSG91_*` | Pending |
 
 Dish swaps with their prices, and extras with their charges, are set under Admin, Menu changes. No menu offers any until then, but booking can open without them.
 
@@ -46,6 +46,36 @@ Optional: free delivery from an order value, an extra charge per km, and photogr
 
 **Not tested live:** the Google Maps lookup is covered by tests with prepared answers only, because there is no key yet. Try several PIN codes on staging before relying on it.
 
+## Phase 6: built, and what each part still waits for
+
+Everything below is covered by tests against **simulated** providers. None has run against the real service, because there are no keys yet. Each part has a fallback until it is connected. Setup steps are in [deployment.md](deployment.md).
+
+| Part | Works now, without any account | Waits for |
+|---|---|---|
+| WhatsApp and call buttons | Yes. Numbers come from Admin, Settings; without a number the button is not shown | Confirm the numbers |
+| Callback requests | Yes: form, spam limits, Admin, Callbacks | Business hours and callback settings under Admin, Settings |
+| Address suggestions | Typing the address by hand | Google Maps key with Places API (New) |
+| Distance from the chosen address | Your own figures for PIN codes | The same key with Routes API, and the kitchen location |
+| Online payment | Staff record payments and refunds under Admin, Payments | Razorpay test keys, then live keys; "Let customers pay online" under Admin, Settings |
+| Email updates | Off | Resend account and a verified domain |
+| WhatsApp updates | Off | WhatsApp Business account and Meta's approval of each wording |
+| SMS updates and sign-in codes | Off; **customers cannot sign in on a live site** | MSG91 account and DLT registration |
+
+How it behaves:
+
+- **Bookings** wait for your approval before the advance is asked for ("Look at bookings before payment"). Turn that off to let customers pay straight away. A verified advance confirms the booking.
+- **Unpaid snack orders** are cancelled after 30 minutes and unpaid advances after the hours you set (no limit by default), but only when online payment is on.
+- **Money that arrives too late, or twice,** is refunded by itself.
+- **Messages** say "Sent, not yet confirmed" until the provider reports delivery. MSG91's delivery reports are not connected, so SMS stays at "sent".
+- **Wording** is under Admin, Messages. SMS updates are off until you turn each one on, because each costs money.
+
+Decisions still open:
+
+- How long to hold unpaid snacks (30 minutes) and how many hours customers get for the advance.
+- Whether you review bookings before customers pay.
+- Refund amounts for each kind of cancellation.
+- WhatsApp needs customers to agree to messages. The forms say the number is used for them; your privacy policy should say so too.
+
 ## Phase 5 notes
 
 It adds to Phases 1 to 4: no database change, and sign-in is untouched. It needs no configuration of its own, but customers can only sign in once the SMS provider is connected.
@@ -53,7 +83,6 @@ It adds to Phases 1 to 4: no database change, and sign-in is untouched. It needs
 - **Tracking asks for a code.** `/track` takes the order or booking number, then signs the customer in with their mobile number. Without that, anyone who sees a number could read an address. An unknown number and someone else's give the same answer.
 - **Orders belong to the number the customer signed in with**, not to the contact number typed at checkout. Orders on WhatsApp or by phone are not in the system, so they cannot be tracked.
 - **Editing an address never changes earlier orders**, which keep their own copy.
-- **Payment history is empty** until Phase 6 records payments.
 
 Decisions still open:
 
@@ -62,14 +91,12 @@ Decisions still open:
 
 ## Decisions still open in Phase 4
 
-- **How customers pay until Phase 6.** Orders are placed unpaid, and the site says you will contact the customer about payment. Staff arrange it before accepting.
-- **How long an unaccepted order holds its packs.** Today until staff accept or cancel it. Each customer can have three waiting.
+- **How long an unaccepted order holds its packs** when online payment is off. Today until staff accept or cancel it. Each customer can have three waiting.
 - **When snacks arrive.** The site promises no delivery day or time, not even for fresh snacks.
 - **Customers cancelling after you accept.** They can only cancel before it. Afterwards the site asks them to contact you.
 
 ## Left out of Phase 4 on purpose
 
-- **No online payment and no messages** until Phase 6. The order status `PAYMENT_CONFIRMED`, the payment tables and the notification outbox are in place; nothing fills them yet. Staff must check Admin, Snack orders.
 - **No photograph upload.** Admin accepts the address of a photograph already in Cloudinary. Uploading needs the Cloudinary account.
 - **No courier tracking.** The timeline shows the steps staff record.
 - **Coupons** have a table but no screens.
@@ -77,13 +104,11 @@ Decisions still open:
 ## Decisions still open in Phase 3
 
 - **How long an unanswered request holds its date.** Today it holds until staff confirm or cancel it. Each customer can have three waiting.
-- **Refund amounts.** The policy is stored as text. Calculating refunds needs exact rules, in Phase 6.
+- **Refund amounts.** The policy is stored as text. Staff type the amount of each refund; calculating it needs exact rules.
 - **Customers cancelling after confirmation.** They can only withdraw a request before it. Afterwards the site asks them to contact you.
 
 ## Left out of Phase 3 on purpose
 
-- **No online payment.** Staff arrange the advance themselves before confirming, until Phase 6.
-- **No messages.** Neither staff nor customers are notified of a new or changed booking until Phase 6. Staff must check Admin, Bookings.
 - **Rotating dishes** are marked "changes daily" on menu pages. Showing the dish for the chosen date needs the daily-menu screens of Phase 7.
 - **Full menu, price and staff management** stays in Phase 7.
 
@@ -91,7 +116,6 @@ Decisions still open:
 
 - **Instagram gallery:** the homepage links to Instagram. A photo gallery needs the owner's photographs.
 - **Policy pages** exist but say "not published yet" until the owner supplies approved text.
-- **"Request a call back"** is on the current site but not in the brief, so it is not built.
 
 ## Needed from the owner
 
@@ -105,6 +129,6 @@ The current site already answers several questions; see [reference-site.md](refe
 | Confirm the dish lists on the current site | 3 |
 | The 12 snacks: names, weights, prices, stock, packaging, photographs | 4 |
 | Delivery charge and minimum order for each distance band; snack cancellation policy | 4 |
-| Accounts: Razorpay, SMS/OTP, WhatsApp Business, email, Cloudinary, maps | 3–6 |
+| Accounts: Razorpay, MSG91, WhatsApp Business, Resend, Cloudinary, Google Maps | 3–6 |
 
 SMS (DLT registration) and WhatsApp Business approvals in India depend on outside review, so apply early.

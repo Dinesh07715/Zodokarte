@@ -8,7 +8,7 @@ Andhra vegetarian catering bookings and snacks ordering, on one website.
 | `backend/` | NestJS REST API, Prisma, PostgreSQL | Railway or similar |
 | `docs/` | [Architecture](docs/architecture.md), [plan and status](docs/plan.md), [current site](docs/reference-site.md), [database](docs/database.md), [API](docs/api.md), [deployment](docs/deployment.md) | |
 
-**Status:** Phases 1 (foundation), 2 (public pages), 3 (sign-in, custom menus and online event booking), 4 (snacks ordering) and 5 (customer accounts and tracking) are done. Online booking and snack ordering stay closed, with WhatsApp in their place, until the owner supplies the values in the [plan](docs/plan.md).
+**Status:** Phases 1 (foundation), 2 (public pages), 3 (sign-in, custom menus and online event booking), 4 (snacks ordering), 5 (customer accounts and tracking) and 6 (payments, messages and contact) are done. No outside provider is connected yet; the [plan](docs/plan.md) lists what each waits for. Online booking and snack ordering stay closed, with WhatsApp in their place, until the owner supplies the values in the [plan](docs/plan.md).
 
 ## Run it locally
 
@@ -46,7 +46,7 @@ Create a staff account (there is no public registration):
 STAFF_PASSWORD='at least 12 characters' npm run staff:create -- --email you@example.com --role ADMIN
 ```
 
-Run both in `backend/`. Customer sign-in codes are not texted in development: they appear in the API's terminal.
+Run both in `backend/`. Customer sign-in codes are not texted in development: they appear in the API's terminal, as do the emails and messages it would send. Payments are simulated.
 
 ## Checks
 
