@@ -39,8 +39,8 @@ export class AccountService {
   constructor(private readonly prisma: PrismaService) {}
 
   async getProfile(userId: string): Promise<ProfileResponse> {
-    const { phone, profile } = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, include: { profile: true } });
-    return { phone, name: profile?.fullName ?? null, email: profile?.contactEmail ?? null };
+    const { phone, googleEmail, profile } = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, include: { profile: true } });
+    return { phone, googleEmail, name: profile?.fullName ?? null, email: profile?.contactEmail ?? null };
   }
 
   async saveProfile(userId: string, { name, email }: SaveProfileDto): Promise<ProfileResponse> {

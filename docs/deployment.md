@@ -42,7 +42,16 @@ Do each on staging first. The API names any missing variable and does not start.
 3. Copy each wording from Admin, Messages into a WhatsApp template, numbering its variables in order of first appearance. Lines without a value cannot be left out there and show "-".
 4. After approval, enter each template's name under Admin, Messages.
 
-**SMS (MSG91):** complete DLT registration, have an OTP template approved, then set `SMS_PROVIDER=msg91`, `MSG91_AUTH_KEY` and `MSG91_OTP_TEMPLATE_ID`. Test sign-in before launch: nobody can order without it.
+**SMS (MSG91):** complete DLT registration, have an OTP template approved, then set `SMS_PROVIDER=msg91`, `MSG91_AUTH_KEY` and `MSG91_OTP_TEMPLATE_ID`. Not needed when Google sign-in works; with both, customers choose.
+
+**Sign-in with Google (free):** customers need this or SMS before booking or ordering can open. In [Google Cloud](https://console.cloud.google.com):
+
+1. Create a project. Under Google Auth Platform, fill in the branding (name, support email, website, privacy policy) with audience **External**. Only `openid`, `email` and `profile` are asked for, so no scopes need Google's review.
+2. Under Clients, create a client of type **Web application**. Add one authorized redirect URI, exactly `<website>/api/v1/auth/google/callback`: the website's address, not the API's, because the session cookie belongs to the website. It must equal `WEBSITE_URL` (or, without that, the first of `CORS_ORIGINS`) plus that path. JavaScript origins stay empty.
+3. On the API set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `WEBSITE_URL`. The website needs no variable and must never get the secret.
+4. Under Audience, publish the app. While it is in testing, only the test users you list can sign in.
+
+The API asks Google whether it accepts the id and secret, at the start and then every hour. `/api/v1/auth/methods` shows the answer; if it is `false`, the log says why. That check cannot see a wrong redirect URI, which Google shows as `redirect_uri_mismatch`. **Sign in once yourself before opening booking.** Vercel previews have other addresses, so Google sign-in works on the main address only.
 
 **Photographs (Cloudinary):** set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET`. Then upload one under Admin, Menus, and check that it appears on the website. Not tried with a real account yet.
 

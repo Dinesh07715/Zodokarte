@@ -17,6 +17,28 @@ const session = z.object({
 const sessionQuery = queryOptions({ queryKey: ["session"], queryFn: () => request(session, "GET", "/auth/session"), staleTime: 60_000 });
 export const useSession = () => useSharedQuery(sessionQuery);
 
+const signInMethods = z.object({ sms: z.boolean(), google: z.boolean() });
+/** How customers can sign in. When the API cannot say, the mobile number is offered as always, and it explains itself. */
+export const useSignInMethods = () =>
+  useSharedQuery(
+    queryOptions({
+      queryKey: ["sign-in-methods"],
+      queryFn: () => request(signInMethods, "GET", "/auth/methods").catch(() => ({ sms: true, google: false })),
+      staleTime: 60_000,
+    }),
+  );
+
+/** What the API adds to the address when it sends somebody back without signing them in. */
+const GOOGLE_PROBLEMS: Record<string, string> = {
+  cancelled: "You did not finish signing in with Google. You can try again.",
+  failed: "Signing in with Google did not work. Please try again.",
+  unverified: "Google has not verified the email address of this account. Please verify it with Google, or use another account.",
+  blocked: "This account cannot sign in here. Please contact us.",
+  in_use: "This Google account is already used by another customer account. Please contact us to join the two.",
+  unavailable: "Signing in with Google is not available at the moment.",
+};
+export const googleProblem = (code: string | null) => (code && Object.hasOwn(GOOGLE_PROBLEMS, code) ? GOOGLE_PROBLEMS[code] : null);
+
 /**
  * Call after signing in. Next.js keeps earlier pages alive in the background, so the
  * session must be up to date before returning to one that sends visitors to sign in.

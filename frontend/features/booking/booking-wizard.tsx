@@ -9,6 +9,7 @@ import { request, RequestError } from "@/lib/browser-api";
 import { longDate, rupees } from "@/lib/format";
 import type { Image as Photo } from "@/lib/image";
 import { booking, customization, quote, SLOT_NAMES, type Slot } from "./api";
+import { forgetDraft, readDraft, saveDraft } from "./draft";
 import { EventForm, type CheckedEvent } from "./event-form";
 import { PriceSummary } from "./price-summary";
 import { ReviewStep } from "./review-step";
@@ -39,12 +40,14 @@ const EVENT_PROBLEMS = ["TOO_FEW_GUESTS", "TOO_MANY_GUESTS", "OUTSIDE_SERVICE_AR
 export function BookingWizard({ menus, rules, today, initialMenu }: { menus: BookableMenu[]; rules: BookingRules; today: string; initialMenu: string | null }) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [step, setStep] = useState(0);
-  const [event, setEvent] = useState<CheckedEvent | null>(null);
-  const [menuSlug, setMenuSlug] = useState(menus.some((m) => m.slug === initialMenu) ? initialMenu : null);
+  const [draft] = useState(readDraft);
+  useEffect(forgetDraft, []);
+  const [step, setStep] = useState(draft && menus.some((m) => m.slug === draft.menuSlug) ? 2 : 0);
+  const [event, setEvent] = useState<CheckedEvent | null>(draft?.event ?? null);
+  const [menuSlug, setMenuSlug] = useState([draft?.menuSlug, initialMenu].find((slug) => menus.some((m) => m.slug === slug)) ?? null);
   /** Dish name → chosen option id. */
-  const [swaps, setSwaps] = useState<Record<string, string>>({});
-  const [addonIds, setAddonIds] = useState<string[]>([]);
+  const [swaps, setSwaps] = useState<Record<string, string>>(draft?.swaps ?? {});
+  const [addonIds, setAddonIds] = useState<string[]>(draft?.addonIds ?? []);
 
   const heading = useRef<HTMLHeadingElement>(null);
   const isFirstRender = useRef(true);
@@ -88,6 +91,7 @@ export function BookingWizard({ menus, rules, today, initialMenu }: { menus: Boo
       return request(booking, "POST", "/bookings", { ...body, idempotencyKey: attempt.current.key });
     },
     onSuccess: (created) => {
+      forgetDraft();
       queryClient.setQueryData(["booking", created.bookingNumber], created);
       void queryClient.invalidateQueries({ queryKey: ["bookings"] });
       router.push(`/my-bookings/${created.bookingNumber}`);
@@ -238,6 +242,14 @@ export function BookingWizard({ menus, rules, today, initialMenu }: { menus: Boo
         </div>
       )}
 
+      {step === 2 && !price.data && !price.error && !options.error && <Loading />}
+      {step === 2 && !price.data && (
+        <ErrorNotice error={price.error ?? options.error}>
+          <Button variant="secondary" className="mt-3" onClick={() => goTo(1)}>
+            Change menu
+          </Button>
+        </ErrorNotice>
+      )}
       {step === 2 && event && menu && price.data && (
         <ReviewStep
           event={event}
@@ -247,6 +259,7 @@ export function BookingWizard({ menus, rules, today, initialMenu }: { menus: Boo
           windows={rules.windows}
           // Stays busy until the booking's own page has opened.
           busy={submit.isPending || submit.isSuccess || price.isFetching}
+          onLeave={() => saveDraft({ event, menuSlug: menu.slug, swaps, addonIds })}
           onEditEvent={() => goTo(0)}
           onEditMenu={() => goTo(1)}
           onConfirm={() => {

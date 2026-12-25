@@ -26,7 +26,7 @@ The API keeps booking closed, and `/admin/settings` shows **Pending configuratio
 | Cancellation and refund policy | Admin, Settings | Pending |
 | Advance payment | Admin, Settings | 25%, from the current site; confirm |
 | Delivery times | Admin, Settings | Lunch 11:00–14:00, dinner 18:00–21:00, from the current site; confirm |
-| SMS provider account and DLT registration, for customer sign-in codes | API variables `SMS_PROVIDER=msg91`, `MSG91_*` | Pending |
+| A way for customers to sign in: Google (free), or an SMS provider with DLT registration | API variables `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, or `SMS_PROVIDER=msg91` and `MSG91_*`; see [deployment.md](deployment.md) | Pending |
 
 Dish swaps with their prices, and extras with their charges, are set under Admin, Menus. No menu offers any until then, but booking can open without them.
 
@@ -40,7 +40,7 @@ Snack ordering has its own switch in `/admin/settings`, which lists whatever is 
 | Delivery charge and minimum order for each distance band (0 is a valid answer) | Admin, Delivery | Pending. A band without both takes no orders |
 | Cancellation policy for snack orders | Admin, Settings | Pending |
 | Road distances | Either PIN codes entered under Admin, Delivery, or a Google Maps key (`MAPS_PROVIDER`, `GOOGLE_MAPS_API_KEY`) with the kitchen location under Admin, Settings | Pending |
-| SMS provider, for customer sign-in codes | As for booking, above | Pending |
+| A way for customers to sign in | As for booking, above | Pending |
 
 Optional: free delivery from an order value, an extra charge per km, and photographs. Products without a photograph are shown without one.
 
@@ -93,7 +93,8 @@ Everything below is covered by tests against **simulated** providers. None has r
 | Online payment | Staff record payments and refunds under Admin, Payments | Razorpay test keys, then live keys; "Let customers pay online" under Admin, Settings |
 | Email updates | Off | Resend account and a verified domain |
 | WhatsApp updates | Off | WhatsApp Business account and Meta's approval of each wording |
-| SMS updates and sign-in codes | Off; **customers cannot sign in on a live site** | MSG91 account and DLT registration |
+| Google sign-in | Off; **without it or SMS, customers cannot sign in on a live site** | Google client id and secret |
+| SMS updates and sign-in codes | Off | MSG91 account and DLT registration |
 
 How it behaves:
 

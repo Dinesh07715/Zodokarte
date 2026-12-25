@@ -18,6 +18,8 @@ export function ButtonLink({
   ...props
 }: Omit<ComponentProps<"a">, "href"> & { href: string; variant?: ButtonVariant }) {
   const classes = `relative inline-flex min-h-12 items-center justify-center gap-2 rounded-md px-6 py-2.5 text-center font-semibold transition-colors ${styles[variant]} ${className}`;
+  // The API answers with a redirect, which only the browser itself can follow.
+  if (href.startsWith("/api/")) return <a href={href} className={classes} {...props} />;
   if (/^https?:/.test(href)) return <a href={href} target="_blank" rel="noopener" className={classes} {...props} />;
   return <Link href={href} className={classes} {...props} />;
 }

@@ -48,7 +48,7 @@ export const AccountNav = ({ current }: { current: string }) => (
 /** Shown with "not found": the usual reason is another mobile number. */
 export const OtherNumberHint = () => (
   <div className="space-y-4">
-    <p className="text-lg">If you ordered with another mobile number, sign out and sign in with that one. Otherwise, please check the number.</p>
+    <p className="text-lg">If you ordered with another mobile number or Google account, sign out and sign in with that one. Otherwise, please check the number.</p>
     <SignOutButton to="/" />
   </div>
 );

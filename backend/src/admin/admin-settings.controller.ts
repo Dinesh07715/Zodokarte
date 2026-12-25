@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Get, Inject, Patch } from '@nest
 import { ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
 import { IsObject } from 'class-validator';
 import { CurrentUser, Roles, type AuthUser } from '../auth/access.js';
-import { OtpSender } from '../auth/otp-sender.js';
+import { SignInMethods } from '../auth/sign-in-methods.service.js';
 import { isBookingOpen, missingForBooking } from '../bookings/booking-rules.js';
 import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
@@ -36,7 +36,7 @@ export class AdminSettingsController {
     private readonly prisma: PrismaService,
     private readonly settings: SettingsService,
     private readonly audit: AuditService,
-    private readonly otpSender: OtpSender,
+    private readonly signIn: SignInMethods,
     private readonly ordering: OrderingGate,
     @Inject(ENV) private readonly env: Env,
   ) {}
@@ -46,7 +46,7 @@ export class AdminSettingsController {
   @ApiOkResponse({ type: SettingsResponse })
   async get(): Promise<SettingsResponse> {
     const values = await this.settings.getAll();
-    const canSignIn = this.otpSender.isAvailable;
+    const canSignIn = await this.signIn.isPossible();
     const missingForOrdering = await this.ordering.missing(values);
     return {
       values,
@@ -78,7 +78,7 @@ export class AdminSettingsController {
     if (after['catering.minGuests'] > after['catering.maxGuests']) {
       errors.push({ field: 'catering.maxGuests', messages: ['Must be at least the minimum number of guests'] });
     }
-    const missing = missingForBooking(after, this.otpSender.isAvailable);
+    const missing = missingForBooking(after, await this.signIn.isPossible());
     // Turning booking off, and unrelated changes while it is off, always work.
     if (after['catering.onlineBookingEnabled'] && missing.length > 0) {
       errors.push({ field: 'catering.onlineBookingEnabled', messages: [`Online booking still needs: ${missing.join(', ')}`] });

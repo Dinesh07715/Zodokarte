@@ -11,7 +11,8 @@ export class SaveProfileDto {
 export class ProfileResponse {
   @ApiProperty({ type: String, nullable: true }) name!: string | null;
   @ApiProperty({ type: String, nullable: true }) email!: string | null;
-  @ApiProperty({ type: String, nullable: true, description: 'Proven by a code at sign-in, so it cannot be edited' }) phone!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Proven by a code at sign-in, so it cannot be edited. null: they sign in with Google only' }) phone!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Google account they can sign in with' }) googleEmail!: string | null;
 }
 
 export class SaveAddressDto extends VenueDto {

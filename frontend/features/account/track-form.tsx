@@ -4,11 +4,11 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, ErrorNotice, Loading, TextField } from "@/components/form";
 import { useSession } from "@/features/auth/api";
-import { OtpForm } from "@/features/auth/otp-form";
+import { CustomerSignIn } from "@/features/auth/customer-sign-in";
 import { detailsPath, readReference } from "@/lib/navigation";
 
 /**
- * Number first, then a code to the mobile number. Nothing is said about the order,
+ * Number first, then signing in. Nothing is said about the order,
  * not even whether it exists, before the visitor has signed in.
  */
 export function TrackForm() {
@@ -24,9 +24,9 @@ export function TrackForm() {
     return (
       <div className="space-y-5">
         <p className="text-lg">
-          To show <strong className="font-semibold">{reference}</strong>, we send a code to the mobile number it was ordered with.
+          To show <strong className="font-semibold">{reference}</strong>, sign in with the mobile number or Google account it was ordered with.
         </p>
-        <OtpForm onSignedIn={() => router.push(detailsPath(reference))} />
+        <CustomerSignIn next={detailsPath(reference)} onSignedIn={() => router.push(detailsPath(reference))} />
         <Button variant="secondary" onClick={() => setReference(null)}>
           Change order number
         </Button>

@@ -33,6 +33,9 @@ const envSchema = z
     SMS_PROVIDER: z.enum(['msg91', 'console', 'none']).default('none'),
     MSG91_AUTH_KEY: optional,
     MSG91_OTP_TEMPLATE_ID: optional,
+    /** Both or none. With them customers can sign in with Google; see docs/deployment.md. */
+    GOOGLE_CLIENT_ID: optional,
+    GOOGLE_CLIENT_SECRET: optional,
     WHATSAPP_PROVIDER: z.enum(['meta', 'console', 'none']).default('none'),
     WHATSAPP_PHONE_NUMBER_ID: optional,
     WHATSAPP_ACCESS_TOKEN: optional,
@@ -81,6 +84,14 @@ const envSchema = z
     for (const [setting, [provider, ...keys]] of Object.entries(needed)) {
       if (env[setting as keyof typeof needed] !== provider) continue;
       for (const key of keys) if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: `required when ${setting}=${provider}` });
+    }
+    if (env.GOOGLE_CLIENT_ID || env.GOOGLE_CLIENT_SECRET) {
+      const issue = (key: string, message: string) => ctx.addIssue({ code: 'custom', path: [key], message });
+      if (!env.GOOGLE_CLIENT_SECRET) issue('GOOGLE_CLIENT_SECRET', 'required with GOOGLE_CLIENT_ID');
+      if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(env.GOOGLE_CLIENT_ID ?? '')) issue('GOOGLE_CLIENT_ID', 'must be the client id from Google Cloud, ending in .apps.googleusercontent.com');
+      const website = env.WEBSITE_URL ?? env.CORS_ORIGINS[0];
+      if (!website) issue('WEBSITE_URL', 'required for Google sign-in: Google sends customers back to it');
+      else if (env.NODE_ENV === 'production' && !website.startsWith('https:')) issue('WEBSITE_URL', 'must start with https: for Google sign-in');
     }
     if (env.MAPS_PROVIDER === 'google' && !env.GOOGLE_MAPS_API_KEY) {
       ctx.addIssue({ code: 'custom', path: ['GOOGLE_MAPS_API_KEY'], message: 'required when MAPS_PROVIDER=google' });

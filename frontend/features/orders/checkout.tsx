@@ -12,7 +12,7 @@ import { TextLink } from "@/components/section";
 import { useAddressChoice } from "@/features/account/address-choice";
 import { addressFields, localPhone, useAddresses, type Address } from "@/features/account/api";
 import { useSession } from "@/features/auth/api";
-import { OtpForm } from "@/features/auth/otp-form";
+import { CustomerSignIn } from "@/features/auth/customer-sign-in";
 import { useCart, useCartChange, type Cart } from "@/features/cart/api";
 import { OrderTotal } from "@/features/cart/cart-page";
 import { usePaymentStatus } from "@/features/payments/api";
@@ -44,12 +44,12 @@ export function Checkout({ policy }: { policy: string | null }) {
       </div>
       {!user && (
         <section>
-          <h2 className="mb-3 text-2xl text-green">Your mobile number</h2>
-          <p className="mb-5 text-lg">We confirm it with a code, so that you can follow your order.</p>
-          <OtpForm />
+          <h2 className="mb-3 text-2xl text-green">Sign in</h2>
+          <p className="mb-5 text-lg">So that you can follow your order.</p>
+          <CustomerSignIn next="/checkout" />
         </section>
       )}
-      {user && user.role !== "CUSTOMER" && <p className="text-lg">You are signed in as staff. Sign in with a customer&apos;s mobile number to order.</p>}
+      {user && user.role !== "CUSTOMER" && <p className="text-lg">You are signed in as staff. Sign in as a customer to order.</p>}
       {user?.role === "CUSTOMER" && (addresses.isPending ? <Loading /> : <CheckoutForm cart={cart.data} destination={cart.data.delivery} user={user} policy={policy} addresses={addresses.data ?? []} />)}
     </div>
   );

@@ -48,4 +48,15 @@ describe('parseEnv', () => {
     expect(message).toContain('DATABASE_URL');
     expect(message).not.toContain('hunter2');
   });
+
+  it('accepts Google sign-in only as a whole, for a website Google can send people back to', () => {
+    const google = { GOOGLE_CLIENT_ID: '1-a.apps.googleusercontent.com', GOOGLE_CLIENT_SECRET: 'secret', CORS_ORIGINS: 'https://example.com' };
+    expect(parseEnv({ ...base, ...google })).toMatchObject({ GOOGLE_CLIENT_ID: google.GOOGLE_CLIENT_ID });
+    expect(parseEnv({ ...base, GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '' }).GOOGLE_CLIENT_ID).toBeUndefined();
+    expect(() => parseEnv({ ...base, ...google, GOOGLE_CLIENT_SECRET: '' })).toThrow(/GOOGLE_CLIENT_SECRET/);
+    expect(() => parseEnv({ ...base, ...google, GOOGLE_CLIENT_ID: '' })).toThrow(/GOOGLE_CLIENT_ID/);
+    expect(() => parseEnv({ ...base, ...google, GOOGLE_CLIENT_ID: 'my-client' })).toThrow(/GOOGLE_CLIENT_ID/);
+    expect(() => parseEnv({ ...base, ...google, CORS_ORIGINS: '' })).toThrow(/WEBSITE_URL/);
+    expect(() => parseEnv({ ...base, ...razorpay, ...google, NODE_ENV: 'production', CORS_ORIGINS: 'http://example.com' })).toThrow(/https/);
+  });
 });

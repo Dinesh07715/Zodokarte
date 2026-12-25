@@ -8,7 +8,7 @@ Work through this in order. Try everything on **staging** first (its own databas
 - [ ] Razorpay, MSG91 with DLT registration, Meta WhatsApp Business, Resend with the domain verified, Cloudinary, Google Maps
 - [ ] Two-step sign-in turned on for every one of them, and for GitHub
 
-DLT, WhatsApp wording and Razorpay activation need outside approval and can take weeks. **Without MSG91 customers cannot sign in**, so neither booking nor ordering can open. The site can still go live before that: visitors see the menus and use WhatsApp, calls and callbacks.
+DLT, WhatsApp wording and Razorpay activation need outside approval and can take weeks. **Without Google sign-in (free, no approval by others) or MSG91, customers cannot sign in**, so neither booking nor ordering can open. The site can still go live before that: visitors see the menus and use WhatsApp, calls and callbacks.
 
 ## 2. What only the owner can supply
 
@@ -25,7 +25,7 @@ DLT, WhatsApp wording and Razorpay activation need outside approval and can take
 
 ## 3. On staging, with real providers in test mode
 
-- [ ] Sign in with a code sent to a real phone
+- [ ] Sign in with Google, and with a code sent to a real phone if MSG91 is used
 - [ ] Book an event, pay the advance with a Razorpay test card, see it confirmed, refund it
 - [ ] Order snacks, let a payment fail, pay again, move the order to delivered
 - [ ] Close the payment window half-way; the order can still be paid

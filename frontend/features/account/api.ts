@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { request } from "@/lib/browser-api";
 
-export const profile = z.object({ name: z.string().nullable(), email: z.string().nullable(), phone: z.string().nullable() });
+export const profile = z.object({ name: z.string().nullable(), email: z.string().nullable(), phone: z.string().nullable(), googleEmail: z.string().nullable().default(null) });
 
 const address = z.object({
   id: z.string(),

@@ -8,6 +8,7 @@ import { CurrentUser, Guessable, OptionalAuth, Public, StaffOnly, type AuthUser 
 import { OTP_RULES, OtpService } from './otp.service.js';
 import { IsNewPassword } from './password.js';
 import { SessionService } from './session.service.js';
+import { SignInMethods } from './sign-in-methods.service.js';
 import { StaffLoginService } from './staff-login.service.js';
 
 class RequestOtpDto {
@@ -29,6 +30,10 @@ class OtpSentResponse {
   @ApiProperty() expiresInSeconds!: number;
   @ApiProperty() resendAfterSeconds!: number;
 }
+class SignInMethodsResponse {
+  @ApiProperty({ description: 'A code by text message' }) sms!: boolean;
+  @ApiProperty({ description: 'Google has accepted our credentials' }) google!: boolean;
+}
 class SessionUserResponse {
   @ApiProperty({ enum: UserRole }) role!: UserRole;
   @ApiProperty({ type: String, nullable: true }) name!: string | null;
@@ -46,7 +51,16 @@ export class AuthController {
     private readonly otp: OtpService,
     private readonly staff: StaffLoginService,
     private readonly sessions: SessionService,
+    private readonly methods: SignInMethods,
   ) {}
+
+  @Public()
+  @Get('methods')
+  @ApiOperation({ summary: 'How customers can sign in at the moment' })
+  @ApiOkResponse({ type: SignInMethodsResponse })
+  listMethods(): Promise<SignInMethodsResponse> {
+    return this.methods.list();
+  }
 
   @Public()
   @Post('otp/request')

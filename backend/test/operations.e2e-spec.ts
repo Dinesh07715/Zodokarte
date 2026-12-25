@@ -18,7 +18,7 @@ describe('every route', () => {
   /** What visitors may reach without signing in. Adding a route here is a decision, so it is written down. */
   const OPEN = [
     /^get \/health\//,
-    /^get \/(settings\/public|catering\/|snacks\/|delivery\/|reviews\/|bookings\/(window|availability)|payments\/status|auth\/session)/,
+    /^get \/(settings\/public|catering\/|snacks\/|delivery\/|reviews\/|bookings\/(window|availability)|payments\/status|auth\/(session|methods|google\/))/,
     /^post \/(auth\/(otp\/(request|verify)|staff\/login|logout)|bookings\/(quote|check)|callbacks|webhooks\/)/,
     /^(get|post|put) \/(cart|places)/,
   ];
