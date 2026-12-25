@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/com
 import { ApiConflictResponse, ApiCreatedResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, Public, Roles, type AuthUser } from '../auth/access.js';
 import { ErrorResponse } from '../common/error-response.js';
-import { AvailabilityQuery, BookingResponse, BookingSummaryResponse, BookingWindowResponse, CreateBookingDto, DayResponse, QuoteDto, QuoteResponse } from './bookings.dto.js';
+import { AvailabilityQuery, BookingResponse, BookingSummaryResponse, BookingWindowResponse, CheckEventDto, CheckEventResponse, CreateBookingDto, DayResponse, QuoteDto, QuoteResponse } from './bookings.dto.js';
 import { BookingsService } from './bookings.service.js';
 
 @Roles('CUSTOMER')
@@ -25,6 +25,16 @@ export class BookingsController {
   @ApiOkResponse({ type: [DayResponse] })
   availability(@Query() { from, days, guests }: AvailabilityQuery): Promise<DayResponse[]> {
     return this.bookings.getAvailability(from, days, guests);
+  }
+
+  @Public()
+  @Post('check')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Whether an event can be booked: date, notice, capacity, guests and distance. Answers with the reason if not.' })
+  @ApiOkResponse({ type: CheckEventResponse })
+  @ApiConflictResponse({ type: ErrorResponse })
+  check(@Body() dto: CheckEventDto): Promise<CheckEventResponse> {
+    return this.bookings.check(dto);
   }
 
   @Public()

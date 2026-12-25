@@ -37,6 +37,7 @@ const GROUPS: { title: string; settings: Setting[] }[] = [
       { key: "catering.maxGuests", label: "Most guests", help: "For one booking.", kind: "number" },
       { key: "catering.advanceNoticeHours", label: "Notice in hours", help: "Counted to the start of the delivery time.", kind: "number" },
       { key: "catering.customizationMinGuests", label: "Guests needed for menu changes", help: "Dish swaps and extras are offered from this number.", kind: "number" },
+      { key: "catering.maxDistanceKm", label: "Farthest event, in kilometres", help: "By road from your kitchen. Farther addresses are refused online, and so are PIN codes whose distance is not known (see Delivery). Empty: no limit, you check each address yourself.", kind: "number", optional: true },
       { key: "catering.bookingHorizonDays", label: "Days the calendar is open ahead", help: "Later dates cannot be booked yet.", kind: "number" },
     ],
   },
@@ -51,6 +52,7 @@ const GROUPS: { title: string; settings: Setting[] }[] = [
     title: "Online payment",
     settings: [
       { key: "payments.onlineEnabled", label: "Let customers pay online", help: "Snack orders are then paid in full, and bookings by their advance. Without it, you record payments yourself.", kind: "switch" },
+      { key: "payments.instructions", label: "How to pay without online payment", help: "Such as your UPI ID or bank details. Shown only to signed-in customers with something to pay, while online payment is off.", kind: "longText", optional: true },
       { key: "payments.holdMinutes", label: "Minutes to pay for snacks", help: "An order that is not paid by then is cancelled and its packs go back on sale.", kind: "number" },
       { key: "payments.reviewBookingsFirst", label: "Look at bookings before payment", help: "Yes: you check each request, then ask for the advance. No: customers pay the advance straight away, within the minutes above, and are confirmed.", kind: "switch" },
       { key: "payments.advanceDeadlineHours", label: "Hours to pay the advance", help: "Counted from when you ask for it. Unpaid bookings are then cancelled and the date is free again. Empty: no limit.", kind: "number", optional: true },

@@ -5,15 +5,17 @@ import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
 import { newReference } from '../common/reference.js';
 import { money } from '../common/response.js';
+import { RoadDistanceService } from '../delivery/road-distance.service.js';
 import { Prisma, type BookingStatus, type MealSlot } from '../generated/prisma/client.js';
 import type { NotificationEvent } from '../notifications/events.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { canPayOnline, minutesFromNow } from '../payments/payment-rules.js';
+import { PlacesService } from '../places/places.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { bookingInclude, canWithdraw, toBooking, toPrice, toSummary, type BookingRow, type PolicySnapshot } from './booking.mapper.js';
 import { isBookingOpen, NEXT_STATUSES, slotStatus, slotWindow, timeStatus, type BookingSettings, type SlotStatus } from './booking-rules.js';
-import type { BookingResponse, BookingSummaryResponse, CreateBookingDto, DayResponse, QuoteDto, QuoteResponse } from './bookings.dto.js';
+import type { BookingResponse, BookingSummaryResponse, CheckEventDto, CheckEventResponse, CreateBookingDto, DayResponse, QuoteDto, QuoteResponse } from './bookings.dto.js';
 import { pricedMenuInclude, quoteBooking, type Quote } from './pricing.js';
 
 type Tx = Prisma.TransactionClient;
@@ -51,6 +53,8 @@ export class BookingsService {
     private readonly settings: SettingsService,
     private readonly otpSender: OtpSender,
     private readonly notifications: NotificationsService,
+    private readonly distances: RoadDistanceService,
+    private readonly places: PlacesService,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -72,14 +76,41 @@ export class BookingsService {
     }));
   }
 
+  /** Everything about an event that does not depend on the menu. `create` checks it all again. */
+  async check({ eventDate, slot, guestCount, pincode, placeId }: CheckEventDto): Promise<CheckEventResponse> {
+    const settings = await this.openSettings();
+    const { 'catering.minGuests': min, 'catering.maxGuests': max } = settings;
+    if (guestCount < min) throw new UnprocessableEntityException({ code: 'TOO_FEW_GUESTS', message: `We cater for at least ${min} guests.` });
+    if (guestCount > max) throw new UnprocessableEntityException({ code: 'TOO_MANY_GUESTS', message: `We cater for up to ${max} guests.` });
+    const ledger = await this.prisma.bookingAvailability.findUnique({ where: { date_slot: { date: new Date(eventDate), slot } } });
+    const status = slotStatus(settings, eventDate, slot, guestCount, ledger ?? undefined, new Date());
+    if (status !== 'AVAILABLE') throw unavailable(status);
+    return { isDeliveryChecked: await this.assertInReach(settings, pincode, placeId) };
+  }
+
+  /** false: the owner has set no limit, so there is nothing to check against. */
+  private async assertInReach(settings: BookingSettings, pincode: string, placeId?: string): Promise<boolean> {
+    const limit = settings['catering.maxDistanceKm'];
+    if (limit === null) return false;
+    const confirmed = placeId && (await this.places.isIn(placeId, pincode)) ? placeId : null;
+    const km = await this.distances.find(pincode, confirmed);
+    if (!km) throw new UnprocessableEntityException({ code: 'DISTANCE_UNKNOWN', message: `We could not work out the distance to ${pincode}. Please check the PIN code, or contact us to book.` });
+    if (km.gt(limit)) throw new UnprocessableEntityException({ code: 'OUTSIDE_SERVICE_AREA', message: `We do not cater in ${pincode} yet: it is ${km.toNumber()} km by road, and we travel up to ${limit} km. Please enter another address, or contact us.` });
+    return true;
+  }
+
   async quote(dto: QuoteDto): Promise<QuoteResponse> {
     const quote = await this.price(this.prisma, dto, await this.openSettings());
-    return { ...toPrice(quote), balanceAmount: money(quote.totalAmount.sub(quote.advanceAmount)) };
+    return { ...toPrice(quote), balanceAmount: money(quote.totalAmount.sub(quote.advanceAmount)), dishes: quote.dishes.map((dish) => dish.dishName) };
   }
 
   async create(customerId: string, dto: CreateBookingDto): Promise<BookingResponse> {
     const settings = await this.openSettings();
     const repeatKey = { customerId_idempotencyKey: { customerId, idempotencyKey: dto.idempotencyKey } };
+
+    // Outside the transaction, because it may ask the maps provider. A repeated submission is answered as before.
+    const isRepeat = (await this.prisma.booking.count({ where: { customerId, idempotencyKey: dto.idempotencyKey } })) > 0;
+    if (!isRepeat) await this.assertInReach(settings, dto.venue.pincode, dto.venue.placeId);
 
     const booking = await this.prisma.$transaction(async (tx) => {
       // One booking at a time per customer: makes repeats and the pending limit exact.
@@ -120,6 +151,7 @@ export class BookingsService {
           eventStartsAt: window.startsAt,
           eventEndsAt: window.endsAt,
           guestCount: dto.guestCount,
+          eventType: dto.eventType,
           contactName: contact.name,
           contactPhone: contact.phone,
           contactEmail: contact.email,

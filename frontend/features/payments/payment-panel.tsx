@@ -58,8 +58,8 @@ export function PaymentPanel({ reference, contact, queryKey }: Props) {
   const { amount, purpose, deadline, isAvailable, mode } = due.data;
   if (!isAvailable) {
     return (
-      <p className="rounded-lg bg-sand p-6 text-lg">
-        {purpose === "ORDER_FULL" ? "Nothing has been paid yet." : `${rupees(amount)} is still to be paid.`} We will contact you about the payment.
+      <p className="rounded-lg bg-sand p-6 text-lg whitespace-pre-line">
+        {purpose === "ORDER_FULL" ? "Nothing has been paid yet." : `${rupees(amount)} is still to be paid.`} {due.data.instructions ?? "We will contact you about the payment."}
       </p>
     );
   }

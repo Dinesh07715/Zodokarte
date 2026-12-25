@@ -35,7 +35,8 @@ export class PaymentsService {
 
   async due(customerId: string, reference: string): Promise<DueResponse> {
     const { due, deadline } = await this.find(customerId, reference);
-    return { ...(await this.availability()), purpose: due?.purpose ?? null, amount: due ? money(due.amount) : null, deadline: deadline?.toISOString() ?? null };
+    const { 'payments.instructions': instructions } = await this.settings.getAll();
+    return { ...(await this.availability()), instructions, purpose: due?.purpose ?? null, amount: due ? money(due.amount) : null, deadline: deadline?.toISOString() ?? null };
   }
 
   /** Opens a payment for exactly what is due. The browser never says how much. */

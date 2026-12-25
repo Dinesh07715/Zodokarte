@@ -19,15 +19,17 @@ export default async function BookPage() {
       <div className="container-page pb-20">
         <Suspense fallback={<Loading />}>
           <BookingEntry
-            menus={menus.map(({ slug, name, pricePerPerson, minGuests, maxGuests, dishes }) => ({
+            menus={menus.map(({ slug, name, description, image, pricePerPerson, minGuests, maxGuests, dishes }) => ({
               slug,
               name,
+              description,
+              image,
               pricePerPerson,
               minGuests: Math.max(minGuests, settings.minGuests),
               maxGuests,
               dishes: dishes.map((d) => d.name),
             }))}
-            rules={{ minGuests: settings.minGuests, maxGuests: settings.maxGuests, noticeHours: settings.noticeHours, policy: settings.cancellationPolicy }}
+            rules={{ minGuests: settings.minGuests, maxGuests: settings.maxGuests, noticeHours: settings.noticeHours, policy: settings.cancellationPolicy, windows: settings.deliveryWindows }}
             whatsapp={settings.whatsapp}
           />
         </Suspense>

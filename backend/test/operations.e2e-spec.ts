@@ -19,7 +19,7 @@ describe('every route', () => {
   const OPEN = [
     /^get \/health\//,
     /^get \/(settings\/public|catering\/|snacks\/|delivery\/|reviews\/|bookings\/(window|availability)|payments\/status|auth\/session)/,
-    /^post \/(auth\/(otp\/(request|verify)|staff\/login|logout)|bookings\/quote|callbacks|webhooks\/)/,
+    /^post \/(auth\/(otp\/(request|verify)|staff\/login|logout)|bookings\/(quote|check)|callbacks|webhooks\/)/,
     /^(get|post|put) \/(cart|places)/,
   ];
 

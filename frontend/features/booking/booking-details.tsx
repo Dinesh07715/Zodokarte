@@ -1,19 +1,24 @@
 import { DetailBlock as Block, Timeline } from "@/components/details";
 import { clockTime, longDate, phoneNumber, rupees } from "@/lib/format";
-import { SLOT_NAMES, STATUS_NAMES, type Booking } from "./api";
+import { EVENT_TYPE_NAMES, SLOT_NAMES, STATUS_NAMES, type Booking } from "./api";
 import { PriceSummary } from "./price-summary";
 
-/** Shown to the customer and, with more around it, to staff. */
-export function BookingDetails({ booking }: { booking: Booking }) {
-  const { contact, venue, needs } = booking;
-  const requests = [
+export const venueText = ({ addressLine, landmark, city, state, pincode }: Booking["venue"]) => `${addressLine}${landmark ? `, near ${landmark}` : ""}, ${city}${state ? `, ${state}` : ""} ${pincode}`;
+
+export const needsList = (needs: Booking["needs"]): string[] =>
+  [
     needs.lessSpice && "Less spice",
     needs.jainFood && "Jain food",
     needs.hasLiftAccess !== undefined && (needs.hasLiftAccess ? "Lift available" : "No lift"),
     needs.floorNumber && `Floor: ${needs.floorNumber}`,
     needs.parkingInfo && `Parking: ${needs.parkingInfo}`,
     needs.instructions,
-  ].filter((line) => typeof line === "string" && line !== "");
+  ].filter((line): line is string => typeof line === "string" && line !== "");
+
+/** Shown to the customer and, with more around it, to staff. */
+export function BookingDetails({ booking }: { booking: Booking }) {
+  const { contact, venue, needs } = booking;
+  const requests = needsList(needs);
   return (
     <div className="grid gap-8 lg:grid-cols-2">
       <Block title="Progress">
@@ -24,10 +29,8 @@ export function BookingDetails({ booking }: { booking: Booking }) {
         <p>
           {SLOT_NAMES[booking.slot]}, delivered between {clockTime(booking.startsAt)} and {clockTime(booking.endsAt)}, for {booking.guestCount} guests
         </p>
-        <address className="mt-3 not-italic">
-          {venue.addressLine}
-          {venue.landmark && `, near ${venue.landmark}`}, {venue.city}{venue.state && `, ${venue.state}`} {venue.pincode}
-        </address>
+        {booking.eventType && <p>{EVENT_TYPE_NAMES[booking.eventType]}</p>}
+        <address className="mt-3 not-italic">{venueText(venue)}</address>
         <p className="mt-3">
           {contact.name}, {phoneNumber(contact.phone)}
           {contact.email && `, ${contact.email}`}
@@ -35,7 +38,7 @@ export function BookingDetails({ booking }: { booking: Booking }) {
         {requests.length > 0 && (
           <ul className="mt-3 list-disc pl-5 marker:text-terracotta">
             {requests.map((line) => (
-              <li key={line as string}>{line}</li>
+              <li key={line}>{line}</li>
             ))}
           </ul>
         )}

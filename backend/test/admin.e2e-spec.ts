@@ -33,7 +33,7 @@ const id = () => t.prisma.user.findFirstOrThrow({ where: { phone: '+919000000051
 async function book(): Promise<string> {
   const body = {
     idempotencyKey: randomUUID(), menuSlug: 'festive-veg-spread', guestCount: 50, swapOptionIds: [], addonIds: [],
-    eventDate: addDays(today, 10), slot: 'LUNCH', contact: { name: 'Asha', phone: '9000000051' },
+    eventDate: addDays(today, 10), slot: 'LUNCH', eventType: 'WEDDING', contact: { name: 'Asha', phone: '9000000051' },
     venue: { addressLine: '1 Test Street', city: 'Hyderabad', pincode: '500050' },
     needs: { lessSpice: false, jainFood: false }, expectedTotal: '12000.00', acceptedPolicy: true,
   };

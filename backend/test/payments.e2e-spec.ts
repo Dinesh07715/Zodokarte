@@ -92,6 +92,7 @@ async function book(): Promise<BookingResponse> {
     addonIds: [],
     eventDate: addDays(businessDay('Asia/Kolkata'), 10),
     slot: 'LUNCH',
+    eventType: 'WEDDING',
     contact: { name: 'Test Customer', phone: '9000000031', email: '' },
     venue: { addressLine: '1 Test Street', city: 'Hyderabad', pincode: '500050' },
     needs: { lessSpice: false, jainFood: false },

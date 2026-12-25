@@ -20,6 +20,7 @@ export default async function CateringPage() {
         <p>
           All vegetarian, for {settings.minGuests} to {settings.maxGuests} guests. Please book at least {settings.noticeHours} hours ahead.
         </p>
+        <ButtonLink href="/catering/book" className="mt-6">Check availability</ButtonLink>
       </PageHeader>
       <div className="container-page pb-16">
         {menus.length > 0 ? <MenuGrid menus={menus} heading="h2" /> : <p className="text-lg">No menus are available right now. Please contact us to plan your event.</p>}

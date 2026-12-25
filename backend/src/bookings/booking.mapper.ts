@@ -41,6 +41,7 @@ export const toSummary = (booking: Omit<BookingRow, keyof typeof bookingInclude>
   eventDate: booking.eventDate.toISOString().slice(0, 10),
   slot: booking.slot,
   guestCount: booking.guestCount,
+  eventType: booking.eventType,
   menuName: booking.menuName,
   totalAmount: money(booking.totalAmount),
 });

@@ -17,7 +17,8 @@ Base path `/api/v1`. Swagger UI is at `/docs` on the API host (off in production
 | `POST /auth/staff/login`, `/auth/logout`; `GET /auth/session` | Staff sign-in, sign-out, who is signed in |
 | `GET /bookings/window` | Whether online booking is open |
 | `GET /bookings/availability?from&days&guests` | Which dates and meals are free |
-| `POST /bookings/quote` | Price of a menu with its changes |
+| `POST /bookings/check` | Whether an event can be booked: date, notice, capacity, guests and distance. Reserves nothing; `POST /bookings` checks it all again |
+| `POST /bookings/quote` | Price and dishes of a menu with its changes |
 | `POST /bookings`; `GET /bookings`, `/bookings/:number`; `POST /bookings/:number/cancel` | **Customer.** Request, see and withdraw their own bookings |
 | `GET /admin/bookings`, `/admin/bookings/:number`; `PATCH …/status`; `POST …/notes` | **Staff.** Handle bookings |
 | `GET /admin/availability` | **Staff.** Load and blocks by date |

@@ -15,6 +15,7 @@ DLT, WhatsApp wording and Razorpay activation need outside approval and can take
 - [ ] Privacy policy and terms, checked by someone who knows Indian law
 - [ ] Cancellation and refund policies for catering and for snacks
 - [ ] Most bookings and most guests per lunch and dinner; advance; delivery times
+- [ ] Optional: farthest event in kilometres, with the PIN codes you serve under Admin, Delivery; how to pay without online payment
 - [ ] Real snacks with prices, packs, stock and photographs
 - [ ] Delivery charge and minimum order for each distance band; road distances or a Maps key
 - [ ] Phone, WhatsApp, email, address, business hours, confirmed as correct

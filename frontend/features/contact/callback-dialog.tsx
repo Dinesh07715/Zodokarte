@@ -27,7 +27,7 @@ const schema = z.object({
 });
 
 /** Asks staff to phone the visitor. Nobody is called automatically. */
-export function CallbackDialog({ initialReason, onClose }: { initialReason: Reason; onClose: () => void }) {
+export function CallbackDialog({ initialReason, initialMessage = "", onClose }: { initialReason: Reason; initialMessage?: string; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const { callbacks, hours } = useContact();
@@ -39,7 +39,7 @@ export function CallbackDialog({ initialReason, onClose }: { initialReason: Reas
 
   const { register, handleSubmit, formState, control } = useForm({
     resolver: zodResolver(schema),
-    defaultValues: { name: user?.name ?? "", phone: user?.phone?.replace(/^\+91/, "") ?? "", reason: initialReason, date: "", time: "", message: "", website: "" },
+    defaultValues: { name: user?.name ?? "", phone: user?.phone?.replace(/^\+91/, "") ?? "", reason: initialReason, date: "", time: "", message: initialMessage, website: "" },
   });
   const { errors } = formState;
   const attempt = useRef({ body: "", key: "" });
