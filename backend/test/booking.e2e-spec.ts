@@ -341,3 +341,11 @@ describe('without a payment provider', () => {
     }
   });
 });
+
+it('has time for a database that is far away', { timeout: 15_000 }, async () => {
+  const slow = t.prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_sleep(5.5)`;
+    return tx.booking.count();
+  });
+  await expect(slow).resolves.toBe(0);
+});
