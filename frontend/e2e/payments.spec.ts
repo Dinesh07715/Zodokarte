@@ -104,7 +104,7 @@ test("Razorpay's window opens with our order, and only the API decides whether i
   await expect(page.getByText("Test mode: no real money is taken")).toBeVisible();
   const pay = page.getByRole("button", { name: "Pay ₹260" });
   await pay.click();
-  await page.waitForFunction("window.opened");
+  await expect.poll(() => page.evaluate("!!window.opened")).toBe(true);
   expect(await page.evaluate("({ key: opened.key, order_id: opened.order_id, amount: opened.amount, description: opened.description })")).toEqual({ key: "rzp_test_key", order_id: "order_1", amount: 26000, description: number });
 
   // Closing the window asks the API too, and leaves the button in place.
@@ -112,7 +112,7 @@ test("Razorpay's window opens with our order, and only the API decides whether i
   await expect(page.getByText("We cannot see your payment yet.")).toBeVisible();
   await page.evaluate("window.opened = null");
   await pay.click();
-  await page.waitForFunction("window.opened");
+  await expect.poll(() => page.evaluate("!!window.opened")).toBe(true);
   await page.evaluate("payIt()");
   await expect(page.getByText("We are waiting for your payment to arrive.")).toBeVisible();
   await expect(pay).toBeHidden();

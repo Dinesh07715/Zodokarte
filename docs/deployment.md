@@ -1,22 +1,24 @@
 # Deployment
 
-Nothing is deployed yet. These settings follow from the Phase 1 build; confirm them on staging. The business owner should own every account. Use separate databases and credentials for development, staging and production.
+Nothing is deployed yet. The steps were rehearsed on a development machine in production mode; confirm them on staging. The order of work is in [launch-checklist.md](launch-checklist.md). The business owner should own every account. Use separate databases and credentials for development, staging and production.
 
 ## API (Railway or similar)
 
 | Setting | Value |
 |---|---|
 | Root directory | `backend` |
-| Build | `npm ci && npm run build` |
+| Build | `npm ci --include=dev && npm run build` (with `NODE_ENV=production`, npm otherwise leaves out the build tools) |
 | Before each release | `npm run db:deploy` |
-| Start | `npm run start:prod` |
+| Start | `node dist/main.js` |
+| Node.js | 22, as `package.json` says |
+| Region | As near to India as offered; database in the same region |
 | Health check | `/api/v1/health/ready` |
 
 Variables are listed in `backend/.env.example`. In production set `NODE_ENV=production`, `PAYMENT_PROVIDER=razorpay` with its three secrets, `CORS_ORIGINS` to the website's address, and `TRUST_PROXY_HOPS` to the real number of proxies. Set `OTP_HASH_SECRET` to a new random value (`openssl rand -hex 32`). For road distances from Google, set `MAPS_PROVIDER=google` and `GOOGLE_MAPS_API_KEY`: turn on billing, the Routes API and Places API (New), restrict the key to those two and to the API server's address if it is fixed, and set a daily quota, because visitors' PIN codes and typing cause paid lookups. A bad value stops startup with a message naming it.
 
 Run `npm run db:seed` once on a new database. Never run `db:demo` there: its limits, products, prices, distances and terms are invented, and it refuses any database that is not local.
 
-Create the owner's account from a trusted machine with `npm run staff:create` and `--role SUPER_ADMIN` (see the README). Everyone else is added under Admin, Staff. If the owner's account was made earlier as Admin, raise it once in the database, then sign in again:
+Create the owner's account from a trusted machine with `npm run staff:create` and `--role SUPER_ADMIN` (see the README). Everyone else is added under Admin, Staff. An owner who is locked out gets a new password the same way with `--reset` in place of `--role`. If the owner's account was made earlier as Admin, raise it once in the database, then sign in again:
 
 ```sql
 UPDATE users SET role = 'SUPER_ADMIN' WHERE email = 'owner@example.com';
@@ -48,8 +50,47 @@ Also set `WEBSITE_URL`, which messages link to.
 
 ## Website (Vercel)
 
-Root directory `frontend`. Set the variables from `frontend/.env.example`. `API_URL` is read at build time, so changing it needs a redeploy. Deploy the API first: a website build fails if the API is unreachable, and the previous version stays live. Keep `ALLOW_INDEXING=false` until launch.
+Root directory `frontend`. `vercel.json` places it in Mumbai (`bom1`). Set the variables from `frontend/.env.example`. `API_URL` is read at build time, so changing it needs a redeploy. Deploy the API first: a website build fails if the API is unreachable, and the previous version stays live. Keep `ALLOW_INDEXING=false` until launch.
+
+Add the custom domain in Vercel, and set `NEXT_PUBLIC_SITE_URL` here and `CORS_ORIGINS` and `WEBSITE_URL` on the API to it. HTTPS comes with both hosting services. Redirect the bare domain to `www`, or the other way round, so that there is one address.
+
+## Monitoring
+
+Use any uptime service that can send you a message. Ask every five minutes, through the website's address, so that both halves are tested:
+
+| Address | An alarm means |
+|---|---|
+| `https://<site>/` | The website is down |
+| `https://<site>/api/v1/health/ready` | The API or its database is down. Pages can still be read; signing in, booking and ordering fail |
+| `https://<site>/api/v1/health/work` | Messages or payment reports have waited for over 30 minutes. The answer says which. Look at Admin, Messages and the API's log |
+
+The API logs one JSON object per line. Send yourself an alert for `level` 50 or higher (errors). Customers see a reference with every error; search the log for it as `req.id`.
+
+## Updates and going back
+
+Merge only when CI is green. Deploy the API first, then the website. Keep database changes compatible with the version before, so that the API can go back to its earlier deployment without touching the database. The website goes back with Vercel's instant rollback.
 
 ## Backups
 
-Turn on the database provider's daily backups and keep at least 7 days. Before launch, restore one into an empty database, point a staging API at it, and check `/health/ready` and a few recent bookings. A backup that has never been restored is not a backup.
+Turn on the database provider's daily backups and keep at least 7 days. Also keep a copy elsewhere, in case the hosting account itself is lost. It needs PostgreSQL's own tools in the same version as the server, or newer:
+
+```bash
+DATABASE_URL='postgresql://…' BACKUP_PASSPHRASE='…' ops/backup.sh ~/zodokarte-backups
+```
+
+Keep the passphrase in a password manager: without it the copy is useless. The file holds personal data, so never put it in this repository, which is public.
+
+**Restoring**
+
+1. Stop the API, so that nothing is written meanwhile. The website stays readable.
+2. Create a **new, empty** database. The script refuses any other.
+3. Restore, and compare the figures it prints with what you expect:
+
+```bash
+TARGET_DATABASE_URL='postgresql://…' BACKUP_PASSPHRASE='…' ops/restore.sh ~/zodokarte-backups/<file>
+```
+
+4. Point `DATABASE_URL` to the new database, run `npm run db:deploy`, start the API and check `/health/ready`.
+5. Compare Razorpay with Admin, Payments: money received after the backup was made is missing. Open the payment there and record it by hand. Call customers whose bookings are missing.
+
+Do this once before launch and then twice a year. A backup that has never been restored is not a backup.

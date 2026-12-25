@@ -6,9 +6,10 @@ Andhra vegetarian catering bookings and snacks ordering, on one website.
 |---|---|---|
 | `frontend/` | Next.js website and admin dashboard | Vercel |
 | `backend/` | NestJS REST API, Prisma, PostgreSQL | Railway or similar |
-| `docs/` | [Architecture](docs/architecture.md), [plan and status](docs/plan.md), [current site](docs/reference-site.md), [database](docs/database.md), [API](docs/api.md), [deployment](docs/deployment.md) | |
+| `ops/` | Backup and restore of the database | Your own computer |
+| `docs/` | [Architecture](docs/architecture.md), [plan and status](docs/plan.md), [current site](docs/reference-site.md), [database](docs/database.md), [API](docs/api.md), [deployment](docs/deployment.md), [launch checklist](docs/launch-checklist.md), [security](docs/security.md), [owner's guide](docs/owner-guide.md) | |
 
-**Status:** Phases 1 (foundation), 2 (public pages), 3 (sign-in, custom menus and online event booking), 4 (snacks ordering), 5 (customer accounts and tracking), 6 (payments, messages and contact) and 7 (admin dashboard) are done. No outside provider is connected yet; the [plan](docs/plan.md) lists what each waits for. Online booking and snack ordering stay closed, with WhatsApp in their place, until the owner supplies the values in the [plan](docs/plan.md).
+**Status:** Phases 1 (foundation), 2 (public pages), 3 (sign-in, custom menus and online event booking), 4 (snacks ordering), 5 (customer accounts and tracking), 6 (payments, messages and contact), 7 (admin dashboard) and 8 (production readiness) are done. Nothing is deployed. No outside provider is connected yet; the [plan](docs/plan.md) lists what each waits for. Online booking and snack ordering stay closed, with WhatsApp in their place, until the owner supplies the values in the [plan](docs/plan.md).
 
 ## Run it locally
 

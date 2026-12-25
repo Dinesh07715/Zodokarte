@@ -54,6 +54,16 @@ test("search engines are told about the business, the menus and the snacks", asy
   for (const offer of offers) expect(offer).toMatchObject({ priceCurrency: "INR", price: expect.stringMatching(/^\d+\.\d\d$/) });
 });
 
+test("the site keeps to its own security policy", async ({ page }) => {
+  await page.addInitScript(() => {
+    document.addEventListener("securitypolicyviolation", (event) => console.error(`policy: ${event.violatedDirective} ${event.blockedURI}`));
+  });
+  const violations: string[] = [];
+  page.on("console", (message) => message.text().startsWith("policy:") && violations.push(`${page.url()} ${message.text()}`));
+  for (const path of ["/", "/catering/book", "/snacks", "/cart", "/login", "/contact", "/admin/login"]) await page.goto(path, { waitUntil: "networkidle" });
+  expect(violations).toEqual([]);
+});
+
 test("a page runs nothing from other websites, and cannot be framed", async ({ page }) => {
   const response = await page.goto("/");
   const headers = response!.headers();

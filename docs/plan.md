@@ -11,7 +11,7 @@ Each phase ends with builds, lint and tests passing, and this file updated.
 | 5. Customer accounts | Profile, saved addresses used by booking and checkout, payment history, ordering again, tracking page | **Done** |
 | 6. Payments, messages and contact | Razorpay with webhooks, refunds and deadlines; WhatsApp, email and SMS messages with history and wording; WhatsApp, call and callback options; address suggestions | **Done** in code; **no provider connected or tried live** |
 | 7. Admin dashboard | Dashboard, search and alerts; menus, dishes, daily menu, categories, customers, staff accounts, reports, reviews and all settings; changes visible to visitors at once | **Done**; photograph upload waits for Cloudinary |
-| 8. Production readiness | Security review, SEO, performance, accessibility, deployment, restore test | Next |
+| 8. Production readiness | Security review, SEO, performance, accessibility, deployment, monitoring, backups, final documentation | **Done** in code and rehearsed locally; **nothing is deployed** |
 
 **Changes from the brief:** sign-in moved from Phase 5 to Phase 3, because a booking belongs to a customer. The admin screens that booking and snack ordering depend on moved from Phase 7 to Phases 3 and 4. Order history and progress came with Phase 4.
 
@@ -45,6 +45,15 @@ Snack ordering has its own switch in `/admin/settings`, which lists whatever is 
 Optional: free delivery from an order value, an extra charge per km, and photographs. Products without a photograph are shown without one.
 
 **Not tested live:** the Google Maps lookup is covered by tests with prepared answers only, because there is no key yet. Try several PIN codes on staging before relying on it.
+
+## Phase 8 notes
+
+- **Rehearsed:** a fresh copy of the code was installed, built and run in production mode with an empty database, following [deployment.md](deployment.md). The owner's account, sign-in with secure cookies, an API outage and a restart were tried there. A backup was restored and every table compared.
+- **Not done, because it needs accounts and approval:** hosting, domain, live providers, uptime monitor, scheduled backups. [launch-checklist.md](launch-checklist.md) lists the steps. The GitHub checks (CI) have never run either: they start with the first pull request.
+- **Security review:** [security.md](security.md) has the findings, fixes and accepted risks.
+- **Speed**, measured with Lighthouse for a simulated phone on the development machine: 98 to 100 for performance, 100 for accessibility and best practices, 100 for search once indexing is allowed. Photographs will lower the first figure somewhat. Check again on the real site.
+- **Load**, 50 visitors at once on one small machine: about 600 menu pages, 330 availability checks or 40 homepages a second. The homepage is heavier because today's menu is loaded per visit.
+- **Search engines:** each page has its own title, description, address and share image; menus and snacks have breadcrumbs, snacks have product data, the homepage has the business data the owner supplied. Nobody can promise a position on Google.
 
 ## Phase 7 notes
 

@@ -6,6 +6,7 @@ Base path `/api/v1`. Swagger UI is at `/docs` on the API host (off in production
 |---|---|
 | `GET /health/live` | The process is running |
 | `GET /health/ready` | The database is reachable (503 if not) |
+| `GET /health/work` | No message or payment has been waiting too long (503 if so) |
 | `GET /settings/public` | Business details, booking rules and policy texts for visitors |
 | `GET /catering/menus?featured=true` | Menus on sale, with dishes in course order |
 | `GET /catering/menus/:slug` | One menu |
@@ -69,6 +70,7 @@ Base path `/api/v1`. Swagger UI is at `/docs` on the API host (off in production
 
 - `requestId` also appears in the `X-Request-Id` header and the server logs.
 - Unknown request fields are rejected with 400.
+- Too many requests answer 429: 120 a minute per visitor and route, 10 for passwords and codes.
 - Logs record method, path and status only: no query strings, headers or bodies.
 - Every route is closed unless its code marks it public. 401 means not signed in, 403 not allowed. Another customer's booking or order answers 404.
 - Requests that change something from a browser must come from an address in `CORS_ORIGINS`. Webhooks send no `Origin` and are checked by signature.

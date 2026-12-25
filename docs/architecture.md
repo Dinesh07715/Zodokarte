@@ -85,6 +85,12 @@ Suggestions come from Google Places through our API, so the key never reaches th
 
 Next.js keeps earlier pages alive in the background. A page that redirects visitors must therefore see a fresh session, and signing out reloads the site to drop personal data from memory.
 
+## Operations
+
+`src/health/` holds what keeps the system healthy: readiness for the hosting service, `work-monitor.service.ts` (finds work that has waited over 30 minutes, for an uptime monitor) and `housekeeping.service.ts` (hourly, deletes expired codes, sessions and visitors' carts). `ops/` has the backup and restore scripts. Security is described in [security.md](security.md).
+
+The website's Content-Security-Policy is in `frontend/next.config.ts`. A new outside service needs its address there, or the browser blocks it.
+
 ## Design system
 
 - **Type:** Young Serif for headings, Hind for text. **Colour:** the six brand colours plus three mixes of them (`sand`, `line`, `muted`), and two for charts (`catering`, `snacks`) that stay distinguishable for colour-blind readers. Spice orange is too light for text on cream.
@@ -93,6 +99,6 @@ Next.js keeps earlier pages alive in the background. A page that redirects visit
 
 ## Known limits to handle
 
-- **Rate limiting** is 120 requests per minute per IP and per API instance (`RATE_LIMIT_PER_MINUTE`). Server rendering reaches the API from Vercel's few IPs, so every public read is cached (`use cache`). Keep it that way.
+- **Rate limiting** is 120 requests per minute per IP, route and API instance (`RATE_LIMIT_PER_MINUTE`). Server rendering reaches the API from Vercel's few IPs, so every public read is cached (`use cache`). Keep it that way.
 - **Client IP** depends on `TRUST_PROXY_HOPS`. Browser calls pass through Vercel and then Railway, so the wrong number makes all visitors look like one, and they would share one limit on requests and sign-in codes. Too high lets callers forge their address. Verify it on staging. The limits per phone number do not depend on it.
 - **Pinned versions:** Prisma stays on 7.10.1 until `@prisma/client` 8 is stable. TypeScript stays on 5.9 until typescript-eslint supports 7. `overrides` in `backend/package.json` patch two vulnerable packages inside the Prisma CLI; drop them when Prisma updates.
