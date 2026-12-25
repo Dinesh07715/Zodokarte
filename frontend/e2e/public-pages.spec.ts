@@ -75,6 +75,8 @@ test("the header fits a small laptop", async ({ page, isMobile }) => {
   for (const width of [1024, 1100, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/");
+    // Text is not equally wide on every computer, and an uploaded logo is wider than the name.
+    await page.addStyleTag({ content: "header * { letter-spacing: 0.4px }" });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     // Nothing overlaps: the last link ends before the cart begins.
     const nav = (await page.getByRole("navigation", { name: "Main" }).boundingBox())!;

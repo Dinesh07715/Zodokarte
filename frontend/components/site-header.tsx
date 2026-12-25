@@ -29,10 +29,10 @@ export function SiteHeader({ name, logoUrl }: { name: string; logoUrl: string | 
           <Link href="/my-bookings" aria-label="My account" title="My account" className="mr-2 hidden size-12 place-items-center rounded-md text-green hover:bg-sand lg:grid">
             <UserRound aria-hidden />
           </Link>
-          {/* Phones have room for the first word only, and the narrowest for none. */}
+          {/* Phones and small laptops have room for the first word only, and the narrowest phones for none. */}
           <ButtonLink href="/catering/book" aria-label="Book an Event" className="whitespace-nowrap max-sm:px-4 lg:max-xl:px-4 max-[22.5rem]:hidden">
             <span>
-              Book<span className="max-[27rem]:hidden"> an Event</span>
+              Book<span className="max-[27rem]:hidden lg:max-xl:hidden"> an Event</span>
             </span>
           </ButtonLink>
           <MobileNav />
