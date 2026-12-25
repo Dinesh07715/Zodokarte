@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ButtonLink } from "@/components/button-link";
-import { JsonLd } from "@/components/json-ld";
+import { BreadcrumbData } from "@/components/json-ld";
 import { TextLink } from "@/components/section";
 import { byCourse, getMenu, getMenus } from "@/features/catering/api";
 import { MenuPicture } from "@/features/catering/menu-card";
 import { ContactButtons } from "@/features/contact/contact-buttons";
-import { env } from "@/lib/env";
 import { rupees } from "@/lib/format";
 import { pageMetadata } from "@/lib/metadata";
 
@@ -28,19 +27,9 @@ export default async function MenuPage({ params }: PageProps<"/catering/[slug]">
   const menu = await getMenu((await params).slug);
   if (!menu) notFound();
 
-  const trail = [
-    ["Home", "/"],
-    ["Catering", "/catering"],
-    [menu.name, `/catering/${menu.slug}`],
-  ];
   return (
     <article className="container-page py-10 sm:py-14">
-      <JsonLd
-        data={{
-          "@type": "BreadcrumbList",
-          itemListElement: trail.map(([name, path], i) => ({ "@type": "ListItem", position: i + 1, name, item: env.NEXT_PUBLIC_SITE_URL + path })),
-        }}
-      />
+      <BreadcrumbData trail={[["Catering", "/catering"], [menu.name, `/catering/${menu.slug}`]]} />
       <TextLink href="/catering">All catering menus</TextLink>
       <div className="mt-6 grid gap-10 lg:grid-cols-[1fr_1.2fr] lg:gap-14">
         <div>

@@ -243,6 +243,7 @@ const businessSchema = (s: Settings) => ({
   "@type": "FoodEstablishment",
   name: s.name,
   url: env.NEXT_PUBLIC_SITE_URL,
+  hasMenu: `${env.NEXT_PUBLIC_SITE_URL}/catering`,
   servesCuisine: ["Andhra", "South Indian", "Vegetarian"],
   ...(s.phone && { telephone: s.phone }),
   ...(s.email && { email: s.email }),

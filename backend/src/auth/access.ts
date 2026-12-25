@@ -22,5 +22,9 @@ export const OptionalAuth = () => SetMetadata(ACCESS, 'optional' satisfies Acces
 export const Roles = (...roles: UserRole[]) => SetMetadata(ACCESS, roles satisfies Access);
 export const StaffOnly = () => Roles('STAFF', 'ADMIN', 'SUPER_ADMIN');
 
+export const GUESSABLE = 'guessable';
+/** A route where somebody could guess a password or code: it gets a much lower limit per visitor. */
+export const Guessable = () => SetMetadata(GUESSABLE, true);
+
 /** The signed-in user. Undefined only on @OptionalAuth routes. */
 export const CurrentUser = createParamDecorator((_: unknown, context: ExecutionContext) => context.switchToHttp().getRequest<AuthRequest>().user);

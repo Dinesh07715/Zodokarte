@@ -12,7 +12,7 @@ Andhra vegetarian catering bookings and snacks ordering, on one website.
 
 ## Run it locally
 
-You need Node 22.12+ and Docker (or your own PostgreSQL 16).
+You need Node 22 (22.12 or later) and Docker (or your own PostgreSQL 16).
 
 ```bash
 docker compose up -d

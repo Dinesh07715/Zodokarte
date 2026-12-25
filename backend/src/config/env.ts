@@ -27,6 +27,8 @@ const envSchema = z
     OTP_HASH_SECRET: z.string().min(32),
     /** Sign-in codes per hour for one visitor address. Raise it only for test runs or a shared office address. */
     OTP_MAX_PER_ADDRESS: z.coerce.number().int().positive().default(20),
+    /** Sign-in codes per hour for everyone together. Each costs money, so this limits what an abuser can make you spend. */
+    OTP_MAX_PER_HOUR: z.coerce.number().int().positive().default(300),
     /** console: print codes and messages in the API log, for development. none: customers cannot sign in. */
     SMS_PROVIDER: z.enum(['msg91', 'console', 'none']).default('none'),
     MSG91_AUTH_KEY: optional,

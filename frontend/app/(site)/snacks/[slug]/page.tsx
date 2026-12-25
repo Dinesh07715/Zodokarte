@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { JsonLd } from "@/components/json-ld";
+import { BreadcrumbData, JsonLd } from "@/components/json-ld";
 import { TextLink } from "@/components/section";
 import { AddToCart } from "@/features/cart/add-to-cart";
 import { ContactButtons } from "@/features/contact/contact-buttons";
@@ -34,11 +34,13 @@ export default async function ProductPage({ params }: PageProps<"/snacks/[slug]"
   const { name, images, variants } = product;
   return (
     <article className="container-page py-10 sm:py-14">
+      <BreadcrumbData trail={[["Snacks", "/snacks"], [name, `/snacks/${product.slug}`]]} />
       <JsonLd
         data={{
           "@type": "Product",
           name,
           description: product.description ?? undefined,
+          brand: { "@type": "Brand", name: settings.name },
           image: images.map((i) => i.url),
           url: `${env.NEXT_PUBLIC_SITE_URL}/snacks/${product.slug}`,
           offers: variants.map((v) => ({ "@type": "Offer", name: v.label, price: v.price, priceCurrency: "INR", availability: `https://schema.org/${v.inStock ? "InStock" : "OutOfStock"}` })),

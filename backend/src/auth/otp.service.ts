@@ -1,5 +1,5 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
-import { BadRequestException, ForbiddenException, HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, HttpException, HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
 import type { User } from '../generated/prisma/client.js';
@@ -17,6 +17,8 @@ const tooMany = (message: string) => new HttpException({ code: 'TOO_MANY_CODES',
 
 @Injectable()
 export class OtpService {
+  private readonly logger = new Logger(OtpService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly sender: OtpSender,
@@ -39,6 +41,10 @@ export class OtpService {
       }
       if (recent.length >= OTP_RULES.maxPerPhonePerHour || fromIp >= this.env.OTP_MAX_PER_ADDRESS) {
         throw tooMany('Too many codes requested. Please try again in an hour.');
+      }
+      if ((await tx.otpVerification.count({ where: { createdAt: { gt: hourAgo } } })) >= this.env.OTP_MAX_PER_HOUR) {
+        this.logger.error('OTP_MAX_PER_HOUR reached: no sign-in codes are sent for now. Somebody may be abusing sign-in.');
+        throw new HttpException({ code: 'SIGN_IN_BUSY', message: 'We cannot send codes at the moment. Please try again later, or call or message us.' }, HttpStatus.TOO_MANY_REQUESTS);
       }
       const row = await tx.otpVerification.create({
         data: { phone, ipAddress, codeHash: this.hash(phone, code), expiresAt: new Date(now + OTP_RULES.lifetimeSeconds * 1000) },

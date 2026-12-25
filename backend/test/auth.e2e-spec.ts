@@ -89,6 +89,18 @@ describe('customer sign-in', () => {
     await ask().expect(429);
   });
 
+  it('stops sending codes when all visitors together ask for too many', async () => {
+    const small = await startApp({ OTP_MAX_PER_HOUR: '2' });
+    const from = (phone: string) => small.agent().post('/api/v1/auth/otp/request').send({ phone });
+    try {
+      await from('9000000011').expect(200);
+      await from('9000000012').expect(200);
+      expect((await from('9000000013').expect(429)).body).toMatchObject({ error: { code: 'SIGN_IN_BUSY' } });
+    } finally {
+      await small.app.close();
+    }
+  });
+
   it('rejects numbers that are not Indian mobiles', () => ask('12345').expect(400));
 
   it('ends access at once when an account is suspended', async () => {
@@ -122,6 +134,18 @@ describe('staff sign-in', () => {
     await login('admin@example.com', STAFF_PASSWORD).expect(401);
     await t.prisma.user.updateMany({ data: { lockedUntil: new Date(Date.now() - 1000) } });
     await login('admin@example.com', STAFF_PASSWORD).expect(204);
+  });
+
+  it('limits guesses per visitor across all accounts, and nothing else', async () => {
+    const strict = await startApp({ RATE_LIMIT_PER_MINUTE: '60' });
+    try {
+      const guess = (i: number) => strict.agent().post('/api/v1/auth/staff/login').send({ email: `someone${i}@example.com`, password: 'wrong' });
+      for (let i = 0; i < 5; i++) await guess(i).expect(401);
+      expect((await guess(6).expect(429)).body).toMatchObject({ error: { code: 'TOO_MANY_REQUESTS', message: 'Too many requests. Please wait a minute and try again.' } });
+      for (let i = 0; i < 10; i++) await strict.agent().get('/api/v1/auth/session').expect(200);
+    } finally {
+      await strict.app.close();
+    }
   });
 
   it('never opens a staff account with a phone code', async () => {

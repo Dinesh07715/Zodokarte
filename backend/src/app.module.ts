@@ -5,6 +5,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import { AccountModule } from './account/account.module.js';
 import { AdminModule } from './admin/admin.module.js';
+import { GUESSABLE } from './auth/access.js';
 import { AccessGuard } from './auth/access.guard.js';
 import { AuthModule } from './auth/auth.module.js';
 import { OriginGuard } from './auth/origin.guard.js';
@@ -56,10 +57,17 @@ import { SnacksModule } from './snacks/snacks.module.js';
         },
       }),
     }),
-    // Per-instance baseline. OTP and login get stricter, database-backed limits.
+    // Per route and API instance. Codes and accounts also have limits kept in the database.
     ThrottlerModule.forRootAsync({
       inject: [ENV],
-      useFactory: (env: Env) => [{ ttl: 60_000, limit: env.RATE_LIMIT_PER_MINUTE }],
+      useFactory: (env: Env) => ({
+        errorMessage: 'Too many requests. Please wait a minute and try again.',
+        throttlers: [
+          { name: 'default', ttl: 60_000, limit: env.RATE_LIMIT_PER_MINUTE },
+          // With the usual 120 requests a minute: 10 guesses a minute.
+          { name: 'guesses', ttl: 60_000, limit: Math.max(1, Math.round(env.RATE_LIMIT_PER_MINUTE / 12)), skipIf: (context) => !Reflect.getMetadata(GUESSABLE, context.getHandler()) },
+        ],
+      }),
     }),
     PrismaModule,
     AuthModule,

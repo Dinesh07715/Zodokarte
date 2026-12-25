@@ -4,7 +4,7 @@ import { IsEmail, IsString, Matches, MaxLength } from 'class-validator';
 import type { Request, Response } from 'express';
 import { IsIndianMobile } from '../common/validators.js';
 import { UserRole } from '../generated/prisma/client.js';
-import { CurrentUser, OptionalAuth, Public, StaffOnly, type AuthUser } from './access.js';
+import { CurrentUser, Guessable, OptionalAuth, Public, StaffOnly, type AuthUser } from './access.js';
 import { OTP_RULES, OtpService } from './otp.service.js';
 import { IsNewPassword } from './password.js';
 import { SessionService } from './session.service.js';
@@ -59,6 +59,7 @@ export class AuthController {
   }
 
   @Public()
+  @Guessable()
   @Post('otp/verify')
   @HttpCode(204)
   @ApiOperation({ summary: 'Sign a customer in with their code' })
@@ -67,6 +68,7 @@ export class AuthController {
   }
 
   @Public()
+  @Guessable()
   @Post('staff/login')
   @HttpCode(204)
   @ApiOperation({ summary: 'Sign in the owner or staff' })
@@ -75,6 +77,7 @@ export class AuthController {
   }
 
   @StaffOnly()
+  @Guessable()
   @Post('staff/password')
   @HttpCode(204)
   @ApiOperation({ summary: 'Change your own password. Ends your sessions everywhere else.' })
