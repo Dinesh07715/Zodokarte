@@ -32,7 +32,8 @@ const envSchema = z
     /** google: road distances from the Routes API. none: only those the owner enters. */
     MAPS_PROVIDER: z.enum(['google', 'none']).default('none'),
     GOOGLE_MAPS_API_KEY: optional,
-    PAYMENT_PROVIDER: z.enum(['mock', 'razorpay']),
+    /** none: customers cannot pay online; staff record payments. mock: development only, moves no money. */
+    PAYMENT_PROVIDER: z.enum(['mock', 'razorpay', 'none']),
     RAZORPAY_KEY_ID: optional,
     RAZORPAY_KEY_SECRET: optional,
     RAZORPAY_WEBHOOK_SECRET: optional,

@@ -906,6 +906,8 @@ model PaymentTransaction {
   /// Razorpay payment or refund id. Unique, so replays cannot double-count.
   providerRef   String?           @unique @map("provider_ref")
   failureReason String?           @map("failure_reason")
+  /// Why money went back.
+  reason        String?
   createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
   payment       Payment           @relation(fields: [paymentId], references: [id], onDelete: Restrict)

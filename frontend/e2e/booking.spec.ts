@@ -62,16 +62,26 @@ test("a customer books a customised menu, and staff confirm it", async ({ page, 
   await staff.getByRole("button", { name: "Add note" }).click();
   await expect(staff.getByText("Internal remark")).toBeVisible();
   await staff.getByLabel("Message to the customer").fill("See you there");
-  await staff.getByRole("button", { name: "Confirm booking" }).click();
-  await expect(staff.getByRole("button", { name: "Start preparing" })).toBeVisible();
-  await expectAccessible(staff);
-  await staffContext.close();
+  await staff.getByRole("button", { name: "Ask for the advance" }).click();
+  await expect(staff.getByRole("button", { name: "Ask for the advance" })).toBeHidden();
+  await expect(staff.getByRole("button", { name: "Confirm booking" })).toBeVisible();
 
   await page.reload();
+  await expect(page.getByRole("heading", { name: "Waiting for your payment" })).toBeVisible();
+  // A quarter of ₹38,100.
+  await page.getByRole("button", { name: "Pay ₹9,525" }).click();
+  await page.getByRole("button", { name: "Simulate a payment of ₹9,525" }).click();
   await expect(page.getByRole("heading", { name: "Your booking is confirmed" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pay the balance" })).toBeVisible();
   await expect(page.getByText("See you there")).toBeVisible();
   await expect(page.getByText("Internal remark")).toBeHidden();
   await expect(page.getByRole("button", { name: "Cancel request" })).toBeHidden();
+
+  await staff.reload();
+  await expect(staff.getByRole("button", { name: "Start preparing" })).toBeVisible();
+  await expect(staff.getByRole("link", { name: "₹9,525" })).toBeVisible();
+  await expectAccessible(staff);
+  await staffContext.close();
 });
 
 test("a customer signs in, withdraws a request and signs out", async ({ page, isMobile }) => {

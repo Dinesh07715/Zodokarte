@@ -15,6 +15,7 @@ import { useSession } from "@/features/auth/api";
 import { OtpForm } from "@/features/auth/otp-form";
 import { useCart, useCartChange, type Cart } from "@/features/cart/api";
 import { OrderTotal } from "@/features/cart/cart-page";
+import { usePaymentStatus } from "@/features/payments/api";
 import { useChosenPlace } from "@/features/places/use-chosen-place";
 import { request } from "@/lib/browser-api";
 import { contactFields, optionalText } from "@/lib/fields";
@@ -125,6 +126,7 @@ function CheckoutForm({ cart, destination, user, policy, addresses }: CheckoutFo
     fill(empty);
     changeCart.mutate({ type: "pincode", ...to }, { onSuccess: () => fill(values) });
   };
+  const payment = usePaymentStatus();
   const [isVague, setIsVague] = useState(false);
   const saved = useState(usual?.id ?? "");
   const [, setSavedId] = saved;
@@ -185,7 +187,11 @@ function CheckoutForm({ cart, destination, user, policy, addresses }: CheckoutFo
         <p className="mt-2 whitespace-pre-line">{policy}</p>
         <Checkbox label="I accept the cancellation policy" error={errors.acceptedPolicy?.message} {...register("acceptedPolicy")} />
       </section>
-      <p>You pay nothing now. Online payment is not available yet, so we will contact you about it.</p>
+      <p>
+        {payment.data?.isAvailable
+          ? `You pay on the next page. We keep your snacks for ${payment.data.holdMinutes} minutes until then.`
+          : payment.isSuccess && "You pay nothing now. We will contact you about the payment."}
+      </p>
       <ErrorNotice error={placing.error ?? changeCart.error} />
       {!cart.canCheckout && !placing.isPending && !placing.isSuccess && (
         <p role="alert" className="font-medium text-terracotta">

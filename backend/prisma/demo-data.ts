@@ -12,6 +12,7 @@ export const demoSettings = {
   'catering.onlineBookingEnabled': true,
   'snacks.cancellationPolicy': 'SAMPLE TEXT FOR DEVELOPMENT ONLY. The real cancellation policy for snack orders has not been written yet.',
   'snacks.onlineOrderingEnabled': true,
+  'payments.onlineEnabled': true,
 };
 
 export const DEMO_MENU = 'grand-wedding-spread';

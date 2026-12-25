@@ -87,7 +87,7 @@ test("a customer orders snacks, and staff deliver them", async ({ page, browser 
   await page.getByRole("button", { name: "Place order for ₹460" }).click();
 
   await expect(page.getByRole("heading", { name: "We have your order" })).toBeVisible();
-  await expect(page.getByText("Nothing has been paid")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pay ₹460" })).toBeVisible();
   await expect(page.getByRole("banner").getByRole("link", { name: "Cart", exact: true })).toBeVisible();
   await expectAccessible(page);
   const number = new URL(page.url()).pathname.split("/").pop()!;

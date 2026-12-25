@@ -1,9 +1,11 @@
-import { BadRequestException, Body, Controller, Get, Patch } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Inject, Patch } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
 import { IsObject } from 'class-validator';
 import { CurrentUser, Roles, type AuthUser } from '../auth/access.js';
 import { OtpSender } from '../auth/otp-sender.js';
 import { isBookingOpen, missingForBooking } from '../bookings/booking-rules.js';
+import { ENV } from '../config/config.module.js';
+import type { Env } from '../config/env.js';
 import type { FieldError } from '../common/error-response.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { OrderingGate } from '../orders/ordering-gate.service.js';
@@ -36,6 +38,7 @@ export class AdminSettingsController {
     private readonly audit: AuditService,
     private readonly otpSender: OtpSender,
     private readonly ordering: OrderingGate,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   @Get()
@@ -84,6 +87,9 @@ export class AdminSettingsController {
     if (after['snacks.onlineOrderingEnabled'] && changes.some(([key]) => key.startsWith('snacks.'))) {
       const needs = await this.ordering.missing(after);
       if (needs.length > 0) errors.push({ field: 'snacks.onlineOrderingEnabled', messages: [`Snack ordering still needs: ${needs.join(', ')}`] });
+    }
+    if (after['payments.onlineEnabled'] && !before['payments.onlineEnabled'] && this.env.PAYMENT_PROVIDER === 'none') {
+      errors.push({ field: 'payments.onlineEnabled', messages: ['Online payment still needs a payment provider: see docs/deployment.md'] });
     }
     if (errors.length) throw new BadRequestException({ code: 'VALIDATION_FAILED', message: 'Some settings are invalid. Nothing was saved.', details: errors });
 

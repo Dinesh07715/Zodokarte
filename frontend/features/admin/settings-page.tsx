@@ -47,6 +47,15 @@ const GROUPS: { title: string; settings: Setting[] }[] = [
     ],
   },
   {
+    title: "Online payment",
+    settings: [
+      { key: "payments.onlineEnabled", label: "Let customers pay online", help: "Snack orders are then paid in full, and bookings by their advance. Without it, you record payments yourself.", kind: "switch" },
+      { key: "payments.holdMinutes", label: "Minutes to pay for snacks", help: "An order that is not paid by then is cancelled and its packs go back on sale.", kind: "number" },
+      { key: "payments.reviewBookingsFirst", label: "Look at bookings before payment", help: "Yes: you check each request, then ask for the advance. No: customers pay the advance straight away, within the minutes above, and are confirmed.", kind: "switch" },
+      { key: "payments.advanceDeadlineHours", label: "Hours to pay the advance", help: "Counted from when you ask for it. Unpaid bookings are then cancelled and the date is free again. Empty: no limit.", kind: "number", optional: true },
+    ],
+  },
+  {
     title: "Contact details",
     settings: [
       { key: "business.phone", label: "Phone", help: "What the Call us buttons dial. With country code, such as +91…", kind: "text", optional: true },

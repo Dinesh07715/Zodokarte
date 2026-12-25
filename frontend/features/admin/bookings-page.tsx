@@ -10,6 +10,7 @@ import { BookingDetails } from "@/features/booking/booking-details";
 import { request } from "@/lib/browser-api";
 import { longDate, mapLink, phoneNumber, rupees } from "@/lib/format";
 import { AdminTitle } from "./admin-shell";
+import { PaymentsFor } from "./payments-page";
 import { ListFilter, NoteList, Pager, StatusChange, toQuery } from "./list-parts";
 import { adminBooking, bookingList, useChange } from "./api";
 
@@ -55,6 +56,7 @@ export function BookingsPage() {
 }
 
 const ACTIONS: Partial<Record<BookingStatus, string>> = {
+  AWAITING_PAYMENT: "Ask for the advance",
   CONFIRMED: "Confirm booking",
   PREPARING: "Start preparing",
   OUT_FOR_DELIVERY: "Out for delivery",
@@ -80,9 +82,11 @@ export function AdminBookingPage({ params }: { params: Promise<{ number: string 
         <p>{STATUS_NAMES[booking.status]}</p>
       </AdminTitle>
       <StatusChange statuses={booking.nextStatuses} actions={ACTIONS} busy={status.isPending} error={status.error} onChange={(body, done) => status.mutate({ method: "PATCH", path: `${path}/status`, body }, { onSuccess: done })}>
-        {booking.status === "PENDING" && "Confirming checks the date and the price again. Online payment is not connected yet, so arrange the advance with the customer first."}
+        {booking.status === "PENDING" && "Ask for the advance, and the booking is confirmed as soon as it is paid. Or confirm without it. Confirming checks the date and the price again."}
+        {booking.status === "AWAITING_PAYMENT" && "Paying the advance confirms this booking by itself. If it is paid and still waiting, the date was closed meanwhile."}
       </StatusChange>
       <BookingDetails booking={booking} />
+      <PaymentsFor reference={booking.bookingNumber} balance={booking.status === "CANCELLED" ? "0" : booking.balanceAmount} queryKey={queryKey} />
       <p className="mt-8"><TextLink href={mapLink(booking.venue)}>Open the address in Google Maps</TextLink></p>
       <NoteList notes={booking.notes} busy={addNote.isPending} error={addNote.error} onAdd={(body, done) => addNote.mutate({ method: "POST", path: `${path}/notes`, body: { body } }, { onSuccess: done })} />
     </>

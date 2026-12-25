@@ -14,9 +14,13 @@ export const ORIGIN = 'http://localhost:3000';
 export const STAFF_PASSWORD = 'correct horse battery';
 export type Agent = ReturnType<typeof request.agent>;
 
-export async function startApp() {
+/** `env`: variables that differ from test/env.ts, for this one app. */
+export async function startApp(env: Record<string, string> = {}) {
+  const before = { ...process.env };
+  Object.assign(process.env, env);
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-  const app = moduleRef.createNestApplication<NestExpressApplication>();
+  process.env = before;
+  const app = moduleRef.createNestApplication<NestExpressApplication>({ rawBody: true });
   configureApp(app);
   await app.init();
   const prisma = app.get(PrismaService);
@@ -49,6 +53,9 @@ export async function startApp() {
     },
     async reset() {
       await prisma.callbackRequest.deleteMany();
+      await prisma.webhookEvent.deleteMany();
+      await prisma.paymentTransaction.deleteMany();
+      await prisma.payment.deleteMany();
       await prisma.bookingNote.deleteMany();
       await prisma.booking.deleteMany();
       await prisma.bookingAvailability.deleteMany();

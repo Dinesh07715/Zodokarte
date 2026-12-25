@@ -66,7 +66,7 @@ export function slotStatus(settings: BookingSettings, day: string, slot: MealSlo
 
 /** Where staff may move a booking next. */
 export const NEXT_STATUSES: Record<BookingStatus, BookingStatus[]> = {
-  PENDING: ['CONFIRMED', 'CANCELLED'],
+  PENDING: ['AWAITING_PAYMENT', 'CONFIRMED', 'CANCELLED'],
   AWAITING_PAYMENT: ['CONFIRMED', 'CANCELLED'],
   CONFIRMED: ['PREPARING', 'CANCELLED'],
   PREPARING: ['OUT_FOR_DELIVERY', 'CANCELLED'],

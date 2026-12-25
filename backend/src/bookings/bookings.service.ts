@@ -1,17 +1,26 @@
-import { ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { ConflictException, Inject, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { OtpSender } from '../auth/otp-sender.js';
 import { addDays, businessDay } from '../common/business-time.js';
+import { ENV } from '../config/config.module.js';
+import type { Env } from '../config/env.js';
 import { newReference } from '../common/reference.js';
 import { money } from '../common/response.js';
 import { Prisma, type BookingStatus, type MealSlot } from '../generated/prisma/client.js';
+import { canPayOnline, minutesFromNow } from '../payments/payment-rules.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
-import { bookingInclude, toBooking, toPrice, toSummary, type BookingRow, type PolicySnapshot } from './booking.mapper.js';
+import { bookingInclude, canWithdraw, toBooking, toPrice, toSummary, type BookingRow, type PolicySnapshot } from './booking.mapper.js';
 import { isBookingOpen, NEXT_STATUSES, slotStatus, slotWindow, timeStatus, type BookingSettings, type SlotStatus } from './booking-rules.js';
 import type { BookingResponse, BookingSummaryResponse, CreateBookingDto, DayResponse, QuoteDto, QuoteResponse } from './bookings.dto.js';
 import { pricedMenuInclude, quoteBooking, type Quote } from './pricing.js';
 
 type Tx = Prisma.TransactionClient;
+interface StatusChange {
+  /** null: the system itself, such as a verified payment or a passed deadline. */
+  changedById: string | null;
+  note?: string;
+  reason?: string;
+}
 const SLOTS: MealSlot[] = ['LUNCH', 'DINNER'];
 /** Unconfirmed requests hold real capacity, so one customer may not pile them up. */
 const MAX_PENDING_PER_CUSTOMER = 3;
@@ -31,6 +40,7 @@ export class BookingsService {
     private readonly prisma: PrismaService,
     private readonly settings: SettingsService,
     private readonly otpSender: OtpSender,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   async getWindow() {
@@ -66,7 +76,7 @@ export class BookingsService {
       const existing = await tx.booking.findUnique({ where: repeatKey, include: bookingInclude });
       if (existing) return existing;
 
-      const pending = await tx.booking.count({ where: { customerId, status: 'PENDING' } });
+      const pending = await tx.booking.count({ where: { customerId, status: { in: ['PENDING', 'AWAITING_PAYMENT'] } } });
       if (pending >= MAX_PENDING_PER_CUSTOMER) {
         throw new ConflictException({
           code: 'TOO_MANY_PENDING',
@@ -83,11 +93,15 @@ export class BookingsService {
       if (byTime !== 'AVAILABLE' || !window) throw unavailable(byTime === 'AVAILABLE' ? 'NOT_OFFERED' : byTime);
       const availabilityId = await this.reserve(tx, dto, settings);
 
+      const paysNow = canPayOnline(settings, this.env) && !settings['payments.reviewBookingsFirst'];
+      const status = paysNow ? 'AWAITING_PAYMENT' : 'PENDING';
       const { contact, venue, needs } = dto;
       const created = await tx.booking.create({
         data: {
           bookingNumber: newReference('ZB'),
           customerId,
+          status,
+          holdExpiresAt: paysNow ? minutesFromNow(settings['payments.holdMinutes']) : null,
           idempotencyKey: dto.idempotencyKey,
           availabilityId,
           eventDate: new Date(dto.eventDate),
@@ -120,7 +134,7 @@ export class BookingsService {
           policySnapshot: { cancellationPolicy: settings['payments.cancellationPolicy'], advance: settings['payments.advance'] } satisfies PolicySnapshot,
           items: { create: quote.dishes.map((dish, sortOrder) => ({ ...dish, sortOrder })) },
           customizations: { create: quote.lines },
-          statusUpdates: { create: { status: 'PENDING' } },
+          statusUpdates: { create: { status } },
         },
         include: bookingInclude,
       });
@@ -142,7 +156,7 @@ export class BookingsService {
   /** Customers may withdraw a request until we confirm it. After that the cancellation policy applies. */
   async cancelMine(customerId: string, bookingNumber: string): Promise<BookingResponse> {
     const booking = await this.find({ customerId, bookingNumber });
-    if (booking.status !== 'PENDING') {
+    if (!canWithdraw(booking)) {
       throw new ConflictException({ code: 'CANNOT_CANCEL', message: 'This booking can no longer be cancelled online. Please contact us.' });
     }
     return this.changeStatus(booking, 'CANCELLED', { changedById: customerId, reason: 'Cancelled by customer' });
@@ -154,37 +168,41 @@ export class BookingsService {
     return booking;
   }
 
+  async changeStatus(booking: BookingRow, status: BookingStatus, change: StatusChange): Promise<BookingResponse> {
+    await this.prisma.$transaction((tx) => this.applyStatus(tx, booking, status, change));
+    return toBooking(await this.find({ bookingNumber: booking.bookingNumber }));
+  }
+
   /** The single path for every status change: checks it, keeps capacity right and records the timeline. */
-  async changeStatus(
-    booking: BookingRow,
-    status: BookingStatus,
-    { changedById, note, reason }: { changedById: string; note?: string; reason?: string },
-  ): Promise<BookingResponse> {
+  async applyStatus(tx: Tx, booking: BookingRow, status: BookingStatus, { changedById, note, reason }: StatusChange): Promise<void> {
     if (!NEXT_STATUSES[booking.status].includes(status)) {
       throw new ConflictException({ code: 'STATUS_NOT_ALLOWED', message: `A booking that is ${booking.status} cannot become ${status}.` });
     }
-    await this.prisma.$transaction(async (tx) => {
-      if (status === 'CONFIRMED') await this.recheck(tx, booking);
-      const now = new Date();
-      const { count } = await tx.booking.updateMany({
-        where: { id: booking.id, status: booking.status },
-        data: {
-          status,
-          ...(status === 'CONFIRMED' && { confirmedAt: now }),
-          ...(status === 'CANCELLED' && { cancelledAt: now, cancellationReason: reason, capacityReleasedAt: now }),
-        },
-      });
-      if (count === 0) throw new ConflictException({ code: 'STATUS_CHANGED', message: 'Someone else has just updated this booking. Please reload it.' });
-      if (status === 'CANCELLED') {
-        // The status check above lets this run once per booking.
-        await tx.bookingAvailability.update({
-          where: { id: booking.availabilityId },
-          data: { bookedCount: { decrement: 1 }, bookedGuests: { decrement: booking.guestCount } },
-        });
-      }
-      await tx.bookingStatusUpdate.create({ data: { bookingId: booking.id, status, note: note ?? reason, changedById } });
+    if (status === 'CONFIRMED') await this.recheck(tx, booking);
+    const now = new Date();
+    const { count } = await tx.booking.updateMany({
+      where: { id: booking.id, status: booking.status },
+      data: {
+        status,
+        holdExpiresAt: status === 'AWAITING_PAYMENT' ? await this.advanceDeadline(booking) : null,
+        ...(status === 'CONFIRMED' && { confirmedAt: now }),
+        ...(status === 'CANCELLED' && { cancelledAt: now, cancellationReason: reason, capacityReleasedAt: now }),
+      },
     });
-    return toBooking(await this.find({ bookingNumber: booking.bookingNumber }));
+    if (count === 0) throw new ConflictException({ code: 'STATUS_CHANGED', message: 'Someone else has just updated this booking. Please reload it.' });
+    if (status === 'CANCELLED') {
+      // The status check above lets this run once per booking.
+      await tx.bookingAvailability.update({
+        where: { id: booking.availabilityId },
+        data: { bookedCount: { decrement: 1 }, bookedGuests: { decrement: booking.guestCount } },
+      });
+    }
+    await tx.bookingStatusUpdate.create({ data: { bookingId: booking.id, status, note: note ?? reason, changedById } });
+  }
+
+  private async advanceDeadline(booking: BookingRow): Promise<Date | null> {
+    const hours = await this.settings.get('payments.advanceDeadlineHours');
+    return hours === null ? null : new Date(Math.min(minutesFromNow(hours * 60).getTime(), booking.eventStartsAt.getTime()));
   }
 
   /** A confirmation is a promise, so everything that could have changed since the request is checked again. */

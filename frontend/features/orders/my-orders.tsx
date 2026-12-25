@@ -11,6 +11,7 @@ import { AccountNav, CancelButton, CustomerOnly, OtherNumberHint } from "@/featu
 import { SignOutButton } from "@/features/auth/login-page";
 import { useReorder } from "@/features/cart/api";
 import { ContactButtons } from "@/features/contact/contact-buttons";
+import { PaymentPanel } from "@/features/payments/payment-panel";
 import { request, RequestError } from "@/lib/browser-api";
 import { dateTime, rupees } from "@/lib/format";
 import { order, ORDER_STATUS_NAMES, orderSummary, type OrderStatus } from "./api";
@@ -61,7 +62,7 @@ function OrderList() {
 }
 
 const HEADLINES: Record<OrderStatus, { title: string; text: string }> = {
-  PLACED: { title: "We have your order", text: "Your snacks are set aside. Nothing has been paid: online payment is not available yet, so we will contact you about it." },
+  PLACED: { title: "We have your order", text: "Your snacks are set aside." },
   PAYMENT_CONFIRMED: { title: "Your payment has arrived", text: "We will accept your order next." },
   ACCEPTED: { title: "Your order is accepted", text: "We will start on it soon." },
   PREPARING: { title: "Your snacks are being prepared", text: "The kitchen is at work." },
@@ -118,6 +119,7 @@ function OrderView({ number }: { number: string }) {
         </p>
       </PageHeader>
       <div className="container-page space-y-10 pb-20">
+        <PaymentPanel reference={query.data.orderNumber} contact={query.data.contact} queryKey={queryKey} />
         <OrderDetails order={query.data} />
         <section className="border-t border-line pt-6">
           <h2 className="mb-4 text-2xl text-green">Questions about this order?</h2>

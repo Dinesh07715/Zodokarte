@@ -31,6 +31,10 @@ export const toPrice = (quote: Omit<Quote, 'dishes'>): PriceResponse => ({
   })),
 });
 
+/** Customers may withdraw until we have confirmed or they have paid. */
+export const canWithdraw = (booking: Pick<BookingRow, 'status' | 'amountPaid'>): boolean =>
+  booking.status === 'PENDING' || (booking.status === 'AWAITING_PAYMENT' && booking.amountPaid.isZero());
+
 export const toSummary = (booking: Omit<BookingRow, keyof typeof bookingInclude>): BookingSummaryResponse => ({
   bookingNumber: booking.bookingNumber,
   status: booking.status,
@@ -64,6 +68,6 @@ export function toBooking(booking: BookingRow): BookingResponse {
     cancellationPolicy: (booking.policySnapshot as PolicySnapshot).cancellationPolicy,
     cancellationReason: booking.cancellationReason,
     timeline: booking.statusUpdates.map((update) => ({ status: update.status, note: update.note, at: update.createdAt.toISOString() })),
-    canCancel: booking.status === 'PENDING',
+    canCancel: canWithdraw(booking),
   };
 }

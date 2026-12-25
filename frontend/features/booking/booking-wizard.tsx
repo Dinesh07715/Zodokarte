@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Checkbox, ErrorNotice, Loading, Select, TextField } from "@/components/form";
 import { useSession } from "@/features/auth/api";
 import { OtpForm } from "@/features/auth/otp-form";
+import { usePaymentStatus } from "@/features/payments/api";
 import { request, RequestError } from "@/lib/browser-api";
 import { longDate, rupees } from "@/lib/format";
 import { booking, customization, quote, SLOT_NAMES, SLOTS, type Slot } from "./api";
@@ -93,6 +94,7 @@ export function BookingWizard({ menus, rules, today, initialMenu }: { menus: Boo
       void queryClient.invalidateQueries({ queryKey: ["availability"] });
     },
   });
+  const payment = usePaymentStatus();
   const slotWasRefused = submit.error instanceof RequestError && submit.error.code.startsWith("SLOT_");
   const goTo = (next: number) => {
     submit.reset();
@@ -271,7 +273,13 @@ export function BookingWizard({ menus, rules, today, initialMenu }: { menus: Boo
             <p className="font-display text-2xl text-green">{menu.name}</p>
             {summary}
             <PriceSummary price={price.data} guestCount={guests} />
-            <p>Nothing is paid now. We check your request and contact you about the advance.</p>
+            <p>
+              {payment.data?.isAvailable && !payment.data.reviewBookingsFirst
+                ? `You pay the advance on the next page. We hold your date for ${payment.data.holdMinutes} minutes until then.`
+                : payment.data?.isAvailable
+                  ? "Nothing is paid now. Once we have checked your request, you can pay the advance here."
+                  : payment.isSuccess && "Nothing is paid now. We check your request and contact you about the advance."}
+            </p>
             <Button variant="secondary" onClick={() => goTo(1)}>
               Back
             </Button>

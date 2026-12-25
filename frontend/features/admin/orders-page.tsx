@@ -11,6 +11,7 @@ import { request } from "@/lib/browser-api";
 import { dateTime, mapLink, phoneNumber, rupees } from "@/lib/format";
 import { AdminTitle } from "./admin-shell";
 import { adminOrder, orderList, useChange } from "./api";
+import { PaymentsFor } from "./payments-page";
 import { ListFilter, Pager, StatusChange, toQuery } from "./list-parts";
 
 export function OrdersPage() {
@@ -77,10 +78,11 @@ export function AdminOrderPage({ params }: { params: Promise<{ number: string }>
         <p>{ORDER_STATUS_NAMES[order.status]}</p>
       </AdminTitle>
       <StatusChange statuses={order.nextStatuses} actions={ACTIONS} busy={status.isPending} error={status.error} onChange={(body, done) => status.mutate({ method: "PATCH", path: `${path}/status`, body }, { onSuccess: done })}>
-        {order.status === "PLACED" && "Online payment is not connected yet, so arrange the payment with the customer first. The packs are already set aside."}
+        {order.status === "PLACED" && "Not paid yet. The packs are set aside; accept it only once you have agreed the payment with the customer."}
         {order.status === "READY_FOR_DISPATCH" && "Sending it out takes the packs out of your stock."}
       </StatusChange>
       <OrderDetails order={order} />
+      <PaymentsFor reference={order.orderNumber} balance={order.status === "CANCELLED" ? "0" : order.balanceAmount} queryKey={queryKey} />
       <p className="mt-8"><TextLink href={mapLink(order.address)}>Open the address in Google Maps</TextLink></p>
     </>
   );

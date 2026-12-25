@@ -1,6 +1,6 @@
 import type { OrderStatus } from '../generated/prisma/client.js';
 
-/** Where staff may move an order next. Phase 6 adds PLACED → PAYMENT_CONFIRMED, made only by a verified payment. */
+/** Where staff may move an order next. PLACED → PAYMENT_CONFIRMED is missing on purpose: only a payment makes it. */
 export const NEXT_ORDER_STATUSES: Record<OrderStatus, OrderStatus[]> = {
   PLACED: ['ACCEPTED', 'CANCELLED'],
   PAYMENT_CONFIRMED: ['ACCEPTED', 'CANCELLED'],

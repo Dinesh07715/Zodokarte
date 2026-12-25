@@ -10,12 +10,13 @@ import { Button, ErrorNotice, Loading, TextField } from "@/components/form";
 import { PageHeader } from "@/components/section";
 import { AccountNav, CustomerOnly } from "@/features/auth/customer-only";
 import { SignOutButton } from "@/features/auth/login-page";
+import { PAYMENT_STATUS_NAMES, PURPOSE_NAMES } from "@/features/payments/api";
 import { useChosenPlace } from "@/features/places/use-chosen-place";
 import { request } from "@/lib/browser-api";
 import { contactFields, optionalText, pincodeText } from "@/lib/fields";
 import { dateTime, phoneNumber, rupees } from "@/lib/format";
 import { detailsPath } from "@/lib/navigation";
-import { addressFields, addressName, localPhone, payments, profile, useAddressChange, useAddresses, type Address, type Payment } from "./api";
+import { addressFields, addressName, localPhone, payments, profile, useAddressChange, useAddresses, type Address } from "./api";
 
 export const ProfilePage = () => (
   <CustomerOnly path="/profile">
@@ -199,8 +200,6 @@ function AddressForm({ address, onClose }: { address?: Address; onClose: () => v
   );
 }
 
-const PURPOSES: Record<Payment["purpose"], string> = { BOOKING_ADVANCE: "Booking advance", BOOKING_BALANCE: "Booking balance", ORDER_FULL: "Snack order" };
-const PAYMENT_STATUSES: Record<Payment["status"], string> = { PENDING: "Not completed", SUCCEEDED: "Paid", FAILED: "Failed", PARTIALLY_REFUNDED: "Partly refunded", REFUNDED: "Refunded" };
 
 function Payments() {
   const query = useQuery({ queryKey: ["payments"], queryFn: () => request(payments, "GET", "/account/payments") });
@@ -209,13 +208,13 @@ function Payments() {
       <h2 className="mb-5 text-2xl text-green">Payments</h2>
       {query.isPending && <Loading />}
       <ErrorNotice error={query.error} />
-      {query.data?.length === 0 && <p className="text-lg">No payments yet. Online payment is not available yet.</p>}
+      {query.data?.length === 0 && <p className="text-lg">No payments yet.</p>}
       <ul className="divide-y divide-line">
         {query.data?.map((p, i) => (
           <li key={i} className="flex flex-wrap justify-between gap-x-6 py-4">
             <div>
               <p>
-                {PURPOSES[p.purpose]},{" "}
+                {PURPOSE_NAMES[p.purpose]},{" "}
                 <Link href={detailsPath(p.reference)} className="font-semibold text-green hover:underline">
                   {p.reference}
                 </Link>
@@ -225,7 +224,7 @@ function Payments() {
             <div className="text-right">
               <p className="text-lg font-semibold">{rupees(p.amount)}</p>
               <p className="text-terracotta">
-                {PAYMENT_STATUSES[p.status]}
+                {PAYMENT_STATUS_NAMES[p.status]}
                 {Number(p.refundedAmount) > 0 && `: ${rupees(p.refundedAmount)}`}
               </p>
             </div>

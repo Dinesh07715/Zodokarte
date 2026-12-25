@@ -44,6 +44,7 @@ jobs:
       SMS_PROVIDER: console
       OTP_HASH_SECRET: only-for-this-throwaway-ci-database
       RATE_LIMIT_PER_MINUTE: 5000
+      OTP_MAX_PER_ADDRESS: 500
       API_LOG: ${{ github.workspace }}/api.log
       STAFF_EMAIL: owner@example.com
       STAFF_PASSWORD: only-for-this-throwaway-ci-database
