@@ -5,7 +5,9 @@ import { IsInt, Min } from 'class-validator';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
+import { Public } from '../src/auth/access.js';
 import { configureApp } from '../src/app.setup.js';
+import type { Prisma } from '../src/generated/prisma/client.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 class ProbeDto {
@@ -13,6 +15,7 @@ class ProbeDto {
 }
 
 /** Exercises the global pipe and filter without depending on a feature module. */
+@Public()
 @Controller('probe')
 class ProbeController {
   @Post() create(@Body() dto: ProbeDto) {
@@ -22,7 +25,13 @@ class ProbeController {
     throw new Error('secret internal detail');
   }
 }
-@Module({ imports: [AppModule], controllers: [ProbeController] })
+@Controller('forgotten')
+class ForgottenController {
+  @Get() get() {
+    return 'should never be reachable';
+  }
+}
+@Module({ imports: [AppModule], controllers: [ProbeController, ForgottenController] })
 class TestModule {}
 
 let app: NestExpressApplication;
@@ -82,6 +91,8 @@ describe('errors', () => {
 });
 
 describe('http security', () => {
+  it('closes a route whose author forgot to say who may use it', () => api().get('/api/v1/forgotten').expect(401));
+
   it('allows only configured origins', async () => {
     const good = await api().get('/api/v1/health/live').set('Origin', 'http://localhost:3000');
     expect(good.headers['access-control-allow-origin']).toBe('http://localhost:3000');
@@ -97,6 +108,15 @@ describe('http security', () => {
 });
 
 describe('public settings', () => {
+  // Put back what the seed wrote: the other files rely on it, in whatever order they run.
+  let seeded: { key: string; value: Prisma.InputJsonValue }[];
+  beforeAll(async () => {
+    seeded = (await prisma.businessSetting.findMany()).map(({ key, value }) => ({ key, value: value as Prisma.InputJsonValue }));
+  });
+  afterAll(async () => {
+    await prisma.businessSetting.deleteMany();
+    await prisma.businessSetting.createMany({ data: seeded });
+  });
   beforeEach(() => prisma.businessSetting.deleteMany());
   const get = async () => (await api().get('/api/v1/settings/public').expect(200)).body as Record<string, unknown>;
 

@@ -1,0 +1,30 @@
+import { applyDecorators } from '@nestjs/common';
+import { Transform } from 'class-transformer';
+import { IsISO8601, IsString, Matches } from 'class-validator';
+
+/** "98765 43210", "098765-43210" and "+91 98765 43210" all become "+919876543210". */
+export function normalizeIndianMobile(value: string): string {
+  const digits = value.replace(/[\s()-]/g, '').replace(/^(\+91|0)/, '');
+  return /^\d{10}$/.test(digits) ? `+91${digits}` : value;
+}
+
+export const IsIndianMobile = () =>
+  applyDecorators(
+    Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? normalizeIndianMobile(value) : value)),
+    Matches(/^\+91[6-9]\d{9}$/, { message: 'Enter a 10-digit Indian mobile number.' }),
+  );
+
+/** A real calendar day as YYYY-MM-DD. */
+export const IsDay = () =>
+  applyDecorators(IsISO8601({ strict: true }), Matches(/^\d{4}-\d{2}-\d{2}$/, { message: '$property must be YYYY-MM-DD' }));
+
+/** Trims before validating, so that blank text counts as empty. */
+export const Text = () =>
+  applyDecorators(
+    Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)),
+    IsString(),
+  );
+
+/** As Text, for optional fields: blank becomes "not given". */
+export const OptionalText = () =>
+  applyDecorators(Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() || undefined : value)));

@@ -1,0 +1,132 @@
+import { UnprocessableEntityException } from '@nestjs/common';
+import { Prisma, type ChargeType } from '../generated/prisma/client.js';
+import type { AllSettings } from '../settings/settings.service.js';
+
+const { Decimal } = Prisma;
+type Decimal = Prisma.Decimal;
+
+/** Everything on a menu that affects what a customer may order and pay. Load with `pricedMenuInclude`. */
+export const pricedMenuInclude = {
+  items: {
+    orderBy: [{ dish: { category: { sortOrder: 'asc' } } }, { sortOrder: 'asc' }],
+    include: {
+      dish: { include: { category: true } },
+      swapOptions: { include: { replacementDish: { include: { category: true } } } },
+    },
+  },
+} satisfies Prisma.CateringMenuInclude;
+export type PricedMenu = Prisma.CateringMenuGetPayload<{ include: typeof pricedMenuInclude }>;
+export type PricedAddon = Prisma.MenuAddonGetPayload<{ include: { dish: { include: { category: true } } } }>;
+
+export interface Selection {
+  guestCount: number;
+  swapOptionIds: string[];
+  addonIds: string[];
+}
+
+export interface QuoteLine {
+  type: 'SWAP' | 'ADDON';
+  replacedName: string | null;
+  name: string;
+  chargeType: ChargeType;
+  unitPrice: Decimal;
+  totalPrice: Decimal;
+}
+
+export interface Quote {
+  basePricePerPerson: Decimal;
+  pricePerPerson: Decimal;
+  additionalCharges: Decimal;
+  totalAmount: Decimal;
+  advanceAmount: Decimal;
+  lines: QuoteLine[];
+  /** What the kitchen cooks: the menu after swaps, plus extra dishes. */
+  dishes: { dishId: string | null; dishName: string; categoryName: string }[];
+}
+
+const refuse = (code: string, message: string) => new UnprocessableEntityException({ code, message });
+const notOffered = () => refuse('CUSTOMIZATION_UNAVAILABLE', 'One of the chosen changes is no longer offered. Please choose again.');
+
+/**
+ * The only place where a booking's price is worked out. It takes choices, never amounts,
+ * and refuses anything the owner has not configured.
+ */
+export function quoteBooking(menu: PricedMenu, addons: PricedAddon[], selection: Selection, settings: AllSettings): Quote {
+  const { guestCount, swapOptionIds, addonIds } = selection;
+  const minGuests = Math.max(menu.minGuests, settings['catering.minGuests']);
+  const maxGuests = Math.min(menu.maxGuests ?? Infinity, settings['catering.maxGuests']);
+  if (guestCount < minGuests) throw refuse('TOO_FEW_GUESTS', `${menu.name} needs at least ${minGuests} guests.`);
+  if (guestCount > maxGuests) throw refuse('TOO_MANY_GUESTS', `${menu.name} serves up to ${maxGuests} guests.`);
+
+  if ((swapOptionIds.length || addonIds.length) && !menu.isCustomizable) throw notOffered();
+  const threshold = menu.customizationMinGuests ?? settings['catering.customizationMinGuests'];
+  const assertEnoughGuests = (name: string, own: number | null) => {
+    const needed = own ?? threshold;
+    if (guestCount < needed) throw refuse('CUSTOMIZATION_NEEDS_MORE_GUESTS', `${name} is available from ${needed} guests.`);
+  };
+
+  const servable = (dish: { isActive: boolean; deletedAt: Date | null }) => dish.isActive && !dish.deletedAt;
+  const lines: QuoteLine[] = [];
+  const swapped = new Map<string, PricedMenu['items'][number]['swapOptions'][number]['replacementDish']>();
+
+  for (const id of swapOptionIds) {
+    const item = menu.items.find((i) => i.swapOptions.some((o) => o.id === id));
+    const option = item?.swapOptions.find((o) => o.id === id);
+    if (!item?.isSwappable || !option?.isActive || !servable(option.replacementDish)) throw notOffered();
+    if (swapped.has(item.id)) throw refuse('DISH_SWAPPED_TWICE', `Choose one replacement for ${item.dish.name}.`);
+    assertEnoughGuests(option.replacementDish.name, option.minGuests);
+    swapped.set(item.id, option.replacementDish);
+    lines.push({
+      type: 'SWAP',
+      replacedName: item.dish.name,
+      name: option.replacementDish.name,
+      chargeType: 'PER_PERSON',
+      unitPrice: option.extraPerPerson,
+      totalPrice: option.extraPerPerson.mul(guestCount),
+    });
+  }
+  const chosenAddons = addonIds.map((id) => {
+    const addon = addons.find((a) => a.id === id);
+    const belongs = addon && (addon.menuId === null || addon.menuId === menu.id);
+    if (!belongs || !addon.isActive || (addon.dish && !servable(addon.dish))) throw notOffered();
+    assertEnoughGuests(addon.name, addon.minGuests);
+    lines.push({
+      type: 'ADDON',
+      replacedName: null,
+      name: addon.name,
+      chargeType: addon.chargeType,
+      unitPrice: addon.price,
+      totalPrice: addon.chargeType === 'FLAT' ? addon.price : addon.price.mul(guestCount),
+    });
+    return addon;
+  });
+
+  const dishes: Quote['dishes'] = menu.items
+    .map((item) => swapped.get(item.id) ?? item.dish)
+    .filter(servable)
+    .map((dish) => ({ dishId: dish.id, dishName: dish.name, categoryName: dish.category.name }));
+  if (new Set(dishes.map((d) => d.dishName)).size < dishes.length) {
+    throw refuse('DISH_CHOSEN_TWICE', 'The same dish would be served twice. Please choose a different replacement.');
+  }
+  dishes.push(...chosenAddons.map((a) => ({ dishId: a.dishId, dishName: a.name, categoryName: a.dish?.category.name ?? 'Extras' })));
+
+  const sum = (type: ChargeType) => lines.filter((l) => l.chargeType === type).reduce((total, l) => total.add(l.unitPrice), new Decimal(0));
+  const pricePerPerson = menu.pricePerPerson.add(sum('PER_PERSON'));
+  const additionalCharges = sum('FLAT');
+  const totalAmount = pricePerPerson.mul(guestCount).add(additionalCharges);
+  return {
+    basePricePerPerson: menu.pricePerPerson,
+    pricePerPerson,
+    additionalCharges,
+    totalAmount,
+    advanceAmount: advanceFor(totalAmount, settings['payments.advance']),
+    lines,
+    dishes,
+  };
+}
+
+function advanceFor(total: Decimal, advance: AllSettings['payments.advance']): Decimal {
+  if (!advance) return new Decimal(0); // Booking is closed while this is pending, so it is only ever displayed.
+  const amount = advance.type === 'PERCENTAGE' ? total.mul(advance.value).div(100).toDecimalPlaces(2) : new Decimal(advance.value);
+  return Decimal.min(amount, total);
+}

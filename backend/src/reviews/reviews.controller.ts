@@ -1,5 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
+import { Public } from '../auth/access.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 export class ReviewResponse {
@@ -9,6 +10,7 @@ export class ReviewResponse {
   @ApiProperty() body!: string;
 }
 
+@Public()
 @ApiTags('reviews')
 @Controller('reviews')
 export class ReviewsController {

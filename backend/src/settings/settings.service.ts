@@ -2,6 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SETTINGS, type SettingKey, type SettingValue } from './settings.registry.js';
 
+export type AllSettings = { [K in SettingKey]: SettingValue<K> };
+
 const publicKeys = (Object.keys(SETTINGS) as SettingKey[]).filter((key) => SETTINGS[key].isPublic);
 
 @Injectable()
@@ -13,6 +15,14 @@ export class SettingsService {
   async get<K extends SettingKey>(key: K): Promise<SettingValue<K>> {
     const row = await this.prisma.businessSetting.findUnique({ where: { key } });
     return this.resolve(key, row?.value);
+  }
+
+  /** Every setting in one query, for code that needs several. */
+  async getAll(): Promise<AllSettings> {
+    const rows = await this.prisma.businessSetting.findMany();
+    const stored = new Map(rows.map((row) => [row.key, row.value]));
+    const keys = Object.keys(SETTINGS) as SettingKey[];
+    return Object.fromEntries(keys.map((key) => [key, this.resolve(key, stored.get(key))])) as AllSettings;
   }
 
   async getPublic(): Promise<Record<string, unknown>> {

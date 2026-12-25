@@ -1,0 +1,69 @@
+import { money } from '../common/response.js';
+import type { Prisma } from '../generated/prisma/client.js';
+import type { BookingResponse, BookingSummaryResponse, PriceResponse } from './bookings.dto.js';
+import type { Quote } from './pricing.js';
+
+export const bookingInclude = {
+  items: { orderBy: { sortOrder: 'asc' } },
+  customizations: true,
+  statusUpdates: { orderBy: { createdAt: 'asc' } },
+} satisfies Prisma.BookingInclude;
+export type BookingRow = Prisma.BookingGetPayload<{ include: typeof bookingInclude }>;
+
+/** The terms as they stood when the customer booked. */
+export interface PolicySnapshot extends Prisma.JsonObject {
+  cancellationPolicy: string;
+}
+
+export const toPrice = (quote: Omit<Quote, 'dishes'>): PriceResponse => ({
+  basePricePerPerson: money(quote.basePricePerPerson),
+  pricePerPerson: money(quote.pricePerPerson),
+  additionalCharges: money(quote.additionalCharges),
+  totalAmount: money(quote.totalAmount),
+  advanceAmount: money(quote.advanceAmount),
+  lines: quote.lines.map((line) => ({
+    type: line.type,
+    replacedName: line.replacedName,
+    name: line.name,
+    chargeType: line.chargeType,
+    unitPrice: money(line.unitPrice),
+    totalPrice: money(line.totalPrice),
+  })),
+});
+
+export const toSummary = (booking: Omit<BookingRow, keyof typeof bookingInclude>): BookingSummaryResponse => ({
+  bookingNumber: booking.bookingNumber,
+  status: booking.status,
+  eventDate: booking.eventDate.toISOString().slice(0, 10),
+  slot: booking.slot,
+  guestCount: booking.guestCount,
+  menuName: booking.menuName,
+  totalAmount: money(booking.totalAmount),
+});
+
+export function toBooking(booking: BookingRow): BookingResponse {
+  const courses = Map.groupBy(booking.items, (item) => item.categoryName);
+  return {
+    ...toSummary(booking),
+    startsAt: booking.eventStartsAt.toISOString(),
+    endsAt: booking.eventEndsAt.toISOString(),
+    contact: { name: booking.contactName, phone: booking.contactPhone, email: booking.contactEmail ?? undefined },
+    venue: { addressLine: booking.addressLine, landmark: booking.landmark ?? undefined, city: booking.city, pincode: booking.pincode },
+    needs: {
+      lessSpice: booking.lessSpice,
+      jainFood: booking.jainFood,
+      hasLiftAccess: booking.hasLiftAccess ?? undefined,
+      floorNumber: booking.floorNumber ?? undefined,
+      parkingInfo: booking.parkingInfo ?? undefined,
+      instructions: booking.specialInstructions ?? undefined,
+    },
+    courses: [...courses].map(([name, items]) => ({ name, dishes: items.map((item) => item.dishName) })),
+    price: toPrice({ ...booking, lines: booking.customizations }),
+    amountPaid: money(booking.amountPaid),
+    balanceAmount: money(booking.totalAmount.sub(booking.amountPaid)),
+    cancellationPolicy: (booking.policySnapshot as PolicySnapshot).cancellationPolicy,
+    cancellationReason: booking.cancellationReason,
+    timeline: booking.statusUpdates.map((update) => ({ status: update.status, note: update.note, at: update.createdAt.toISOString() })),
+    canCancel: booking.status === 'PENDING',
+  };
+}

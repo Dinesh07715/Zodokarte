@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseEnv } from './env.js';
 
-const base = { DATABASE_URL: 'postgresql://u:p@localhost:5432/db', PAYMENT_PROVIDER: 'mock' };
+const base = { DATABASE_URL: 'postgresql://u:p@localhost:5432/db', PAYMENT_PROVIDER: 'mock', OTP_HASH_SECRET: 'x'.repeat(32) };
 const razorpay = {
   PAYMENT_PROVIDER: 'razorpay',
   RAZORPAY_KEY_ID: 'id',
@@ -16,6 +16,10 @@ describe('parseEnv', () => {
 
   it('refuses mock payments in production', () => {
     expect(() => parseEnv({ ...base, NODE_ENV: 'production' })).toThrow(/PAYMENT_PROVIDER: mock payments/);
+  });
+
+  it('refuses to log sign-in codes in production', () => {
+    expect(() => parseEnv({ ...base, ...razorpay, NODE_ENV: 'production', SMS_PROVIDER: 'console' })).toThrow(/SMS_PROVIDER/);
   });
 
   it('hides API docs in production unless asked', () => {

@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Settings } from "@/features/settings/api";
 import { phoneNumber } from "@/lib/format";
-import { NAV_LINKS, POLICY_LINKS } from "@/lib/navigation";
+import { ACCOUNT_LINK, NAV_LINKS, POLICY_LINKS } from "@/lib/navigation";
 
 const linkClass = "inline-block py-1.5 hover:underline";
 
@@ -35,7 +35,7 @@ export function SiteFooter({ settings }: { settings: Settings }) {
           <p className="mt-2 max-w-xs">{tagline}</p>
         </div>
         <Column title="Explore">
-          <Links links={NAV_LINKS} />
+          <Links links={[...NAV_LINKS, ACCOUNT_LINK]} />
         </Column>
         <Column title="Policies">
           <Links links={POLICY_LINKS} />

@@ -1,10 +1,7 @@
-import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import type { AxeResults } from "axe-core";
+import { expectAccessible } from "./accessibility";
 
-const axeSource = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
-
-const PAGES = ["/", "/catering", "/catering/bagara-special", "/catering/book?menu=bagara-special", "/snacks", "/today-menu", "/about", "/contact", "/terms"];
+const PAGES = ["/", "/catering", "/catering/bagara-special", "/catering/book?menu=bagara-special", "/snacks", "/today-menu", "/about", "/contact", "/terms", "/login", "/admin/login"];
 
 for (const path of PAGES) {
   test(`${path} is accessible and fits the screen`, async ({ page }) => {
@@ -14,10 +11,7 @@ for (const path of PAGES) {
 
     await page.goto(path, { waitUntil: "networkidle" });
     await expect(page.locator("h1")).toHaveCount(1);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await page.evaluate(axeSource);
-    const { violations } = await page.evaluate(() => (window as unknown as { axe: { run(): Promise<AxeResults> } }).axe.run());
-    expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+    await expectAccessible(page);
     expect(problems).toEqual([]);
   });
 }
@@ -37,7 +31,8 @@ test("every internal link leads somewhere", async ({ request }) => {
   expect(seen.size).toBeGreaterThan(20);
 });
 
-test("booking carries the chosen menu into the WhatsApp message", async ({ page }) => {
+test("while online booking is closed, the chosen menu goes into a WhatsApp message", async ({ page }) => {
+  await page.route("**/api/v1/bookings/window", (route) => route.fulfill({ json: { isOpen: false, today: "2026-12-25" } }));
   await page.goto("/catering/bagara-special");
   await page.getByRole("link", { name: "Book this menu" }).click();
   await expect(page.getByRole("link", { name: "Send details on WhatsApp" })).toHaveAttribute("href", /Menu%3A%20Bagara%20Special/);

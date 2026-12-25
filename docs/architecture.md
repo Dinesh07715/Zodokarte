@@ -14,9 +14,9 @@ One Next.js app serves customers and the owner. One NestJS modular monolith owns
 |---|---|
 | **The browser calls the API through the website's own origin** (`/api/*` rewrite) | Session cookies are first-party everywhere, including Vercel previews. Separate `vercel.app` and `railway.app` domains would make them third-party, which browsers block. |
 | **Opaque session tokens in the database, not JWTs** | Signing out, suspending a user or changing a role takes effect at once. Only a SHA-256 hash is stored. The cookie is `HttpOnly`, `Secure`, `SameSite=Lax`. |
-| **CSRF: `SameSite=Lax` plus an `Origin` check on every state-changing request** | No token plumbing. Webhooks are exempt because they are signed. Built with sessions in Phase 3. |
+| **CSRF: `SameSite=Lax` plus an `Origin` check on every state-changing request** | No token plumbing. Webhooks are exempt because they are signed. |
 | **The server computes all prices** | Requests carry only ids and quantities. Unknown fields such as `totalAmount` are rejected, and the database checks that totals add up. |
-| **Capacity and stock are reserved by one conditional `UPDATE`** in the same transaction as the booking or order | PostgreSQL's row lock prevents double booking. Unpaid holds expire and give the capacity back. |
+| **Capacity and stock are reserved by one conditional `UPDATE`** in the same transaction as the booking or order | PostgreSQL's row lock prevents double booking. Confirming locks the same row and checks the date and price again. Unpaid holds expire and give the capacity back. |
 | **Payments count only after server-side signature or webhook verification** | Provider ids are unique, so replays do nothing. The API will not start in production with mock payments. |
 | **Notifications go through a database outbox** | Queued in the same transaction as the change, sent afterwards, retried. A provider outage cannot lose or block an order. |
 | **Delivery rules are data** | A product goes to a zone if they share a packaging type. The owner edits both. |
@@ -40,8 +40,14 @@ One Next.js app serves customers and the owner. One NestJS modular monolith owns
 
 - Public pages are prerendered from the API at build time, then refreshed in the background about once a minute (the `content` profile in `next.config.ts`). If the API goes down they keep being served for up to a week. **The API must be up during a build.**
 - Today's menu is loaded per visit, so an old cached page never shows yesterday's food.
-- Each read has a cache tag (`settings`, `menus`, `daily-menu`, `products`, `delivery-zones`, `reviews`). Phase 7 clears these when the owner saves a change.
+- Each read has a cache tag (`settings`, `menus`, `daily-menu`, `products`, `delivery-zones`, `reviews`). Phase 7 clears these when the owner saves a change; until then it shows within about a minute.
 - An unknown menu address shows "Page not found" with `noindex`, but its HTTP status is 200, because the page shell is sent first.
+
+## Bookings
+
+`bookings/pricing.ts` is the only code that prices a booking, and `bookings/booking-rules.ts` holds when booking is open, which dates are free and which status may follow which. `BookingsService.create` runs in one transaction: lock the customer, return the earlier booking if this is a repeat, price again, reserve the place, save. Every status change goes through `changeStatus`, which also gives the place back and writes the timeline. Admin changes to settings, dates and menus are written to `audit_logs` in the same transaction.
+
+Next.js keeps earlier pages alive in the background. A page that redirects visitors must therefore see a fresh session, and signing out reloads the site to drop personal data from memory.
 
 ## Design system
 
@@ -51,6 +57,6 @@ One Next.js app serves customers and the owner. One NestJS modular monolith owns
 
 ## Known limits to handle
 
-- **Rate limiting** is 120 requests per minute per IP and per API instance. Server rendering reaches the API from Vercel's few IPs, so every public read is cached (`use cache`). Keep it that way.
-- **Client IP** depends on `TRUST_PROXY_HOPS`. Too high lets callers forge their address. Verify it on staging.
+- **Rate limiting** is 120 requests per minute per IP and per API instance (`RATE_LIMIT_PER_MINUTE`). Server rendering reaches the API from Vercel's few IPs, so every public read is cached (`use cache`). Keep it that way.
+- **Client IP** depends on `TRUST_PROXY_HOPS`. Browser calls pass through Vercel and then Railway, so the wrong number makes all visitors look like one, and they would share one limit on requests and sign-in codes. Too high lets callers forge their address. Verify it on staging. The limits per phone number do not depend on it.
 - **Pinned versions:** Prisma stays on 7.10.1 until `@prisma/client` 8 is stable. TypeScript stays on 5.9 until typescript-eslint supports 7. `overrides` in `backend/package.json` patch two vulnerable packages inside the Prisma CLI; drop them when Prisma updates.

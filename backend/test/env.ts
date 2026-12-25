@@ -12,6 +12,9 @@ Object.assign(process.env, {
   CORS_ORIGINS: 'http://localhost:3000',
   LOG_LEVEL: 'silent',
   PAYMENT_PROVIDER: 'mock',
+  SMS_PROVIDER: 'console',
+  OTP_HASH_SECRET: 'test-secret-test-secret-test-secret',
+  RATE_LIMIT_PER_MINUTE: '100000',
   ENABLE_API_DOCS: 'true',
   TRUST_PROXY_HOPS: '0',
 });

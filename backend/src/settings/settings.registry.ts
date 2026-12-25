@@ -23,6 +23,8 @@ function isTimeZone(value: string): boolean {
 }
 
 const text = z.string().trim().min(1).max(500);
+const clock = z.iso.time({ precision: -1 });
+const window = z.object({ start: clock, end: clock }).refine((w) => w.start < w.end, 'must end after it starts');
 const guests = z.int().positive();
 
 /**
@@ -52,8 +54,13 @@ export const SETTINGS = {
   'catering.advanceNoticeHours': define(true, z.int().min(0), 48),
   /** "Above 100 guests" in the brief. */
   'catering.customizationMinGuests': define(true, guests, 101),
-  'catering.lunchTime': define(true, z.iso.time({ precision: -1 }).nullable(), null),
-  'catering.dinnerTime': define(true, z.iso.time({ precision: -1 }).nullable(), null),
+  /** Delivery windows. null: that meal is not offered. */
+  'catering.lunchWindow': define(true, window.nullable(), null),
+  'catering.dinnerWindow': define(true, window.nullable(), null),
+  /** How far ahead the calendar goes. */
+  'catering.bookingHorizonDays': define(true, z.int().min(1).max(730), 180),
+  /** The owner's switch. Booking also needs limits, an advance and a cancellation policy: see booking-rules.ts. */
+  'catering.onlineBookingEnabled': define(false, z.boolean(), false),
   'catering.maxBookingsPerSlot': define(false, z.int().positive().nullable(), null),
   'catering.maxGuestsPerSlot': define(false, guests.nullable(), null),
 

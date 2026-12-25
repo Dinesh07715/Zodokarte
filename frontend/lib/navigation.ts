@@ -1,6 +1,6 @@
 /**
- * Links appear once their page works. Sign in and Track Order arrive with accounts
- * (Phases 3 and 5), Cart with checkout (Phase 4).
+ * Links appear once their page works. Cart arrives with checkout (Phase 4),
+ * Track Order with snack orders.
  */
 export const NAV_LINKS = [
   { href: "/", label: "Home" },
@@ -10,6 +10,8 @@ export const NAV_LINKS = [
   { href: "/about", label: "About Us" },
   { href: "/contact", label: "Contact" },
 ];
+
+export const ACCOUNT_LINK = { href: "/my-bookings", label: "My Bookings" };
 
 export const POLICY_LINKS = [
   { href: "/privacy-policy", label: "Privacy policy" },

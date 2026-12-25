@@ -1,6 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { Prisma } from '../generated/prisma/client.js';
 
+export class Paginated {
+  @ApiProperty() page!: number;
+  @ApiProperty() pageSize!: number;
+  @ApiProperty() total!: number;
+}
+
 export class ImageResponse {
   @ApiProperty() url!: string;
   @ApiProperty() alt!: string;

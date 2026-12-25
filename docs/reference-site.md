@@ -32,7 +32,7 @@ Prices and minimum guests match the brief.
 
 ## Effects on the design
 
-- **Rotating dishes.** "Veg Curry", "Pappu" and "Sambar / Rasam" mean whatever the kitchen cooks that day, and booking shows the dish for the chosen date. Phase 3 adds a way for a menu item to follow the daily menu.
-- **Delivery windows, not times.** Phase 3 replaces the `lunchTime` and `dinnerTime` settings with windows. The 48-hour rule should count from the start of the window.
+- **Rotating dishes.** "Veg Curry", "Pappu" and "Sambar / Rasam" mean whatever the kitchen cooks that day, and booking shows the dish for the chosen date. Menu pages mark these as changing daily; showing the dish for the date needs the daily-menu screens of Phase 7.
+- **Delivery windows, not times.** Settings hold a window for each meal, and the 48-hour rule counts from its start.
 - **Snacks ask for the location first**, then list what can be delivered there. The brief wants an open catalogue for search engines, so Phase 4 shows everything and marks what cannot reach the chosen location.
 - **"Request a call back"** exists on every page and is not in the brief.

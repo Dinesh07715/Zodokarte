@@ -22,6 +22,11 @@ const envSchema = z
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
     ENABLE_API_DOCS: flag.optional(),
+    RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(120),
+    /** Keys the hash of one-time codes. Changing it only invalidates codes in flight. */
+    OTP_HASH_SECRET: z.string().min(32),
+    /** console: print codes in the API log, for development. none: customers cannot sign in. */
+    SMS_PROVIDER: z.enum(['console', 'none']).default('none'),
     PAYMENT_PROVIDER: z.enum(['mock', 'razorpay']),
     RAZORPAY_KEY_ID: optional,
     RAZORPAY_KEY_SECRET: optional,
@@ -30,6 +35,9 @@ const envSchema = z
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production' && env.PAYMENT_PROVIDER === 'mock') {
       ctx.addIssue({ code: 'custom', path: ['PAYMENT_PROVIDER'], message: 'mock payments are not allowed in production' });
+    }
+    if (env.NODE_ENV === 'production' && env.SMS_PROVIDER === 'console') {
+      ctx.addIssue({ code: 'custom', path: ['SMS_PROVIDER'], message: 'sign-in codes must not be logged in production' });
     }
     if (env.PAYMENT_PROVIDER === 'razorpay') {
       for (const key of ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET'] as const) {

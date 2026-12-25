@@ -1,0 +1,188 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { useId, useState } from "react";
+import { Button, ErrorNotice, inputClass, Loading } from "@/components/form";
+import { request, type RequestError } from "@/lib/browser-api";
+import { AdminTitle, PendingBadge } from "./admin-shell";
+import { settings, useChange } from "./api";
+
+type Kind = "number" | "text" | "longText" | "window" | "advance";
+interface Setting {
+  key: string;
+  label: string;
+  help: string;
+  kind: Kind;
+  /** May be cleared again, back to "Pending configuration". */
+  optional?: boolean;
+}
+
+const GROUPS: { title: string; settings: Setting[] }[] = [
+  {
+    title: "Needed before online booking can open",
+    settings: [
+      { key: "catering.maxBookingsPerSlot", label: "Bookings per meal", help: "How many events you can serve at one lunch or dinner.", kind: "number", optional: true },
+      { key: "catering.maxGuestsPerSlot", label: "Guests per meal", help: "How many guests you can serve in total at one lunch or dinner.", kind: "number", optional: true },
+      { key: "payments.advance", label: "Advance payment", help: "Asked for each booking, as a share of the total or a fixed amount.", kind: "advance", optional: true },
+      { key: "payments.cancellationPolicy", label: "Cancellation and refund policy", help: "Customers must accept this text. Each booking keeps the version it was made under.", kind: "longText", optional: true },
+      { key: "catering.lunchWindow", label: "Lunch delivery time", help: "Leave both empty if you do not serve lunch.", kind: "window", optional: true },
+      { key: "catering.dinnerWindow", label: "Dinner delivery time", help: "Leave both empty if you do not serve dinner.", kind: "window", optional: true },
+    ],
+  },
+  {
+    title: "Booking rules",
+    settings: [
+      { key: "catering.minGuests", label: "Fewest guests", help: "For any menu.", kind: "number" },
+      { key: "catering.maxGuests", label: "Most guests", help: "For one booking.", kind: "number" },
+      { key: "catering.advanceNoticeHours", label: "Notice in hours", help: "Counted to the start of the delivery time.", kind: "number" },
+      { key: "catering.customizationMinGuests", label: "Guests needed for menu changes", help: "Dish swaps and extras are offered from this number.", kind: "number" },
+      { key: "catering.bookingHorizonDays", label: "Days the calendar is open ahead", help: "Later dates cannot be booked yet.", kind: "number" },
+    ],
+  },
+  {
+    title: "Contact details",
+    settings: [
+      { key: "business.phone", label: "Phone", help: "With country code, such as +91…", kind: "text", optional: true },
+      { key: "business.whatsapp", label: "WhatsApp", help: "With country code and no spaces.", kind: "text", optional: true },
+      { key: "business.email", label: "Email", help: "Shown on the contact page.", kind: "text", optional: true },
+      { key: "business.address", label: "Address", help: "Shown on the contact page.", kind: "text", optional: true },
+    ],
+  },
+];
+const LABELS = new Map([
+  ...GROUPS.flatMap((g) => g.settings).map((s) => [s.key, s.label] as const),
+  ["smsProvider", "An SMS provider, so that customers can sign in (connected by your developer)"],
+]);
+
+const KEY = ["admin", "settings"];
+/** Server messages name settings by key; people know them by label. */
+const readable = (text: string) => [...LABELS].reduce((result, [key, label]) => result.replaceAll(key, label), text);
+
+export function SettingsPage() {
+  const query = useQuery({ queryKey: KEY, queryFn: () => request(settings, "GET", "/admin/settings") });
+  if (query.isPending) return <Loading />;
+  if (query.error) return <ErrorNotice error={query.error} />;
+  const { values, isBookingOpen, missingForBooking } = query.data;
+  return (
+    <>
+      <AdminTitle title="Settings">
+        <p>Changes reach the public pages within about a minute.</p>
+      </AdminTitle>
+      <BookingSwitch isOpen={isBookingOpen} missing={missingForBooking} />
+      {GROUPS.map((group) => (
+        <section key={group.title} className="mt-12">
+          <h2 className="mb-2 text-2xl text-green">{group.title}</h2>
+          {group.settings.map((setting) => (
+            <SettingRow key={`${setting.key} ${JSON.stringify(values[setting.key])}`} setting={setting} value={values[setting.key]} />
+          ))}
+        </section>
+      ))}
+    </>
+  );
+}
+
+function useSave() {
+  const change = useChange(settings, KEY);
+  const details = (change.error as RequestError | null)?.details?.flatMap((d) => d.messages) ?? [];
+  return { save: (values: object) => change.mutate({ method: "PATCH", path: "/admin/settings", body: { values } }), isPending: change.isPending, error: change.error, problem: details.length ? readable(details.join(" ")) : null };
+}
+
+function Problem({ error, problem }: { error: unknown; problem: string | null }) {
+  if (!problem) return <ErrorNotice error={error} />;
+  return <p role="alert" className="font-medium text-terracotta">Not saved. {problem}</p>;
+}
+
+function BookingSwitch({ isOpen, missing }: { isOpen: boolean; missing: string[] }) {
+  const { save, isPending, ...failure } = useSave();
+  return (
+    <section className="max-w-3xl space-y-4 rounded-lg bg-sand p-6">
+      <h2 className="text-2xl text-green">Online booking is {isOpen ? "open" : "closed"}</h2>
+      {missing.length > 0 && (
+        <div>
+          <p>Before it can open, please decide:</p>
+          <ul className="mt-1 list-disc pl-5 marker:text-terracotta">
+            {missing.map((key) => (
+              <li key={key}>{key === "catering.lunchWindow" ? "A delivery time for lunch or dinner" : LABELS.get(key)}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <Button variant={isOpen ? "danger" : "primary"} disabled={!isOpen && missing.length > 0} busy={isPending} onClick={() => save({ "catering.onlineBookingEnabled": !isOpen })}>
+        {isOpen ? "Close online booking" : "Open online booking"}
+      </Button>
+      <Problem {...failure} />
+    </section>
+  );
+}
+
+type Draft = [string, string];
+const toDraft = (kind: Kind, value: unknown): Draft => {
+  if (kind === "window") return value ? [(value as { start: string }).start, (value as { end: string }).end] : ["", ""];
+  if (kind === "advance") return value ? [(value as { type: string }).type, String((value as { value: number }).value)] : ["PERCENTAGE", ""];
+  return [value === null || value === undefined ? "" : String(value as string | number), ""];
+};
+/** Empty means "not decided", never zero. */
+const fromDraft = (kind: Kind, [a, b]: Draft): unknown => {
+  if (kind === "window") return a || b ? { start: a, end: b } : null;
+  if (kind === "advance") return b.trim() ? { type: a, value: Number(b) } : null;
+  if (!a.trim()) return null;
+  return kind === "number" ? Number(a) : a.trim();
+};
+
+function SettingRow({ setting, value }: { setting: Setting; value: unknown }) {
+  const { key, label, help, kind, optional } = setting;
+  const id = useId();
+  const saved = toDraft(kind, value);
+  const [draft, setDraft] = useState(saved);
+  const { save, isPending, ...failure } = useSave();
+  const isChanged = draft.join("|") !== saved.join("|");
+  const first = { id, value: draft[0], "aria-describedby": `${id}-help`, className: inputClass, onChange: (e: { target: { value: string } }) => setDraft([e.target.value, draft[1]]) };
+  const second = { value: draft[1], className: inputClass, onChange: (e: { target: { value: string } }) => setDraft([draft[0], e.target.value]) };
+  return (
+    <form
+      className="grid gap-x-8 gap-y-3 border-t border-line py-5 md:grid-cols-[1fr_1.2fr]"
+      onSubmit={(event) => {
+        event.preventDefault();
+        save({ [key]: fromDraft(kind, draft) });
+      }}
+    >
+      <div>
+        <label htmlFor={id} className="mr-3 text-lg font-medium">
+          {label}
+        </label>
+        {(value === null || value === undefined) && <PendingBadge />}
+        <p id={`${id}-help`} className="text-muted">
+          {help}
+        </p>
+      </div>
+      <div className="space-y-3">
+        <div className="flex gap-3">
+          {kind === "longText" && <textarea rows={6} {...first} />}
+          {kind === "text" && <input {...first} />}
+          {kind === "number" && <input inputMode="numeric" required={!optional} {...first} />}
+          {kind === "window" && (
+            <>
+              <input type="time" {...first} />
+              <input type="time" aria-label={`${label}, until`} {...second} />
+            </>
+          )}
+          {kind === "advance" && (
+            <>
+              <select {...first}>
+                <option value="PERCENTAGE">Percent of the total</option>
+                <option value="FIXED">Fixed amount in rupees</option>
+              </select>
+              <input inputMode="decimal" aria-label={`${label}, amount`} {...second} />
+            </>
+          )}
+        </div>
+        {isChanged && (
+          <Button type="submit" aria-label={`Save ${label}`} busy={isPending}>
+            Save
+          </Button>
+        )}
+        <Problem {...failure} />
+      </div>
+    </form>
+  );
+}

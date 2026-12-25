@@ -39,6 +39,7 @@ async function bookingData(overrides: Partial<Prisma.BookingUncheckedCreateInput
     eventDate,
     slot: 'LUNCH',
     eventStartsAt: new Date('2030-01-15T07:00:00Z'),
+    eventEndsAt: new Date('2030-01-15T09:00:00Z'),
     guestCount: 10,
     contactName: 'Test Customer',
     contactPhone: PHONE,

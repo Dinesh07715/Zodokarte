@@ -8,6 +8,8 @@ const dish = z.object({
   description: z.string().nullable(),
   image: imageSchema.nullable(),
   course: z.object({ slug: z.string(), name: z.string() }),
+  /** Stands for whatever the kitchen cooks that day. */
+  rotatesDaily: z.boolean(),
 });
 export type Dish = z.output<typeof dish>;
 

@@ -3,13 +3,30 @@
 import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { NAV_LINKS } from "@/lib/navigation";
+import { Suspense, useEffect, useRef, useState, type ComponentType } from "react";
+import { ACCOUNT_LINK, NAV_LINKS } from "@/lib/navigation";
 
 const isCurrent = (pathname: string, href: string) => pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
 
-export function DesktopNav() {
-  const pathname = usePathname();
+/**
+ * On pages such as one booking, the address is unknown while the shared shell is
+ * prerendered. The shell then shows the same links with none marked as current.
+ */
+function withPathname(Nav: ComponentType<{ pathname: string }>) {
+  const Current = () => <Nav pathname={usePathname()} />;
+  return function NavWithPathname() {
+    return (
+      <Suspense fallback={<Nav pathname="" />}>
+        <Current />
+      </Suspense>
+    );
+  };
+}
+
+export const DesktopNav = withPathname(DesktopLinks);
+export const MobileNav = withPathname(MobileMenu);
+
+function DesktopLinks({ pathname }: { pathname: string }) {
   return (
     <nav aria-label="Main" className="hidden lg:block">
       <ul className="flex gap-7">
@@ -29,8 +46,7 @@ export function DesktopNav() {
   );
 }
 
-export function MobileNav() {
-  const pathname = usePathname();
+function MobileMenu({ pathname }: { pathname: string }) {
   const [isOpen, setIsOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
 
@@ -60,7 +76,7 @@ export function MobileNav() {
       </button>
       <nav id="mobile-nav" aria-label="Main" hidden={!isOpen} className="absolute inset-x-0 top-full border-b border-line bg-cream shadow-lg">
         <ul className="container-page py-3">
-          {NAV_LINKS.map(({ href, label }) => (
+          {[...NAV_LINKS, ACCOUNT_LINK].map(({ href, label }) => (
             <li key={href} className="border-b border-line last:border-0">
               <Link
                 href={href}

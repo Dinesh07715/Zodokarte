@@ -1,0 +1,246 @@
+import { randomInt } from 'node:crypto';
+import { ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { OtpSender } from '../auth/otp-sender.js';
+import { addDays, businessDay } from '../common/business-time.js';
+import { money } from '../common/response.js';
+import { Prisma, type BookingStatus, type MealSlot } from '../generated/prisma/client.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { SettingsService } from '../settings/settings.service.js';
+import { bookingInclude, toBooking, toPrice, toSummary, type BookingRow, type PolicySnapshot } from './booking.mapper.js';
+import { isBookingOpen, NEXT_STATUSES, slotStatus, slotWindow, timeStatus, type BookingSettings, type SlotStatus } from './booking-rules.js';
+import type { BookingResponse, BookingSummaryResponse, CreateBookingDto, DayResponse, QuoteDto, QuoteResponse } from './bookings.dto.js';
+import { pricedMenuInclude, quoteBooking, type Quote } from './pricing.js';
+
+type Tx = Prisma.TransactionClient;
+const SLOTS: MealSlot[] = ['LUNCH', 'DINNER'];
+/** Unconfirmed requests hold real capacity, so one customer may not pile them up. */
+const MAX_PENDING_PER_CUSTOMER = 3;
+
+const REFUSALS: Record<Exclude<SlotStatus, 'AVAILABLE'>, string> = {
+  FULL: 'This date and meal is fully booked for your number of guests. Please choose another.',
+  CLOSED: 'The kitchen is closed for this date and meal. Please choose another.',
+  TOO_SOON: 'This date is too soon for us to prepare. Please choose a later one.',
+  TOO_FAR: 'We are not taking bookings that far ahead yet.',
+  NOT_OFFERED: 'We do not offer this meal at the moment.',
+};
+const unavailable = (status: Exclude<SlotStatus, 'AVAILABLE'>) => new ConflictException({ code: `SLOT_${status}`, message: REFUSALS[status] });
+
+/** No 0/O or 1/I, because customers read these out on the phone. */
+const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+const newBookingNumber = () => `ZB-${Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('')}`;
+
+@Injectable()
+export class BookingsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings: SettingsService,
+    private readonly otpSender: OtpSender,
+  ) {}
+
+  async getWindow() {
+    const settings = await this.settings.getAll();
+    return { isOpen: isBookingOpen(settings, this.otpSender.isAvailable), today: businessDay(settings['business.timezone']) };
+  }
+
+  /** For display. `create` checks again, inside its transaction. */
+  async getAvailability(from: string, days: number, guests: number): Promise<DayResponse[]> {
+    const settings = await this.openSettings();
+    const dates = Array.from({ length: days }, (_, i) => addDays(from, i));
+    const rows = await this.prisma.bookingAvailability.findMany({ where: { date: { gte: new Date(from), lt: new Date(addDays(from, days)) } } });
+    const ledgers = new Map(rows.map((row) => [`${row.date.toISOString().slice(0, 10)} ${row.slot}`, row]));
+    const now = new Date();
+    return dates.map((date) => ({
+      date,
+      slots: SLOTS.map((slot) => ({ slot, status: slotStatus(settings, date, slot, guests, ledgers.get(`${date} ${slot}`), now) })),
+    }));
+  }
+
+  async quote(dto: QuoteDto): Promise<QuoteResponse> {
+    const quote = await this.price(this.prisma, dto, await this.openSettings());
+    return { ...toPrice(quote), balanceAmount: money(quote.totalAmount.sub(quote.advanceAmount)) };
+  }
+
+  async create(customerId: string, dto: CreateBookingDto): Promise<BookingResponse> {
+    const settings = await this.openSettings();
+    const repeatKey = { customerId_idempotencyKey: { customerId, idempotencyKey: dto.idempotencyKey } };
+
+    const booking = await this.prisma.$transaction(async (tx) => {
+      // One booking at a time per customer: makes repeats and the pending limit exact.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`booking:${customerId}`}))`;
+      const existing = await tx.booking.findUnique({ where: repeatKey, include: bookingInclude });
+      if (existing) return existing;
+
+      const pending = await tx.booking.count({ where: { customerId, status: 'PENDING' } });
+      if (pending >= MAX_PENDING_PER_CUSTOMER) {
+        throw new ConflictException({
+          code: 'TOO_MANY_PENDING',
+          message: `You already have ${pending} requests waiting for confirmation. Please wait for our reply, or cancel one.`,
+        });
+      }
+
+      const quote = await this.price(tx, dto, settings);
+      if (money(quote.totalAmount) !== dto.expectedTotal) {
+        throw new ConflictException({ code: 'PRICE_CHANGED', message: 'The price has changed since you saw it. Please review the new total.' });
+      }
+      const byTime = timeStatus(settings, dto.eventDate, dto.slot, new Date());
+      const window = slotWindow(settings, dto.eventDate, dto.slot);
+      if (byTime !== 'AVAILABLE' || !window) throw unavailable(byTime === 'AVAILABLE' ? 'NOT_OFFERED' : byTime);
+      const availabilityId = await this.reserve(tx, dto, settings);
+
+      const { contact, venue, needs } = dto;
+      const created = await tx.booking.create({
+        data: {
+          bookingNumber: newBookingNumber(),
+          customerId,
+          idempotencyKey: dto.idempotencyKey,
+          availabilityId,
+          eventDate: new Date(dto.eventDate),
+          slot: dto.slot,
+          eventStartsAt: window.startsAt,
+          eventEndsAt: window.endsAt,
+          guestCount: dto.guestCount,
+          contactName: contact.name,
+          contactPhone: contact.phone,
+          contactEmail: contact.email,
+          addressLine: venue.addressLine,
+          landmark: venue.landmark,
+          city: venue.city,
+          pincode: venue.pincode,
+          lessSpice: needs.lessSpice,
+          jainFood: needs.jainFood,
+          hasLiftAccess: needs.hasLiftAccess,
+          floorNumber: needs.floorNumber,
+          parkingInfo: needs.parkingInfo,
+          specialInstructions: needs.instructions,
+          menuId: quote.menu.id,
+          menuName: quote.menu.name,
+          basePricePerPerson: quote.basePricePerPerson,
+          pricePerPerson: quote.pricePerPerson,
+          additionalCharges: quote.additionalCharges,
+          totalAmount: quote.totalAmount,
+          advanceAmount: quote.advanceAmount,
+          policySnapshot: { cancellationPolicy: settings['payments.cancellationPolicy'], advance: settings['payments.advance'] } satisfies PolicySnapshot,
+          items: { create: quote.dishes.map((dish, sortOrder) => ({ ...dish, sortOrder })) },
+          customizations: { create: quote.lines },
+          statusUpdates: { create: { status: 'PENDING' } },
+        },
+        include: bookingInclude,
+      });
+      await tx.customerProfile.updateMany({ where: { userId: customerId, fullName: null }, data: { fullName: contact.name } });
+      return created;
+    });
+    return toBooking(booking);
+  }
+
+  async listMine(customerId: string): Promise<BookingSummaryResponse[]> {
+    const bookings = await this.prisma.booking.findMany({ where: { customerId }, orderBy: { createdAt: 'desc' }, take: 100 });
+    return bookings.map(toSummary);
+  }
+
+  async getMine(customerId: string, bookingNumber: string): Promise<BookingResponse> {
+    return toBooking(await this.find({ customerId, bookingNumber }));
+  }
+
+  /** Customers may withdraw a request until we confirm it. After that the cancellation policy applies. */
+  async cancelMine(customerId: string, bookingNumber: string): Promise<BookingResponse> {
+    const booking = await this.find({ customerId, bookingNumber });
+    if (booking.status !== 'PENDING') {
+      throw new ConflictException({ code: 'CANNOT_CANCEL', message: 'This booking can no longer be cancelled online. Please contact us.' });
+    }
+    return this.changeStatus(booking, 'CANCELLED', { changedById: customerId, reason: 'Cancelled by customer' });
+  }
+
+  async find(where: { bookingNumber: string; customerId?: string }): Promise<BookingRow> {
+    const booking = await this.prisma.booking.findFirst({ where, include: bookingInclude });
+    if (!booking) throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'We could not find this booking.' });
+    return booking;
+  }
+
+  /** The single path for every status change: checks it, keeps capacity right and records the timeline. */
+  async changeStatus(
+    booking: BookingRow,
+    status: BookingStatus,
+    { changedById, note, reason }: { changedById: string; note?: string; reason?: string },
+  ): Promise<BookingResponse> {
+    if (!NEXT_STATUSES[booking.status].includes(status)) {
+      throw new ConflictException({ code: 'STATUS_NOT_ALLOWED', message: `A booking that is ${booking.status} cannot become ${status}.` });
+    }
+    await this.prisma.$transaction(async (tx) => {
+      if (status === 'CONFIRMED') await this.recheck(tx, booking);
+      const now = new Date();
+      const { count } = await tx.booking.updateMany({
+        where: { id: booking.id, status: booking.status },
+        data: {
+          status,
+          ...(status === 'CONFIRMED' && { confirmedAt: now }),
+          ...(status === 'CANCELLED' && { cancelledAt: now, cancellationReason: reason, capacityReleasedAt: now }),
+        },
+      });
+      if (count === 0) throw new ConflictException({ code: 'STATUS_CHANGED', message: 'Someone else has just updated this booking. Please reload it.' });
+      if (status === 'CANCELLED') {
+        // The status check above lets this run once per booking.
+        await tx.bookingAvailability.update({
+          where: { id: booking.availabilityId },
+          data: { bookedCount: { decrement: 1 }, bookedGuests: { decrement: booking.guestCount } },
+        });
+      }
+      await tx.bookingStatusUpdate.create({ data: { bookingId: booking.id, status, note: note ?? reason, changedById } });
+    });
+    return toBooking(await this.find({ bookingNumber: booking.bookingNumber }));
+  }
+
+  /** A confirmation is a promise, so everything that could have changed since the request is checked again. */
+  private async recheck(tx: Tx, booking: BookingRow): Promise<void> {
+    if (booking.eventStartsAt <= new Date()) {
+      throw new ConflictException({ code: 'EVENT_PASSED', message: 'This event date has passed.' });
+    }
+    const [ledger] = await tx.$queryRaw<{ closed: boolean }[]>`
+      SELECT is_blocked OR is_holiday AS closed FROM booking_availability WHERE id = ${booking.availabilityId}::uuid FOR UPDATE`;
+    if (!ledger || ledger.closed || booking.capacityReleasedAt) {
+      throw new ConflictException({ code: 'SLOT_CLOSED', message: 'This date and meal has been closed since the request. Reopen it before confirming.' });
+    }
+    const perPerson = booking.customizations.filter((c) => c.chargeType === 'PER_PERSON').reduce((sum, c) => sum.add(c.unitPrice), booking.basePricePerPerson);
+    const flat = booking.customizations.filter((c) => c.chargeType === 'FLAT').reduce((sum, c) => sum.add(c.unitPrice), new Prisma.Decimal(0));
+    if (!perPerson.mul(booking.guestCount).add(flat).equals(booking.totalAmount)) {
+      throw new ConflictException({ code: 'PRICE_MISMATCH', message: 'The total does not match the menu and extras. Do not confirm; please report this.' });
+    }
+  }
+
+  /**
+   * Takes capacity or fails. The conditions sit in the UPDATE itself, which locks the row,
+   * so two customers can never both get the last place.
+   */
+  private async reserve(tx: Tx, { eventDate, slot, guestCount }: CreateBookingDto, settings: BookingSettings): Promise<string> {
+    await tx.$executeRaw`
+      INSERT INTO booking_availability (id, date, slot, updated_at)
+      VALUES (gen_random_uuid(), ${eventDate}::date, ${slot}::"MealSlot", now())
+      ON CONFLICT (date, slot) DO NOTHING`;
+    const [reserved] = await tx.$queryRaw<{ id: string }[]>`
+      UPDATE booking_availability
+      SET booked_count = booked_count + 1, booked_guests = booked_guests + ${guestCount}, updated_at = now()
+      WHERE date = ${eventDate}::date AND slot = ${slot}::"MealSlot"
+        AND NOT is_blocked AND NOT is_holiday
+        AND booked_count < COALESCE(max_bookings, ${settings['catering.maxBookingsPerSlot']}::int)
+        AND booked_guests + ${guestCount} <= COALESCE(max_guests, ${settings['catering.maxGuestsPerSlot']}::int)
+      RETURNING id`;
+    if (reserved) return reserved.id;
+    const row = await tx.bookingAvailability.findUniqueOrThrow({ where: { date_slot: { date: new Date(eventDate), slot } } });
+    throw unavailable(row.isBlocked || row.isHoliday ? 'CLOSED' : 'FULL');
+  }
+
+  private async price(db: Tx, dto: QuoteDto, settings: BookingSettings): Promise<Quote & { menu: { id: string; name: string } }> {
+    // One after the other: inside a transaction both use the same connection.
+    const menu = await db.cateringMenu.findFirst({ where: { slug: dto.menuSlug, isActive: true, deletedAt: null }, include: pricedMenuInclude });
+    const addons = await db.menuAddon.findMany({ where: { id: { in: dto.addonIds } }, include: { dish: { include: { category: true } } } });
+    if (!menu) throw new UnprocessableEntityException({ code: 'MENU_UNAVAILABLE', message: 'This menu is no longer offered. Please choose another.' });
+    return { ...quoteBooking(menu, addons, dto, settings), menu };
+  }
+
+  private async openSettings(): Promise<BookingSettings> {
+    const settings = await this.settings.getAll();
+    if (!isBookingOpen(settings, this.otpSender.isAvailable)) {
+      throw new ConflictException({ code: 'BOOKING_CLOSED', message: 'Online booking is not open yet. Please contact us to book.' });
+    }
+    return settings;
+  }
+}

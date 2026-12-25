@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client.js';
-import { businessSettings, cateringMenus, deliveryZones, dishCategories, placeholderProducts, productCategories } from './seed-data.js';
+import { businessSettings, cateringMenus, deliveryZones, dishCategories, placeholderProducts, productCategories, rotatingDishes } from './seed-data.js';
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error('DATABASE_URL is not set');
@@ -21,7 +21,7 @@ await prisma.$transaction(async (tx) => {
     const dishIds = new Map<string, string>();
     for (const [sortOrder, { dishes, ...category }] of dishCategories.entries()) {
       const { id: categoryId } = await tx.dishCategory.create({ data: { ...category, sortOrder } });
-      const rows = await tx.dish.createManyAndReturn({ data: dishes.map((name) => ({ name, slug: slugify(name), categoryId })) });
+      const rows = await tx.dish.createManyAndReturn({ data: dishes.map((name) => ({ name, slug: slugify(name), categoryId, rotatesDaily: rotatingDishes.includes(name) })) });
       for (const dish of rows) dishIds.set(dish.name, dish.id);
     }
     for (const [sortOrder, { dishes, ...menu }] of cateringMenus.entries()) {

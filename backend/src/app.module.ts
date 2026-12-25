@@ -3,6 +3,11 @@ import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
+import { AdminModule } from './admin/admin.module.js';
+import { AccessGuard } from './auth/access.guard.js';
+import { AuthModule } from './auth/auth.module.js';
+import { OriginGuard } from './auth/origin.guard.js';
+import { BookingsModule } from './bookings/bookings.module.js';
 import { CateringModule } from './catering/catering.module.js';
 import { AllExceptionsFilter } from './common/all-exceptions.filter.js';
 import { createValidationPipe } from './common/validation.js';
@@ -43,17 +48,26 @@ import { SnacksModule } from './snacks/snacks.module.js';
       }),
     }),
     // Per-instance baseline. OTP and login get stricter, database-backed limits.
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
+    ThrottlerModule.forRootAsync({
+      inject: [ENV],
+      useFactory: (env: Env) => [{ ttl: 60_000, limit: env.RATE_LIMIT_PER_MINUTE }],
+    }),
     PrismaModule,
+    AuthModule,
     HealthModule,
     SettingsModule,
     CateringModule,
+    BookingsModule,
+    AdminModule,
     SnacksModule,
     DeliveryModule,
     ReviewsModule,
   ],
   providers: [
+    // In this order: rate limit, cross-site check, then who may enter.
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: OriginGuard },
+    { provide: APP_GUARD, useClass: AccessGuard },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
     { provide: APP_PIPE, useFactory: createValidationPipe },
   ],

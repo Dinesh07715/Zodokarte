@@ -1,5 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
+import { Public } from '../auth/access.js';
 import { PackagingType } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -10,6 +11,7 @@ export class DeliveryZoneResponse {
   @ApiProperty({ enum: PackagingType, isArray: true }) allowedPackaging!: PackagingType[];
 }
 
+@Public()
 @ApiTags('delivery')
 @Controller('delivery')
 export class DeliveryController {

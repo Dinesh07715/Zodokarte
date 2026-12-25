@@ -1,10 +1,12 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Public } from '../auth/access.js';
 import { ErrorResponse } from '../common/error-response.js';
 import { FeaturedQuery } from '../common/query.js';
-import { DailyMenuResponse, DishResponse, MenuResponse } from './catering.responses.js';
+import { CustomizationResponse, DailyMenuResponse, DishResponse, MenuResponse } from './catering.responses.js';
 import { CateringService } from './catering.service.js';
 
+@Public()
 @ApiTags('catering')
 @Controller('catering')
 export class CateringController {
@@ -23,6 +25,14 @@ export class CateringController {
   @ApiNotFoundResponse({ type: ErrorResponse })
   getMenu(@Param('slug') slug: string): Promise<MenuResponse> {
     return this.catering.getMenu(slug);
+  }
+
+  @Get('menus/:slug/customization')
+  @ApiOperation({ summary: 'Dish swaps and extras offered on a menu' })
+  @ApiOkResponse({ type: CustomizationResponse })
+  @ApiNotFoundResponse({ type: ErrorResponse })
+  getCustomization(@Param('slug') slug: string): Promise<CustomizationResponse> {
+    return this.catering.getCustomization(slug);
   }
 
   @Get('dishes')

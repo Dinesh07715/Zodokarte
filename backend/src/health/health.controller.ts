@@ -1,5 +1,6 @@
 import { Controller, Get, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiProperty, ApiServiceUnavailableResponse, ApiTags } from '@nestjs/swagger';
+import { Public } from '../auth/access.js';
 import { SkipThrottle } from '@nestjs/throttler';
 import { ErrorResponse } from '../common/error-response.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -8,6 +9,7 @@ class HealthResponse {
   @ApiProperty({ example: 'ok' }) status!: string;
 }
 
+@Public()
 @ApiTags('health')
 @SkipThrottle()
 @Controller('health')

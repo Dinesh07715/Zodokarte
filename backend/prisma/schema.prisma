@@ -187,6 +187,8 @@ model Dish {
   isPremium     Boolean   @default(false) @map("is_premium")
   /// Shown under "Popular dishes" on the homepage.
   isFeatured    Boolean   @default(false) @map("is_featured")
+  /// Stands for whatever the kitchen cooks that day in the same course ("Veg Curry").
+  rotatesDaily  Boolean   @default(false) @map("rotates_daily")
   isActive      Boolean   @default(true) @map("is_active")
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -377,8 +379,9 @@ model Booking {
   availabilityId String   @map("availability_id") @db.Uuid
   eventDate      DateTime @map("event_date") @db.Date
   slot           MealSlot
-  /// Serving time of the slot; the advance-notice rule is measured against it.
+  /// Delivery window as an instant; the advance-notice rule is measured against it.
   eventStartsAt  DateTime @map("event_starts_at") @db.Timestamptz(3)
+  eventEndsAt    DateTime @map("event_ends_at") @db.Timestamptz(3)
   guestCount     Int      @map("guest_count")
 
   contactName  String   @map("contact_name")

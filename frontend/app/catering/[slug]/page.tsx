@@ -61,7 +61,10 @@ export default async function MenuPage({ params }: PageProps<"/catering/[slug]">
             <div key={course.name} className="grid grid-cols-[9rem_1fr] gap-x-4 border-t border-line py-4">
               <dt className="text-muted">{course.name}</dt>
               {course.dishes.map((dish) => (
-                <dd key={dish.name} className="col-start-2 text-lg font-medium">{dish.name}</dd>
+                <dd key={dish.name} className="col-start-2 text-lg font-medium">
+                  {dish.name}
+                  {dish.rotatesDaily && <span className="font-normal text-muted"> (changes daily)</span>}
+                </dd>
               ))}
             </div>
           ))}

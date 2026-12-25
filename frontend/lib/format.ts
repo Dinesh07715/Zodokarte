@@ -21,3 +21,12 @@ export function phoneNumber(e164: string): string {
 export function whatsappLink(number: string, message: string): string {
   return `https://wa.me/${number.replace(/\D/g, "")}?text=${encodeURIComponent(message)}`;
 }
+
+/** Times are always the kitchen's, wherever the reader is. */
+const inKitchen = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-IN", { ...options, timeZone: "Asia/Kolkata" });
+
+/** "2026-12-25T05:30:00Z" → "11:00 am" */
+export const clockTime = (iso: string) => inKitchen({ timeStyle: "short" }).format(new Date(iso));
+
+/** "2026-12-25T05:30:00Z" → "25 Dec 2026, 11:00 am" */
+export const dateTime = (iso: string) => inKitchen({ dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));

@@ -93,12 +93,17 @@ export const dishCategories = [
   { slug: 'accompaniments', name: 'Accompaniments', dishes: ['Curd', 'Raitha', 'Curd / Raitha', 'Papad', 'Plates'] },
 ];
 
-/** Contact details and advance published on the owner's current site. */
+/** Dishes that stand for whatever is cooked that day. */
+export const rotatingDishes = ['Veg Curry', 'Pappu (Dal)', 'Pappu / Sambar', 'Rasam / Sambar'];
+
+/** Contact details, delivery windows and advance published on the owner's current site. */
 export const businessSettings = [
   { key: 'business.phone', value: '+919553268695' },
   { key: 'business.whatsapp', value: '+919553268695' },
   { key: 'business.address', value: 'PJR Enclave Rd, Santhi Nagar, Chanda Nagar, Hyderabad, Telangana 500050' },
   { key: 'business.instagramUrl', value: 'https://www.instagram.com/zodokartefamily/' },
+  { key: 'catering.lunchWindow', value: { start: '11:00', end: '14:00' } },
+  { key: 'catering.dinnerWindow', value: { start: '18:00', end: '21:00' } },
   { key: 'payments.advance', value: { type: 'PERCENTAGE', value: 25 } },
 ];
 

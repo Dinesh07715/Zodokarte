@@ -1,5 +1,6 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
+import { Public } from '../auth/access.js';
 import { FeaturedQuery } from '../common/query.js';
 import { ImageResponse } from '../common/response.js';
 import { SnacksService } from './snacks.service.js';
@@ -15,6 +16,7 @@ export class ProductSummaryResponse {
   @ApiProperty() inStock!: boolean;
 }
 
+@Public()
 @ApiTags('snacks')
 @Controller('snacks')
 export class SnacksController {

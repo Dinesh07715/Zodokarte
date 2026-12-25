@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Hind, Young_Serif } from "next/font/google";
 import type { ReactNode } from "react";
+import { Providers } from "@/components/providers";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { WhatsAppButton } from "@/components/whatsapp-button";
@@ -24,6 +25,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang="en-IN" className={`${youngSerif.variable} ${hind.variable}`}>
       <body className="flex min-h-dvh flex-col">
+        <Providers>
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-30 focus:bg-white focus:p-4">
           Skip to content
         </a>
@@ -33,10 +35,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         </main>
         <SiteFooter settings={settings} />
         {settings.whatsapp && (
-          <aside aria-label="Quick help">
+          <aside aria-label="Quick help" className="in-[body:has([data-staff-area])]:hidden">
             <WhatsAppButton number={settings.whatsapp} />
           </aside>
         )}
+        </Providers>
       </body>
     </html>
   );
