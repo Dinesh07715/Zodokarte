@@ -18,6 +18,7 @@ import { ConfigModule, ENV } from './config/config.module.js';
 import type { Env } from './config/env.js';
 import { DeliveryModule } from './delivery/delivery.module.js';
 import { HealthModule } from './health/health.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
 import { PlacesModule } from './places/places.module.js';
@@ -65,6 +66,7 @@ import { SnacksModule } from './snacks/snacks.module.js';
     CateringModule,
     BookingsModule,
     CallbacksModule,
+    NotificationsModule,
     AdminModule,
     SnacksModule,
     DeliveryModule,

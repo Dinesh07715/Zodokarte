@@ -7,6 +7,8 @@ import { newReference } from '../common/reference.js';
 import { money } from '../common/response.js';
 import { DeliveryService } from '../delivery/delivery.service.js';
 import type { OrderStatus, Prisma } from '../generated/prisma/client.js';
+import type { NotificationEvent } from '../notifications/events.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { canPayOnline, minutesFromNow } from '../payments/payment-rules.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { orderInclude, toOrder, toOrderSummary, type OrderRow } from './order.mapper.js';
@@ -26,6 +28,14 @@ interface StatusChange {
   isPayment?: true;
 }
 
+/** What the customer hears about. Payments have a message of their own. */
+const MESSAGES: Partial<Record<OrderStatus, NotificationEvent>> = {
+  ACCEPTED: 'order.accepted',
+  OUT_FOR_DELIVERY: 'order.dispatched',
+  DELIVERED: 'order.delivered',
+  CANCELLED: 'order.cancelled',
+};
+
 const LINE_PROBLEMS: Record<LineProblem, string> = {
   UNAVAILABLE: 'is no longer on sale',
   OUT_OF_STOCK: 'is out of stock',
@@ -39,6 +49,7 @@ export class OrdersService {
     private readonly prisma: PrismaService,
     private readonly delivery: DeliveryService,
     private readonly gate: OrderingGate,
+    private readonly notifications: NotificationsService,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -119,6 +130,9 @@ export class OrdersService {
       });
       await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
       await tx.customerProfile.updateMany({ where: { userId: customerId, fullName: null }, data: { fullName: contact.name } });
+      await this.notifications.queue(tx, 'order.received', { orderId: created.id });
+      // Someone who still has to pay may never do so: staff hear of it with the payment.
+      if (!created.holdExpiresAt) await this.notifications.queue(tx, 'staff.order', { orderId: created.id });
       return created;
     });
     return toOrder(order);
@@ -182,6 +196,9 @@ export class OrdersService {
       }
     }
     await tx.deliveryStatusUpdate.create({ data: { orderId: order.id, status, note, changedById } });
+    const event = MESSAGES[status];
+    if (event) await this.notifications.queue(tx, event, { orderId: order.id }, { note });
+    if (isPayment && changedById === null) await this.notifications.queue(tx, 'staff.order', { orderId: order.id });
   }
 
   private assertOrderable({ lines, charge, shortBy }: PricedCart): Prisma.Decimal {

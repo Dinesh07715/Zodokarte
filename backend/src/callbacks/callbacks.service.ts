@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import type { CallbackRequest } from '../generated/prisma/client.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { callbackTime } from './callback-rules.js';
@@ -15,6 +16,7 @@ export class CallbacksService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly settings: SettingsService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async request({ website, date, time, ...dto }: RequestCallbackDto, ipAddress?: string): Promise<CallbackResponse> {
@@ -41,7 +43,9 @@ export class CallbacksService {
       if (byPhone >= CALLBACK_LIMITS.perPhonePerDay || byAddress >= CALLBACK_LIMITS.perAddressPerHour) {
         throw new HttpException({ code: 'TOO_MANY_CALLBACKS', message: 'Too many callback requests. Please call or message us instead.' }, HttpStatus.TOO_MANY_REQUESTS);
       }
-      return tx.callbackRequest.create({ data: { ...dto, preferredAt: when.at, ipAddress } });
+      const created = await tx.callbackRequest.create({ data: { ...dto, preferredAt: when.at, ipAddress } });
+      await this.notifications.queue(tx, 'staff.callback', { callbackId: created.id });
+      return created;
     });
     return toCallback(row);
   }

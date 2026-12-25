@@ -42,6 +42,8 @@ jobs:
       PAYMENT_PROVIDER: mock
       CORS_ORIGINS: http://localhost:3000
       SMS_PROVIDER: console
+      EMAIL_PROVIDER: console
+      WHATSAPP_PROVIDER: console
       OTP_HASH_SECRET: only-for-this-throwaway-ci-database
       RATE_LIMIT_PER_MINUTE: 5000
       OTP_MAX_PER_ADDRESS: 500

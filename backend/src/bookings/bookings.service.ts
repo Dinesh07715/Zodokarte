@@ -6,6 +6,8 @@ import type { Env } from '../config/env.js';
 import { newReference } from '../common/reference.js';
 import { money } from '../common/response.js';
 import { Prisma, type BookingStatus, type MealSlot } from '../generated/prisma/client.js';
+import type { NotificationEvent } from '../notifications/events.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { canPayOnline, minutesFromNow } from '../payments/payment-rules.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
@@ -21,6 +23,14 @@ interface StatusChange {
   note?: string;
   reason?: string;
 }
+/** What the customer hears about. */
+const MESSAGES: Partial<Record<BookingStatus, NotificationEvent>> = {
+  AWAITING_PAYMENT: 'booking.payment_due',
+  CONFIRMED: 'booking.confirmed',
+  OUT_FOR_DELIVERY: 'booking.dispatched',
+  DELIVERED: 'booking.delivered',
+  CANCELLED: 'booking.cancelled',
+};
 const SLOTS: MealSlot[] = ['LUNCH', 'DINNER'];
 /** Unconfirmed requests hold real capacity, so one customer may not pile them up. */
 const MAX_PENDING_PER_CUSTOMER = 3;
@@ -40,6 +50,7 @@ export class BookingsService {
     private readonly prisma: PrismaService,
     private readonly settings: SettingsService,
     private readonly otpSender: OtpSender,
+    private readonly notifications: NotificationsService,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -139,6 +150,9 @@ export class BookingsService {
         include: bookingInclude,
       });
       await tx.customerProfile.updateMany({ where: { userId: customerId, fullName: null }, data: { fullName: contact.name } });
+      await this.notifications.queue(tx, paysNow ? 'booking.payment_due' : 'booking.received', { bookingId: created.id });
+      // Someone who still has to pay may never do so: staff hear of it with the payment.
+      if (!paysNow) await this.notifications.queue(tx, 'staff.booking', { bookingId: created.id });
       return created;
     });
     return toBooking(booking);
@@ -184,7 +198,7 @@ export class BookingsService {
       where: { id: booking.id, status: booking.status },
       data: {
         status,
-        holdExpiresAt: status === 'AWAITING_PAYMENT' ? await this.advanceDeadline(booking) : null,
+        holdExpiresAt: status === 'AWAITING_PAYMENT' ? await this.advanceDeadline(tx, booking) : null,
         ...(status === 'CONFIRMED' && { confirmedAt: now }),
         ...(status === 'CANCELLED' && { cancelledAt: now, cancellationReason: reason, capacityReleasedAt: now }),
       },
@@ -198,10 +212,14 @@ export class BookingsService {
       });
     }
     await tx.bookingStatusUpdate.create({ data: { bookingId: booking.id, status, note: note ?? reason, changedById } });
+    const event = MESSAGES[status];
+    if (event) await this.notifications.queue(tx, event, { bookingId: booking.id }, { note: note ?? reason });
+    const isNews = status === 'CONFIRMED' && changedById === null;
+    if (isNews) await this.notifications.queue(tx, 'staff.booking', { bookingId: booking.id });
   }
 
-  private async advanceDeadline(booking: BookingRow): Promise<Date | null> {
-    const hours = await this.settings.get('payments.advanceDeadlineHours');
+  private async advanceDeadline(tx: Tx, booking: BookingRow): Promise<Date | null> {
+    const { 'payments.advanceDeadlineHours': hours } = await this.settings.getAll(tx);
     return hours === null ? null : new Date(Math.min(minutesFromNow(hours * 60).getTime(), booking.eventStartsAt.getTime()));
   }
 

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
 import { BookingsModule } from '../bookings/bookings.module.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
 import { OrdersModule } from '../orders/orders.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
@@ -10,6 +11,7 @@ import { AdminCallbacksController } from './admin-callbacks.controller.js';
 import { AdminDeliveryController } from './admin-delivery.controller.js';
 import { AdminDeliveryService } from './admin-delivery.service.js';
 import { AdminMenusController } from './admin-menus.controller.js';
+import { AdminNotificationsController } from './admin-notifications.controller.js';
 import { AdminOrdersController } from './admin-orders.controller.js';
 import { AdminPaymentsController } from './admin-payments.controller.js';
 import { AdminProductsController } from './admin-products.controller.js';
@@ -18,8 +20,8 @@ import { AdminSettingsController } from './admin-settings.controller.js';
 import { AuditService } from './audit.service.js';
 
 @Module({
-  imports: [AuthModule, BookingsModule, OrdersModule, PaymentsModule, SettingsModule],
-  controllers: [AdminSettingsController, AdminAvailabilityController, AdminBookingsController, AdminMenusController, AdminProductsController, AdminDeliveryController, AdminOrdersController, AdminCallbacksController, AdminPaymentsController],
+  imports: [AuthModule, BookingsModule, NotificationsModule, OrdersModule, PaymentsModule, SettingsModule],
+  controllers: [AdminSettingsController, AdminAvailabilityController, AdminBookingsController, AdminMenusController, AdminProductsController, AdminDeliveryController, AdminOrdersController, AdminCallbacksController, AdminPaymentsController, AdminNotificationsController],
   providers: [AuditService, AdminProductsService, AdminDeliveryService],
 })
 export class AdminModule {}

@@ -4,10 +4,10 @@ import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
 import type { User } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { OtpSender, type OtpChannel } from './otp-sender.js';
+import { OTP_MINUTES, OtpSender, type OtpChannel } from './otp-sender.js';
 
 export const OTP_RULES = {
-  lifetimeSeconds: 300,
+  lifetimeSeconds: OTP_MINUTES * 60,
   resendAfterSeconds: 60,
   maxAttempts: 5,
   maxPerPhonePerHour: 5,

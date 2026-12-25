@@ -2,6 +2,7 @@ import { ConflictException, Inject, Injectable, Logger, NotFoundException } from
 import { bookingInclude } from '../bookings/booking.mapper.js';
 import { BookingsService } from '../bookings/bookings.service.js';
 import { money } from '../common/response.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { Prisma, type Payment, type PaymentStatus } from '../generated/prisma/client.js';
 import { orderInclude } from '../orders/order.mapper.js';
 import { OrdersService } from '../orders/orders.service.js';
@@ -34,6 +35,7 @@ export class PaymentLedger {
     private readonly prisma: PrismaService,
     private readonly bookings: BookingsService,
     private readonly orders: OrdersService,
+    private readonly notifications: NotificationsService,
     @Inject(GATEWAY) private readonly gateway: PaymentGateway | null,
   ) {}
 
@@ -66,6 +68,7 @@ export class PaymentLedger {
       await tx.payment.update({ where: { id: paymentId }, data: { method: charge.method, paidAt: new Date() } });
       const { excess, isCancelled } = await this.settle(tx, asked);
       if (!isCancelled && excess.isZero()) {
+        await this.tell(tx, asked, 'payment.received', charge.amount);
         await this.advance(tx, asked, null);
         return null;
       }
@@ -104,6 +107,7 @@ export class PaymentLedger {
         },
       });
       await this.settle(tx, target);
+      await this.tell(tx, target, 'payment.received', received);
       await this.advance(tx, target, staffId);
       await also(tx, id);
     });
@@ -129,6 +133,7 @@ export class PaymentLedger {
       }
       await tx.paymentTransaction.create({ data: { id: transactionId, paymentId, type: 'REFUND', status: isOffline ? 'SUCCEEDED' : 'PENDING', amount: back, reason } });
       await this.settle(tx, payment);
+      if (isOffline) await this.tell(tx, payment, 'payment.refunded', back);
       await also(tx, paymentId);
       return true;
     });
@@ -165,6 +170,7 @@ export class PaymentLedger {
   private async finishRefund(payment: Payment, id: string | undefined, data: { status: 'PENDING' | 'SUCCEEDED' | 'FAILED'; providerRef?: string; amount?: Prisma.Decimal; failureReason?: string }): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       await this.lock(tx, payment);
+      const before = id ? await tx.paymentTransaction.findUnique({ where: { id } }) : data.providerRef ? await tx.paymentTransaction.findUnique({ where: { providerRef: data.providerRef } }) : null;
       if (id) {
         // A late "pending" must not undo a result.
         await tx.paymentTransaction.updateMany({ where: { id, ...(data.status === 'PENDING' && { status: 'PENDING' }) }, data });
@@ -178,7 +184,13 @@ export class PaymentLedger {
         });
       }
       await this.settle(tx, payment);
+      const amount = data.amount ?? before?.amount;
+      if (data.status === 'SUCCEEDED' && before?.status !== 'SUCCEEDED' && amount) await this.tell(tx, payment, 'payment.refunded', amount);
     });
+  }
+
+  private tell(tx: Tx, { bookingId, orderId }: Target, event: 'payment.received' | 'payment.refunded', amount: Prisma.Decimal): Promise<void> {
+    return this.notifications.queue(tx, event, bookingId ? { bookingId } : { orderId: orderId! }, { amount });
   }
 
   /** Works out again what is paid, from the transactions. A refund counts from the moment we ask for it. */

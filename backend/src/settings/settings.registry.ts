@@ -86,6 +86,9 @@ export const SETTINGS = {
     null,
   ),
   'payments.cancellationPolicy': define(true, z.string().trim().min(1).max(5000).nullable(), null),
+  /** Where the site tells the owner about new bookings, orders and callback requests. */
+  'notifications.staffEmail': define(false, z.email().nullable(), null),
+  'notifications.staffWhatsapp': define(false, typedNumber.pipe(z.string().regex(/^\+[1-9]\d{7,14}$/, 'Enter the number with its country code, such as +91 98765 43210')).nullable(), null),
   /** Owner-approved legal text. Blank lines separate paragraphs; "## " starts a heading. */
   'legal.privacyPolicy': define(true, z.string().trim().min(1).max(50_000).nullable(), null),
   'legal.terms': define(true, z.string().trim().min(1).max(50_000).nullable(), null),

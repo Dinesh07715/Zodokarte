@@ -27,8 +27,27 @@ const envSchema = z
     OTP_HASH_SECRET: z.string().min(32),
     /** Sign-in codes per hour for one visitor address. Raise it only for test runs or a shared office address. */
     OTP_MAX_PER_ADDRESS: z.coerce.number().int().positive().default(20),
-    /** console: print codes in the API log, for development. none: customers cannot sign in. */
-    SMS_PROVIDER: z.enum(['console', 'none']).default('none'),
+    /** console: print codes and messages in the API log, for development. none: customers cannot sign in. */
+    SMS_PROVIDER: z.enum(['msg91', 'console', 'none']).default('none'),
+    MSG91_AUTH_KEY: optional,
+    MSG91_OTP_TEMPLATE_ID: optional,
+    WHATSAPP_PROVIDER: z.enum(['meta', 'console', 'none']).default('none'),
+    WHATSAPP_PHONE_NUMBER_ID: optional,
+    WHATSAPP_ACCESS_TOKEN: optional,
+    /** Checks that delivery reports come from Meta. */
+    WHATSAPP_APP_SECRET: optional,
+    /** Any text of your own; Meta repeats it when the webhook address is entered. */
+    WHATSAPP_VERIFY_TOKEN: optional,
+    /** Meta retires versions after about two years. */
+    WHATSAPP_API_VERSION: z.string().regex(/^v\d+\.\d+$/).default('v25.0'),
+    WHATSAPP_TEMPLATE_LANGUAGE: z.string().regex(/^[a-z]{2}(_[A-Z]{2})?$/).default('en'),
+    EMAIL_PROVIDER: z.enum(['resend', 'console', 'none']).default('none'),
+    RESEND_API_KEY: optional,
+    RESEND_WEBHOOK_SECRET: optional,
+    /** Such as "Zodokarte <orders@example.com>", on a domain verified with Resend. */
+    EMAIL_FROM: optional,
+    /** For links in messages. Defaults to the first of CORS_ORIGINS. */
+    WEBSITE_URL: z.preprocess((v) => (v === '' ? undefined : v), z.string().refine(isOrigin, 'must be an origin such as https://example.com').optional()),
     /** google: road distances from the Routes API. none: only those the owner enters. */
     MAPS_PROVIDER: z.enum(['google', 'none']).default('none'),
     GOOGLE_MAPS_API_KEY: optional,
@@ -44,6 +63,18 @@ const envSchema = z
     }
     if (env.NODE_ENV === 'production' && env.SMS_PROVIDER === 'console') {
       ctx.addIssue({ code: 'custom', path: ['SMS_PROVIDER'], message: 'sign-in codes must not be logged in production' });
+    }
+    for (const key of ['WHATSAPP_PROVIDER', 'EMAIL_PROVIDER'] as const) {
+      if (env.NODE_ENV === 'production' && env[key] === 'console') ctx.addIssue({ code: 'custom', path: [key], message: 'messages must not be logged in production' });
+    }
+    const needed = {
+      SMS_PROVIDER: ['msg91', 'MSG91_AUTH_KEY', 'MSG91_OTP_TEMPLATE_ID'],
+      WHATSAPP_PROVIDER: ['meta', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_APP_SECRET', 'WHATSAPP_VERIFY_TOKEN'],
+      EMAIL_PROVIDER: ['resend', 'RESEND_API_KEY', 'RESEND_WEBHOOK_SECRET', 'EMAIL_FROM'],
+    } as const;
+    for (const [setting, [provider, ...keys]] of Object.entries(needed)) {
+      if (env[setting as keyof typeof needed] !== provider) continue;
+      for (const key of keys) if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: `required when ${setting}=${provider}` });
     }
     if (env.MAPS_PROVIDER === 'google' && !env.GOOGLE_MAPS_API_KEY) {
       ctx.addIssue({ code: 'custom', path: ['GOOGLE_MAPS_API_KEY'], message: 'required when MAPS_PROVIDER=google' });

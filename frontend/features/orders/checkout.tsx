@@ -160,7 +160,7 @@ function CheckoutForm({ cart, destination, user, policy, addresses }: CheckoutFo
       <fieldset className="grid gap-5 sm:grid-cols-2">
         <legend className="mb-3 font-display text-2xl text-green">Contact</legend>
         <TextField label="Name" autoComplete="name" error={errors.name?.message} {...register("name")} />
-        <TextField label="Mobile number" type="tel" autoComplete="tel-national" error={errors.phone?.message} {...register("phone")} />
+        <TextField label="Mobile number" hint="For calls and messages about this order." type="tel" autoComplete="tel-national" error={errors.phone?.message} {...register("phone")} />
         <TextField className="sm:col-span-2" label="Email (optional)" type="email" autoComplete="email" error={errors.email?.message} {...register("email")} />
       </fieldset>
       <fieldset className="grid gap-5 sm:grid-cols-2">

@@ -13,6 +13,7 @@ const LINKS = [
   { href: "/admin/orders", label: "Snack orders", ownerOnly: false },
   { href: "/admin/payments", label: "Payments", ownerOnly: false },
   { href: "/admin/callbacks", label: "Callbacks", ownerOnly: false },
+  { href: "/admin/messages", label: "Messages", ownerOnly: false },
   { href: "/admin/products", label: "Products", ownerOnly: false },
   { href: "/admin/delivery", label: "Delivery", ownerOnly: true },
   { href: "/admin/settings", label: "Settings", ownerOnly: true },

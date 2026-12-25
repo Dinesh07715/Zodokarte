@@ -66,6 +66,13 @@ const GROUPS: { title: string; settings: Setting[] }[] = [
     ],
   },
   {
+    title: "Alerts for you",
+    settings: [
+      { key: "notifications.staffEmail", label: "Email for alerts", help: "Told about new bookings, orders and callback requests, once email is connected (see Messages).", kind: "text", optional: true },
+      { key: "notifications.staffWhatsapp", label: "WhatsApp for alerts", help: "The same by WhatsApp or SMS. With country code, such as +91…", kind: "text", optional: true },
+    ],
+  },
+  {
     title: "Callback requests",
     settings: [
       { key: "callbacks.enabled", label: "Take callback requests", help: "Shows “Request a callback” on the website. Your staff make the calls.", kind: "switch" },

@@ -3,6 +3,7 @@ import { BookingsModule } from '../bookings/bookings.module.js';
 import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
 import { OrdersModule } from '../orders/orders.module.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { GATEWAY, MockGateway, RazorpayGateway, type PaymentGateway } from './gateway.js';
 import { PaymentLedger } from './payment-ledger.service.js';
@@ -18,7 +19,7 @@ const gateway = {
 };
 
 @Module({
-  imports: [BookingsModule, OrdersModule, SettingsModule],
+  imports: [NotificationsModule, BookingsModule, OrdersModule, SettingsModule],
   controllers: [PaymentsController, RazorpayWebhookController],
   providers: [gateway, PaymentLedger, PaymentsService, PaymentSweeper],
   exports: [PaymentLedger, PaymentsService],

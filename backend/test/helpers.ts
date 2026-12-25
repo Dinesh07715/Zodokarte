@@ -53,6 +53,8 @@ export async function startApp(env: Record<string, string> = {}) {
     },
     async reset() {
       await prisma.callbackRequest.deleteMany();
+      await prisma.notification.deleteMany();
+      await prisma.notificationTemplate.deleteMany();
       await prisma.webhookEvent.deleteMany();
       await prisma.paymentTransaction.deleteMany();
       await prisma.payment.deleteMany();
