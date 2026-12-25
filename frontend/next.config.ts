@@ -5,6 +5,12 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  cacheLife: {
+    // Owner-managed content: refreshed in the background about once a minute, and
+    // still served for a week if the API is down.
+    content: { stale: 300, revalidate: 60, expire: 604800 },
+  },
+  images: { remotePatterns: [new URL("https://res.cloudinary.com/**")] },
   turbopack: {
     rules: {
       "*.css": {

@@ -36,8 +36,21 @@ One Next.js app serves customers and the owner. One NestJS modular monolith owns
 
 `frontend/AGENTS.md` points to the Next.js docs matching the installed version. Read them before using a Next.js API: this version uses Cache Components, so data is dynamic unless marked `use cache`.
 
+## Public content and caching
+
+- Public pages are prerendered from the API at build time, then refreshed in the background about once a minute (the `content` profile in `next.config.ts`). If the API goes down they keep being served for up to a week. **The API must be up during a build.**
+- Today's menu is loaded per visit, so an old cached page never shows yesterday's food.
+- Each read has a cache tag (`settings`, `menus`, `daily-menu`, `products`, `delivery-zones`, `reviews`). Phase 7 clears these when the owner saves a change.
+- An unknown menu address shows "Page not found" with `noindex`, but its HTTP status is 200, because the page shell is sent first.
+
+## Design system
+
+- **Type:** Young Serif for headings, Hind for text. **Colour:** the six brand colours plus three mixes of them (`sand`, `line`, `muted`). Spice orange is too light for text on cream.
+- **Banana-leaf drawing** (`features/catering/leaf-meal.tsx`): drawn from a menu's real dishes wherever no photograph is uploaded. Setting a menu's cover image or `business.heroImage` replaces it.
+- Sections without content (reviews, popular dishes, products) are left out. Nothing is made up to fill them.
+
 ## Known limits to handle
 
-- **Rate limiting** is 120 requests per minute per IP and per API instance. Server rendering reaches the API from Vercel's few IPs, so public reads must be cached (`use cache`) before launch. Planned for Phase 2.
+- **Rate limiting** is 120 requests per minute per IP and per API instance. Server rendering reaches the API from Vercel's few IPs, so every public read is cached (`use cache`). Keep it that way.
 - **Client IP** depends on `TRUST_PROXY_HOPS`. Too high lets callers forge their address. Verify it on staging.
 - **Pinned versions:** Prisma stays on 7.10.1 until `@prisma/client` 8 is stable. TypeScript stays on 5.9 until typescript-eslint supports 7. `overrides` in `backend/package.json` patch two vulnerable packages inside the Prisma CLI; drop them when Prisma updates.

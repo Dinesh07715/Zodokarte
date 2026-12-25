@@ -35,6 +35,8 @@ export const SETTINGS = {
   'business.name': define(true, text, 'Zodokarte'),
   'business.tagline': define(true, text, 'Delicious catering & snacks, made with love and tradition.'),
   'business.logoUrl': define(true, z.url().nullable(), null),
+  /** Homepage photograph. Until set, the site draws the featured menu on a banana leaf. */
+  'business.heroImage': define(true, z.object({ url: z.url({ protocol: /^https$/ }), alt: text }).nullable(), null),
   'business.phone': define(true, text.nullable(), null),
   'business.whatsapp': define(true, z.string().regex(/^\+[1-9]\d{7,14}$/).nullable(), null),
   'business.email': define(true, z.email().nullable(), null),
@@ -66,6 +68,9 @@ export const SETTINGS = {
     null,
   ),
   'payments.cancellationPolicy': define(true, z.string().trim().min(1).max(5000).nullable(), null),
+  /** Owner-approved legal text. Blank lines separate paragraphs; "## " starts a heading. */
+  'legal.privacyPolicy': define(true, z.string().trim().min(1).max(50_000).nullable(), null),
+  'legal.terms': define(true, z.string().trim().min(1).max(50_000).nullable(), null),
   /** How long an unpaid booking or order keeps its capacity or stock. */
   'payments.holdMinutes': define(false, z.int().min(5).max(1440), 30),
 } as const;

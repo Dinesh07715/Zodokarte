@@ -8,7 +8,7 @@ Andhra vegetarian catering bookings and snacks ordering, on one website.
 | `backend/` | NestJS REST API, Prisma, PostgreSQL | Railway or similar |
 | `docs/` | [Architecture](docs/architecture.md), [plan and status](docs/plan.md), [current site](docs/reference-site.md), [database](docs/database.md), [API](docs/api.md), [deployment](docs/deployment.md) | |
 
-**Status:** Phase 1 (foundation) is done. No customer or admin feature exists yet; see the [plan](docs/plan.md).
+**Status:** Phases 1 (foundation) and 2 (design system, homepage and public pages) are done. Booking and snack orders go through WhatsApp until Phases 3 and 4; see the [plan](docs/plan.md).
 
 ## Run it locally
 
@@ -33,7 +33,11 @@ cd frontend && cp .env.example .env.local && npm ci && npm run dev
 
 ## Checks
 
+The website is built from live data, so start the API before `npm run build` or the browser tests in `frontend/`.
+
 Run in either folder: `npm run lint`, `npm run typecheck`, `npm run build`.
+
+Website tests: `npx playwright install chromium` once, then `npm run build && npm run test:e2e` in `frontend/`.
 
 Backend tests: `npm test` (unit) and `npm run test:e2e` (API and database). The second needs a database whose name ends in `_test`:
 

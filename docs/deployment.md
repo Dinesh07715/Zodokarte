@@ -18,7 +18,7 @@ Run `npm run db:seed` once on a new database.
 
 ## Website (Vercel)
 
-Root directory `frontend`. Set the variables from `frontend/.env.example`. `API_URL` is read at build time, so changing it needs a redeploy. Keep `ALLOW_INDEXING=false` until launch.
+Root directory `frontend`. Set the variables from `frontend/.env.example`. `API_URL` is read at build time, so changing it needs a redeploy. Deploy the API first: a website build fails if the API is unreachable, and the previous version stays live. Keep `ALLOW_INDEXING=false` until launch.
 
 ## Backups
 

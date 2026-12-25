@@ -35,16 +35,42 @@ jobs:
 
   frontend:
     runs-on: ubuntu-latest
-    defaults: { run: { working-directory: frontend } }
     env:
       API_URL: http://localhost:4000
       NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      DATABASE_URL: postgresql://zodokarte:zodokarte@localhost:5432/zodokarte
+      PAYMENT_PROVIDER: mock
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: zodokarte, POSTGRES_PASSWORD: zodokarte, POSTGRES_DB: zodokarte }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U zodokarte" --health-interval 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version-file: .nvmrc, cache: npm, cache-dependency-path: frontend/package-lock.json }
+        with: { node-version-file: .nvmrc, cache: npm, cache-dependency-path: "*/package-lock.json" }
+      # Pages are prerendered from the API, so it has to be running.
+      - name: Start the API
+        working-directory: backend
+        run: |
+          npm ci
+          npm run build
+          npm run db:deploy
+          npm run db:seed
+          npm run start:prod > ../api.log 2>&1 &
+          curl --fail --silent --retry 30 --retry-delay 2 --retry-all-errors http://localhost:4000/api/v1/health/ready
       - run: npm ci
+        working-directory: frontend
       - run: npm run lint
+        working-directory: frontend
       - run: npm run typecheck
+        working-directory: frontend
       - run: npm run build
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - run: npm run test:e2e
+        working-directory: frontend
       - run: npm audit --audit-level=high
+        working-directory: frontend

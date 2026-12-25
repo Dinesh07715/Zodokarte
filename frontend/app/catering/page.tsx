@@ -1,0 +1,35 @@
+import { ButtonLink } from "@/components/button-link";
+import { PageHeader, Section } from "@/components/section";
+import { getMenus } from "@/features/catering/api";
+import { MenuGrid } from "@/features/catering/menu-card";
+import { getSettings } from "@/features/settings/api";
+import { pageMetadata } from "@/lib/metadata";
+
+export const metadata = pageMetadata(
+  "/catering",
+  "Vegetarian catering menus in Hyderabad",
+  "Compare Zodokarte's Andhra vegetarian catering menus, with the dishes, price per person and minimum guests for each.",
+);
+
+export default async function CateringPage() {
+  const [menus, settings] = await Promise.all([getMenus(), getSettings()]);
+  return (
+    <>
+      <PageHeader title="Catering menus">
+        <p>
+          All vegetarian, for {settings.minGuests} to {settings.maxGuests} guests. Please book at least {settings.noticeHours} hours ahead.
+        </p>
+      </PageHeader>
+      <div className="container-page pb-16">
+        {menus.length > 0 ? <MenuGrid menus={menus} heading="h2" /> : <p className="text-lg">No menus are available right now. Please contact us to plan your event.</p>}
+      </div>
+      <Section
+        title={`More than ${settings.customizationMinGuests - 1} guests?`}
+        intro="Larger events can change the dal, curry, sweet or rice, and add starters. We confirm any extra cost per person before you pay."
+        tone="sand"
+      >
+        <ButtonLink href="/catering/book">Plan a large event</ButtonLink>
+      </Section>
+    </>
+  );
+}

@@ -13,7 +13,11 @@ export class ApiError extends Error {
   }
 }
 
-/** GET from the backend during server rendering. The response is checked against `schema`. */
+/**
+ * GET from the backend during server rendering, checked against `schema`.
+ * Call it from a `use cache` function: every visitor's page is rendered from a few
+ * server addresses, so uncached calls would run into the API's rate limit.
+ */
 export async function apiGet<T extends z.ZodType>(path: `/${string}`, schema: T): Promise<z.output<T>> {
   const res = await fetch(`${env.API_URL}/api/v1${path}`, { signal: AbortSignal.timeout(8000) });
   if (!res.ok) {

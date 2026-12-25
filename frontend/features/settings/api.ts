@@ -1,15 +1,54 @@
+import { cacheLife, cacheTag } from "next/cache";
 import { z } from "zod";
 import { apiGet } from "@/lib/api";
+import { imageSchema } from "@/lib/image";
 
-const publicSettings = z.object({
-  "business.name": z.string(),
-  "business.tagline": z.string(),
-  "catering.startingPrice": z.number(),
-  "catering.minGuests": z.number(),
-  "catering.maxGuests": z.number(),
-  "catering.advanceNoticeHours": z.number(),
-});
+const publicSettings = z
+  .object({
+    "business.name": z.string(),
+    "business.tagline": z.string(),
+    "business.heroImage": imageSchema.nullable(),
+    "business.phone": z.string().nullable(),
+    "business.whatsapp": z.string().nullable(),
+    "business.email": z.string().nullable(),
+    "business.address": z.string().nullable(),
+    "business.instagramUrl": z.string().nullable(),
+    "catering.startingPrice": z.number(),
+    "catering.minGuests": z.number(),
+    "catering.maxGuests": z.number(),
+    "catering.advanceNoticeHours": z.number(),
+    "catering.customizationMinGuests": z.number(),
+    "payments.advance": z.object({ type: z.enum(["PERCENTAGE", "FIXED"]), value: z.number() }).nullable(),
+    "payments.cancellationPolicy": z.string().nullable(),
+    "legal.privacyPolicy": z.string().nullable(),
+    "legal.terms": z.string().nullable(),
+  })
+  .transform((s) => ({
+    name: s["business.name"],
+    tagline: s["business.tagline"],
+    heroImage: s["business.heroImage"],
+    phone: s["business.phone"],
+    whatsapp: s["business.whatsapp"],
+    email: s["business.email"],
+    address: s["business.address"],
+    instagramUrl: s["business.instagramUrl"],
+    startingPrice: s["catering.startingPrice"],
+    minGuests: s["catering.minGuests"],
+    maxGuests: s["catering.maxGuests"],
+    noticeHours: s["catering.advanceNoticeHours"],
+    customizationMinGuests: s["catering.customizationMinGuests"],
+    advance: s["payments.advance"],
+    cancellationPolicy: s["payments.cancellationPolicy"],
+    privacyPolicy: s["legal.privacyPolicy"],
+    terms: s["legal.terms"],
+  }));
 
-export function getPublicSettings() {
+export type Settings = z.output<typeof publicSettings>;
+
+/** Contact details, rules and texts the owner controls. `null` means not decided: leave it out of the page. */
+export async function getSettings(): Promise<Settings> {
+  "use cache";
+  cacheLife("content");
+  cacheTag("settings");
   return apiGet("/settings/public", publicSettings);
 }

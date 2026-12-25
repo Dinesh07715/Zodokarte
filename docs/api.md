@@ -6,7 +6,14 @@ Base path `/api/v1`. Swagger UI is at `/docs` on the API host (off in production
 |---|---|
 | `GET /health/live` | The process is running |
 | `GET /health/ready` | The database is reachable (503 if not) |
-| `GET /settings/public` | Business details and booking rules for visitors |
+| `GET /settings/public` | Business details, booking rules and policy texts for visitors |
+| `GET /catering/menus?featured=true` | Menus on sale, with dishes in course order |
+| `GET /catering/menus/:slug` | One menu |
+| `GET /catering/dishes?featured=true` | Dishes; featured ones appear on the homepage |
+| `GET /catering/daily-menu/today` | Today's published kitchen menu |
+| `GET /snacks/products?featured=true` | Published snacks that have a price |
+| `GET /delivery/zones` | Snack delivery bands |
+| `GET /reviews/featured` | Approved reviews picked for the homepage |
 
 ## Conventions
 

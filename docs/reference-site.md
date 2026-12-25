@@ -1,6 +1,6 @@
 # What the current site says
 
-Read from https://zodokarte.vercel.app/ on 25 December 2026 (public pages only; no form was submitted). This is a record to confirm with the owner, not yet loaded into the database.
+Read from https://zodokarte.vercel.app/ on 25 December 2026 (public pages only; no form was submitted). The seed loads the contact details, 25% advance, menu descriptions and dishes from here as starting values. The owner should confirm them before launch.
 
 ## Business
 

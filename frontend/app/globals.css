@@ -11,21 +11,31 @@
   --color-spice: #e7a16c; /* Decorative only: too light for text on cream. */
   --color-charcoal: #292722;
   --color-white: #ffffff;
+  --color-sand: color-mix(in oklab, var(--color-spice) 11%, var(--color-cream)); /* Alternate section background */
+  --color-line: color-mix(in oklab, var(--color-charcoal) 16%, var(--color-cream));
+  --color-muted: color-mix(in oklab, var(--color-charcoal) 78%, var(--color-cream)); /* Secondary text */
 
   --font-display: var(--font-young-serif), Georgia, serif;
   --font-sans: var(--font-hind), system-ui, sans-serif;
 }
 
 @layer base {
+  html {
+    @apply scroll-pt-24;
+  }
   body {
     @apply bg-cream font-sans text-charcoal antialiased;
   }
   h1,
   h2,
   h3 {
-    @apply font-display text-balance;
+    @apply font-display leading-tight text-balance;
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-terracotta;
   }
+}
+
+@utility container-page {
+  @apply mx-auto w-full max-w-6xl px-5 sm:px-8;
 }

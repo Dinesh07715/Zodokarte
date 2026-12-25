@@ -1,5 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Hind, Young_Serif } from "next/font/google";
+import type { ReactNode } from "react";
+import { SiteFooter } from "@/components/site-footer";
+import { SiteHeader } from "@/components/site-header";
+import { WhatsAppButton } from "@/components/whatsapp-button";
+import { getSettings } from "@/features/settings/api";
 import { env } from "@/lib/env";
 import "./globals.css";
 
@@ -8,17 +13,31 @@ const hind = Hind({ variable: "--font-hind", subsets: ["latin", "latin-ext"], we
 
 export const metadata: Metadata = {
   metadataBase: new URL(env.NEXT_PUBLIC_SITE_URL),
-  title: { default: "Zodokarte | Andhra vegetarian catering and snacks", template: "%s | Zodokarte" },
-  description: "Home-style Andhra vegetarian catering for events, and snacks to order, from Hyderabad.",
+  title: { default: "Zodokarte", template: "%s | Zodokarte" },
   robots: { index: env.ALLOW_INDEXING, follow: env.ALLOW_INDEXING },
 };
 
 export const viewport: Viewport = { themeColor: "#f8f5ed" };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const settings = await getSettings();
   return (
     <html lang="en-IN" className={`${youngSerif.variable} ${hind.variable}`}>
-      <body>{children}</body>
+      <body className="flex min-h-dvh flex-col">
+        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-30 focus:bg-white focus:p-4">
+          Skip to content
+        </a>
+        <SiteHeader name={settings.name} />
+        <main id="main" className="grow">
+          {children}
+        </main>
+        <SiteFooter settings={settings} />
+        {settings.whatsapp && (
+          <aside aria-label="Quick help">
+            <WhatsAppButton number={settings.whatsapp} />
+          </aside>
+        )}
+      </body>
     </html>
   );
 }
