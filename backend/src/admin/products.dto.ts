@@ -1,9 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { ArrayUnique, IsArray, IsBoolean, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
-import { OptionalText, Text } from '../common/validators.js';
+import { ArrayUnique, IsArray, IsBoolean, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsPhotoUrl, IsPrice, OptionalText, Text } from '../common/validators.js';
 import { PackagingType, ProductStatus } from '../generated/prisma/client.js';
-
-const IsPrice = () => Matches(/^(?!0+(\.0+)?$)\d{1,8}(\.\d{1,2})?$/, { message: 'Enter a price in rupees above 0, such as 120 or 120.50.' });
 
 export class SaveCategoryDto {
   @ApiProperty() @Text() @IsNotEmpty() @MaxLength(100) name!: string;
@@ -32,8 +30,7 @@ export class ChangeStockDto {
 }
 export class AddImageDto {
   @ApiProperty({ example: 'https://res.cloudinary.com/…' })
-  @MaxLength(1000) @Matches(/^https:\/\/res\.cloudinary\.com\/\S+$/, { message: 'Use a photograph uploaded to Cloudinary (https://res.cloudinary.com/…).' })
-  url!: string;
+  @IsPhotoUrl() url!: string;
   @ApiProperty({ description: 'What the photograph shows, for people who cannot see it' }) @Text() @IsNotEmpty() @MaxLength(200) alt!: string;
 }
 

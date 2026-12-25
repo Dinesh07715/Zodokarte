@@ -1,16 +1,17 @@
-import { BadRequestException, Body, Controller, Get, Param, Patch, Query } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Get, Param, Patch, Put, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { CurrentUser, StaffOnly, type AuthUser } from '../auth/access.js';
 import { Paginated } from '../common/response.js';
-import { OptionalText } from '../common/validators.js';
+import { IsIndianMobile, OptionalText, Text } from '../common/validators.js';
 import { OrderStatus } from '../generated/prisma/client.js';
 import { toOrder, toOrderSummary, type OrderRow } from '../orders/order.mapper.js';
 import { NEXT_ORDER_STATUSES } from '../orders/order-rules.js';
 import { OrderResponse, OrderSummaryResponse } from '../orders/orders.dto.js';
 import { OrdersService } from '../orders/orders.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { AuditService } from './audit.service.js';
 
 class ListOrdersQuery {
   @ApiPropertyOptional({ enum: OrderStatus }) @IsOptional() @IsEnum(OrderStatus) status?: OrderStatus;
@@ -20,6 +21,14 @@ class ListOrdersQuery {
 class UpdateOrderStatusDto {
   @ApiProperty({ enum: OrderStatus }) @IsEnum(OrderStatus) status!: OrderStatus;
   @ApiPropertyOptional({ description: 'Shown to the customer. Required when cancelling.' }) @OptionalText() @IsOptional() @IsString() @MaxLength(500) note?: string;
+}
+/** Without city and PIN code: they decided the charge and what may be sent. */
+class SaveDeliveryDto {
+  @ApiProperty() @Text() @IsNotEmpty() @MaxLength(100) name!: string;
+  @ApiProperty() @IsIndianMobile() phone!: string;
+  @ApiProperty() @Text() @IsNotEmpty() @MaxLength(300) addressLine!: string;
+  @ApiPropertyOptional() @OptionalText() @IsOptional() @IsString() @MaxLength(200) landmark?: string;
+  @ApiPropertyOptional() @OptionalText() @IsOptional() @IsString() @MaxLength(500) instructions?: string;
 }
 class AdminOrderSummaryResponse extends OrderSummaryResponse {
   @ApiProperty() contactName!: string;
@@ -31,10 +40,12 @@ class OrderListResponse extends Paginated {
 }
 class AdminOrderResponse extends OrderResponse {
   @ApiProperty({ enum: OrderStatus, isArray: true }) nextStatuses!: OrderStatus[];
+  @ApiProperty({ description: 'The delivery details can still change' }) canEditDelivery!: boolean;
 }
 
 const PAGE_SIZE = 25;
-const toAdminOrder = (order: OrderRow): AdminOrderResponse => ({ ...toOrder(order), nextStatuses: NEXT_ORDER_STATUSES[order.status] });
+const IN_KITCHEN: OrderStatus[] = ['PLACED', 'PAYMENT_CONFIRMED', 'ACCEPTED', 'PREPARING', 'READY_FOR_DISPATCH'];
+const toAdminOrder = (order: OrderRow): AdminOrderResponse => ({ ...toOrder(order), nextStatuses: NEXT_ORDER_STATUSES[order.status], canEditDelivery: IN_KITCHEN.includes(order.status) });
 
 @StaffOnly()
 @ApiTags('admin')
@@ -43,6 +54,7 @@ export class AdminOrdersController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly orders: OrdersService,
+    private readonly audit: AuditService,
   ) {}
 
   @Get()
@@ -70,6 +82,29 @@ export class AdminOrdersController {
   @ApiOkResponse({ type: AdminOrderResponse })
   async get(@Param('orderNumber') orderNumber: string): Promise<AdminOrderResponse> {
     return toAdminOrder(await this.orders.find({ orderNumber }));
+  }
+
+  @Put(':orderNumber/delivery')
+  @ApiOperation({ summary: 'Correct who receives it and where, until it leaves the kitchen' })
+  @ApiOkResponse({ type: AdminOrderResponse })
+  async saveDelivery(@CurrentUser() user: AuthUser, @Param('orderNumber') orderNumber: string, @Body() dto: SaveDeliveryDto): Promise<AdminOrderResponse> {
+    const before = await this.orders.find({ orderNumber });
+    const data = {
+      contactName: dto.name,
+      contactPhone: dto.phone,
+      addressLine: dto.addressLine,
+      landmark: dto.landmark ?? null,
+      deliveryInstructions: dto.instructions ?? null,
+      // The place on the map belongs to the address it was chosen for.
+      ...(dto.addressLine !== before.addressLine && { placeId: null }),
+    };
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.snackOrder.updateMany({ where: { orderNumber, status: { in: IN_KITCHEN } }, data });
+      if (count === 0) throw new ConflictException({ code: 'ORDER_LEFT', message: 'This order has left the kitchen or is cancelled, so its delivery details can no longer change.' });
+      const { contactName, contactPhone, addressLine, landmark, deliveryInstructions } = before;
+      await this.audit.record(tx, user, { action: 'order.delivery_changed', entityType: 'order', entityId: orderNumber, before: { contactName, contactPhone, addressLine, landmark, deliveryInstructions }, after: data });
+    });
+    return this.get(orderNumber);
   }
 
   @Patch(':orderNumber/status')

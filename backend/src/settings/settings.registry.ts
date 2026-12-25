@@ -25,6 +25,8 @@ function isTimeZone(value: string): boolean {
 const text = z.string().trim().min(1).max(500);
 const clock = z.iso.time({ precision: -1 });
 const window = z.object({ start: clock, end: clock }).refine((w) => w.start < w.end, 'must end after it starts');
+/** Only these can be shown: see `images` in the website's next.config.ts. */
+const photo = z.url({ protocol: /^https$/, hostname: /^res\.cloudinary\.com$/, error: 'Use a photograph uploaded to Cloudinary (https://res.cloudinary.com/…).' });
 const guests = z.int().positive();
 /** Typed with spaces, hyphens or brackets, as people write numbers; stored without. */
 const typedNumber = z.string().transform((v) => v.replace(/[\s()-]/g, ''));
@@ -38,9 +40,9 @@ const typedNumber = z.string().transform((v) => v.replace(/[\s()-]/g, ''));
 export const SETTINGS = {
   'business.name': define(true, text, 'Zodokarte'),
   'business.tagline': define(true, text, 'Delicious catering & snacks, made with love and tradition.'),
-  'business.logoUrl': define(true, z.url().nullable(), null),
+  'business.logoUrl': define(true, photo.nullable(), null),
   /** Homepage photograph. Until set, the site draws the featured menu on a banana leaf. */
-  'business.heroImage': define(true, z.object({ url: z.url({ protocol: /^https$/ }), alt: text }).nullable(), null),
+  'business.heroImage': define(true, z.object({ url: photo, alt: text }).nullable(), null),
   'business.phone': define(true, typedNumber.pipe(z.string().regex(/^\+?\d{5,15}$/, 'Enter a phone number such as +91 98765 43210')).nullable(), null),
   'business.whatsapp': define(true, typedNumber.pipe(z.string().regex(/^\+[1-9]\d{7,14}$/, 'Enter the number with its country code, such as +91 98765 43210')).nullable(), null),
   /** When someone answers the phone, Monday first. A day without hours is closed. null: not decided, so the site says nothing. */

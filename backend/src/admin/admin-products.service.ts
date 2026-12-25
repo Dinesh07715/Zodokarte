@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import type { AuthUser } from '../auth/access.js';
-import { newReference, slugify } from '../common/reference.js';
+import { newReference, slugOf } from '../common/reference.js';
 import { money } from '../common/response.js';
 import type { Prisma, ProductStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -44,12 +44,6 @@ function missingToPublish(product: Row): string[] {
   if (!product.variants.some((v) => v.isActive)) missing.push('PACK');
   return missing;
 }
-
-const slugOf = (name: string) => {
-  const slug = slugify(name);
-  if (!slug) throw new UnprocessableEntityException({ code: 'NAME_UNUSABLE', message: 'Use at least one English letter or number in the name. It becomes the web address.' });
-  return slug;
-};
 
 @Injectable()
 export class AdminProductsService {

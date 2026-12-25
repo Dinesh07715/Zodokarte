@@ -23,6 +23,8 @@ import { OrdersModule } from './orders/orders.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
 import { PlacesModule } from './places/places.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { ReportsModule } from './reports/reports.module.js';
+import { UploadsModule } from './uploads/uploads.module.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { SnacksModule } from './snacks/snacks.module.js';
@@ -76,6 +78,8 @@ import { SnacksModule } from './snacks/snacks.module.js';
     PaymentsModule,
     AccountModule,
     ReviewsModule,
+    ReportsModule,
+    UploadsModule,
   ],
   providers: [
     // In this order: rate limit, cross-site check, then who may enter.

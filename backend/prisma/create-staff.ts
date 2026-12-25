@@ -4,7 +4,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { hashPassword } from '../src/auth/password.js';
 import { PrismaClient, UserRole } from '../src/generated/prisma/client.js';
 
-/** Creates a staff account. There is deliberately no way to do this over the web. */
+/** Creates the first staff account. A SUPER_ADMIN adds everyone else under Admin, Staff. Nobody can register. */
 const { values } = parseArgs({ options: { email: { type: 'string' }, role: { type: 'string', default: 'STAFF' } } });
 const email = values.email?.toLowerCase();
 const role = Object.values(UserRole).find((r) => r === values.role && r !== 'CUSTOMER');

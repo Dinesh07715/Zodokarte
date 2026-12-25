@@ -4,8 +4,9 @@ import { IsEmail, IsString, Matches, MaxLength } from 'class-validator';
 import type { Request, Response } from 'express';
 import { IsIndianMobile } from '../common/validators.js';
 import { UserRole } from '../generated/prisma/client.js';
-import { CurrentUser, OptionalAuth, Public, type AuthUser } from './access.js';
+import { CurrentUser, OptionalAuth, Public, StaffOnly, type AuthUser } from './access.js';
 import { OTP_RULES, OtpService } from './otp.service.js';
+import { IsNewPassword } from './password.js';
 import { SessionService } from './session.service.js';
 import { StaffLoginService } from './staff-login.service.js';
 
@@ -18,6 +19,10 @@ class VerifyOtpDto extends RequestOtpDto {
 class StaffLoginDto {
   @ApiProperty() @IsEmail() @MaxLength(254) email!: string;
   @ApiProperty() @IsString() @MaxLength(200) password!: string;
+}
+class ChangePasswordDto {
+  @ApiProperty() @IsString() @MaxLength(200) current!: string;
+  @ApiProperty() @IsNewPassword() password!: string;
 }
 class OtpSentResponse {
   @ApiProperty({ enum: ['SMS', 'DEVELOPMENT_LOG'], description: 'DEVELOPMENT_LOG: the code was printed in the API log, not sent' }) channel!: string;
@@ -67,6 +72,15 @@ export class AuthController {
   @ApiOperation({ summary: 'Sign in the owner or staff' })
   async staffLogin(@Body() dto: StaffLoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
     await this.sessions.start(await this.staff.login(dto.email, dto.password), req, res);
+  }
+
+  @StaffOnly()
+  @Post('staff/password')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Change your own password. Ends your sessions everywhere else.' })
+  async changePassword(@CurrentUser() user: AuthUser, @Body() dto: ChangePasswordDto, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
+    await this.staff.changePassword(user.id, dto.current, dto.password);
+    await this.sessions.start(user, req, res);
   }
 
   @Public()

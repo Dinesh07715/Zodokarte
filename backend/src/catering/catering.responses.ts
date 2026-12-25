@@ -18,6 +18,7 @@ export class DishResponse {
 export class MenuResponse {
   @ApiProperty() slug!: string;
   @ApiProperty() name!: string;
+  @ApiProperty({ type: String, nullable: true }) category!: string | null;
   @ApiProperty({ type: String, nullable: true }) description!: string | null;
   @ApiProperty({ example: '149.00' }) pricePerPerson!: string;
   @ApiProperty() minGuests!: number;

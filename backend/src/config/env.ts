@@ -51,6 +51,10 @@ const envSchema = z
     /** google: road distances from the Routes API. none: only those the owner enters. */
     MAPS_PROVIDER: z.enum(['google', 'none']).default('none'),
     GOOGLE_MAPS_API_KEY: optional,
+    /** All three or none. Without them, photographs are added by pasting their Cloudinary address. */
+    CLOUDINARY_CLOUD_NAME: optional,
+    CLOUDINARY_API_KEY: optional,
+    CLOUDINARY_API_SECRET: optional,
     /** none: customers cannot pay online; staff record payments. mock: development only, moves no money. */
     PAYMENT_PROVIDER: z.enum(['mock', 'razorpay', 'none']),
     RAZORPAY_KEY_ID: optional,
@@ -78,6 +82,10 @@ const envSchema = z
     }
     if (env.MAPS_PROVIDER === 'google' && !env.GOOGLE_MAPS_API_KEY) {
       ctx.addIssue({ code: 'custom', path: ['GOOGLE_MAPS_API_KEY'], message: 'required when MAPS_PROVIDER=google' });
+    }
+    const cloudinary = ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'] as const;
+    if (cloudinary.some((key) => env[key])) {
+      for (const key of cloudinary) if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'the three CLOUDINARY_ variables belong together' });
     }
     if (env.PAYMENT_PROVIDER === 'razorpay') {
       for (const key of ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET'] as const) {

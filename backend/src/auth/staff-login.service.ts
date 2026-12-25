@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { HttpException, Injectable, UnauthorizedException, UnprocessableEntityException } from '@nestjs/common';
 import type { User } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { hashPassword, verifyPassword } from './password.js';
@@ -41,5 +41,21 @@ export class StaffLoginService {
       where: { id: user.id },
       data: { failedLoginAttempts: 0, lockedUntil: null, lastLoginAt: new Date() },
     });
+  }
+
+  /** Counts wrong guesses like signing in does. The caller must start a new session. */
+  async changePassword(id: string, current: string, password: string): Promise<void> {
+    const { email } = await this.prisma.user.findUniqueOrThrow({ where: { id } });
+    try {
+      await this.login(email ?? '', current);
+    } catch (error) {
+      if (!(error instanceof HttpException)) throw error;
+      throw new UnprocessableEntityException({ code: 'PASSWORD_WRONG', message: `Your current password is not right. After ${MAX_FAILURES} failures an account is locked for ${LOCK_MINUTES} minutes.` });
+    }
+    const passwordHash = await hashPassword(password);
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id }, data: { passwordHash } }),
+      this.prisma.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } }),
+    ]);
   }
 }

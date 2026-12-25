@@ -16,7 +16,7 @@ const dishLines = {
 } satisfies Prisma.MenuItemFindManyArgs & Prisma.DailyMenuItemFindManyArgs;
 
 type DishRow = Prisma.DishGetPayload<{ include: { category: true } }>;
-type MenuRow = Prisma.CateringMenuGetPayload<{ include: { items: typeof dishLines } }>;
+type MenuRow = Prisma.CateringMenuGetPayload<{ include: { items: typeof dishLines; category: true } }>;
 
 @Injectable()
 export class CateringService {
@@ -30,7 +30,7 @@ export class CateringService {
       this.prisma.cateringMenu.findMany({
         where: { isActive: true, deletedAt: null, isFeatured: featured },
         orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-        include: { items: dishLines },
+        include: { items: dishLines, category: true },
       }),
       this.settings.get('catering.maxGuests'),
     ]);
@@ -39,7 +39,7 @@ export class CateringService {
 
   async getMenu(slug: string): Promise<MenuResponse> {
     const [menu, maxGuests] = await Promise.all([
-      this.prisma.cateringMenu.findFirst({ where: { slug, isActive: true, deletedAt: null }, include: { items: dishLines } }),
+      this.prisma.cateringMenu.findFirst({ where: { slug, isActive: true, deletedAt: null }, include: { items: dishLines, category: true } }),
       this.settings.get('catering.maxGuests'),
     ]);
     if (!menu) throw new NotFoundException({ code: 'MENU_NOT_FOUND', message: 'This menu is not available.' });
@@ -126,6 +126,7 @@ const toDish = (dish: DishRow): DishResponse => ({
 const toMenu = (menu: MenuRow, businessMaxGuests: number): MenuResponse => ({
   slug: menu.slug,
   name: menu.name,
+  category: menu.category?.name ?? null,
   description: menu.description,
   pricePerPerson: money(menu.pricePerPerson),
   minGuests: menu.minGuests,

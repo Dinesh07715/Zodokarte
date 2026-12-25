@@ -1,0 +1,88 @@
+import { Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import type { AuthUser } from '../auth/access.js';
+import { slugOf } from '../common/reference.js';
+import type { Prisma } from '../generated/prisma/client.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { AuditService } from './audit.service.js';
+import type { AdminDishResponse, GroupResponse, SaveDishDto, SaveGroupDto } from './menus.dto.js';
+
+const include = {
+  category: true,
+  menuItems: { where: { menu: { deletedAt: null } }, include: { menu: { select: { name: true, isActive: true } } } },
+} satisfies Prisma.DishInclude;
+
+const toDish = (dish: Prisma.DishGetPayload<{ include: typeof include }>): AdminDishResponse => ({
+  id: dish.id,
+  name: dish.name,
+  description: dish.description ?? undefined,
+  categoryId: dish.categoryId,
+  course: dish.category.name,
+  isPremium: dish.isPremium,
+  isFeatured: dish.isFeatured,
+  rotatesDaily: dish.rotatesDaily,
+  isActive: dish.isActive,
+  imageUrl: dish.imageUrl,
+  menus: dish.menuItems.map((item) => item.menu.name),
+});
+
+@Injectable()
+export class AdminDishesService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
+
+  async list(): Promise<AdminDishResponse[]> {
+    const rows = await this.prisma.dish.findMany({ where: { deletedAt: null }, orderBy: [{ category: { sortOrder: 'asc' } }, { name: 'asc' }], include });
+    return rows.map(toDish);
+  }
+
+  /** `id` is null for a new dish. */
+  async save(actor: AuthUser, id: string | null, { description, ...dto }: SaveDishDto): Promise<AdminDishResponse[]> {
+    const data = { ...dto, description: description ?? null };
+    await this.prisma.$transaction(async (tx) => {
+      const before = id ? await tx.dish.findFirst({ where: { id, deletedAt: null }, include }) : undefined;
+      if (before === null) throw new NotFoundException({ code: 'DISH_NOT_FOUND', message: 'This dish does not exist.' });
+      if (before?.isActive && !dto.isActive) await this.checkMenusSurvive(tx, before.id);
+      const row = before ? await tx.dish.update({ where: { id: before.id }, data, include }) : await tx.dish.create({ data: { ...data, slug: slugOf(dto.name) }, include });
+      await this.audit.record(tx, actor, { action: before ? 'dish.changed' : 'dish.added', entityType: 'dish', entityId: row.id, before: before && toDish(before), after: toDish(row) });
+    });
+    return this.list();
+  }
+
+  /** A hidden dish vanishes from menus. No menu on sale may end up without any. */
+  private async checkMenusSurvive(tx: Prisma.TransactionClient, dishId: string): Promise<void> {
+    const emptied = await tx.cateringMenu.findFirst({
+      where: { isActive: true, deletedAt: null, items: { some: { dishId }, none: { dishId: { not: dishId }, dish: { isActive: true, deletedAt: null } } } },
+    });
+    if (emptied) throw new UnprocessableEntityException({ code: 'MENU_EMPTY', message: `${emptied.name} would have no dishes left. Change or hide that menu first.` });
+  }
+
+  async listCourses(): Promise<GroupResponse[]> {
+    const rows = await this.prisma.dishCategory.findMany({ orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], include: { _count: { select: { dishes: { where: { deletedAt: null } } } } } });
+    return rows.map(({ id, name, sortOrder, _count }) => ({ id, name, sortOrder, count: _count.dishes }));
+  }
+
+  async saveCourse(actor: AuthUser, id: string | null, dto: SaveGroupDto): Promise<GroupResponse[]> {
+    await this.prisma.$transaction(async (tx) => {
+      const before = id ? await tx.dishCategory.findUniqueOrThrow({ where: { id } }) : undefined;
+      const row = id ? await tx.dishCategory.update({ where: { id }, data: dto }) : await tx.dishCategory.create({ data: { ...dto, slug: slugOf(dto.name) } });
+      await this.audit.record(tx, actor, { action: id ? 'course.changed' : 'course.added', entityType: 'course', entityId: row.id, before, after: row });
+    });
+    return this.listCourses();
+  }
+
+  async listMenuCategories(): Promise<GroupResponse[]> {
+    const rows = await this.prisma.menuCategory.findMany({ orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], include: { _count: { select: { menus: { where: { deletedAt: null } } } } } });
+    return rows.map(({ id, name, sortOrder, _count }) => ({ id, name, sortOrder, count: _count.menus }));
+  }
+
+  async saveMenuCategory(actor: AuthUser, id: string | null, dto: SaveGroupDto): Promise<GroupResponse[]> {
+    await this.prisma.$transaction(async (tx) => {
+      const before = id ? await tx.menuCategory.findUniqueOrThrow({ where: { id } }) : undefined;
+      const row = id ? await tx.menuCategory.update({ where: { id }, data: dto }) : await tx.menuCategory.create({ data: { ...dto, slug: slugOf(dto.name) } });
+      await this.audit.record(tx, actor, { action: id ? 'menu_category.changed' : 'menu_category.added', entityType: 'menu_category', entityId: row.id, before, after: row });
+    });
+    return this.listMenuCategories();
+  }
+}
