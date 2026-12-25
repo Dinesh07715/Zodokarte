@@ -2,42 +2,23 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { use, useEffect, useState, type ReactNode } from "react";
+import { use } from "react";
 import { z } from "zod";
 import { ButtonLink } from "@/components/button-link";
-import { Button, ErrorNotice, Loading } from "@/components/form";
+import { ErrorNotice, Loading } from "@/components/form";
 import { PageHeader, TextLink } from "@/components/section";
-import { useSession } from "@/features/auth/api";
+import { AccountNav, CancelButton, CustomerOnly } from "@/features/auth/customer-only";
 import { SignOutButton } from "@/features/auth/login-page";
 import { request } from "@/lib/browser-api";
 import { longDate, rupees } from "@/lib/format";
 import { booking, bookingSummary, SLOT_NAMES, STATUS_NAMES, type BookingStatus } from "./api";
 import { BookingDetails } from "./booking-details";
 
-/** Sends visitors to sign in and brings them back. The API decides what they may see. */
-function CustomerOnly({ path, children }: { path: string; children: ReactNode }) {
-  const router = useRouter();
-  const session = useSession();
-  const isVisitor = session.data?.user === null;
-  useEffect(() => {
-    if (isVisitor) router.replace(`/login?next=${encodeURIComponent(path)}`);
-  }, [isVisitor, path, router]);
-  if (session.error) return <div className="container-page py-16"><ErrorNotice error={session.error} /></div>;
-  if (!session.data?.user) return <div className="container-page py-16"><Loading /></div>;
-  if (session.data.user.role !== "CUSTOMER") {
-    return (
-      <PageHeader title="My bookings">
-        <p>You are signed in as staff. <TextLink href="/admin/bookings">See all bookings</TextLink></p>
-      </PageHeader>
-    );
-  }
-  return children;
-}
-
 export const MyBookings = () => (
   <CustomerOnly path="/my-bookings">
-    <PageHeader title="My bookings" />
+    <PageHeader title="My bookings">
+      <AccountNav current="/my-bookings" />
+    </PageHeader>
     <div className="container-page space-y-8 pb-20">
       <BookingList />
       <SignOutButton to="/" />
@@ -98,7 +79,6 @@ export function MyBooking({ params }: { params: Promise<{ number: string }> }) {
 
 function BookingView({ number }: { number: string }) {
   const queryClient = useQueryClient();
-  const [isAsking, setIsAsking] = useState(false);
   const queryKey = ["booking", number];
   const path = `/bookings/${encodeURIComponent(number)}` as const;
   const query = useQuery({ queryKey, queryFn: () => request(booking, "GET", path), refetchInterval: 60_000 });
@@ -135,22 +115,7 @@ function BookingView({ number }: { number: string }) {
         <ErrorNotice error={cancel.error} />
         <div className="flex flex-wrap items-center gap-4">
           <TextLink href="/my-bookings">All my bookings</TextLink>
-          {query.data.canCancel &&
-            (isAsking ? (
-              <>
-                <p>Cancel this request and give up the date?</p>
-                <Button variant="danger" busy={cancel.isPending} onClick={() => cancel.mutate()}>
-                  Yes, cancel it
-                </Button>
-                <Button variant="secondary" onClick={() => setIsAsking(false)}>
-                  Keep it
-                </Button>
-              </>
-            ) : (
-              <Button variant="danger" onClick={() => setIsAsking(true)}>
-                Cancel request
-              </Button>
-            ))}
+          {query.data.canCancel && <CancelButton label="Cancel request" question="Cancel this request and give up the date?" busy={cancel.isPending} onConfirm={() => cancel.mutate()} />}
         </div>
       </div>
     </>

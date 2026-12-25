@@ -2,7 +2,7 @@ import { Controller, Get } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
 import { Public } from '../auth/access.js';
 import { PackagingType } from '../generated/prisma/client.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { DeliveryService } from './delivery.service.js';
 
 export class DeliveryZoneResponse {
   @ApiProperty() name!: string;
@@ -15,13 +15,13 @@ export class DeliveryZoneResponse {
 @ApiTags('delivery')
 @Controller('delivery')
 export class DeliveryController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly delivery: DeliveryService) {}
 
   @Get('zones')
   @ApiOperation({ summary: 'Snack delivery bands by road distance, nearest first' })
   @ApiOkResponse({ type: [DeliveryZoneResponse] })
   async zones(): Promise<DeliveryZoneResponse[]> {
-    const zones = await this.prisma.deliveryZone.findMany({ where: { isActive: true }, orderBy: { minKm: 'asc' } });
+    const zones = await this.delivery.activeZones();
     return zones.map((zone) => ({
       name: zone.name,
       minKm: zone.minKm.toNumber(),

@@ -1,19 +1,37 @@
-import { Controller, Get, Query } from '@nestjs/common';
-import { ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
+import { Controller, Get, Param, Query } from '@nestjs/common';
+import { ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsArray, IsBoolean, IsEnum, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { Public } from '../auth/access.js';
+import { ErrorResponse } from '../common/error-response.js';
 import { FeaturedQuery } from '../common/query.js';
-import { ImageResponse } from '../common/response.js';
+import { OptionalText } from '../common/validators.js';
+import { PackagingType } from '../generated/prisma/client.js';
+import { ProductResponse, ProductSummaryResponse, SnackCategoryResponse } from './snacks.responses.js';
 import { SnacksService } from './snacks.service.js';
 
-export class ProductSummaryResponse {
-  @ApiProperty() slug!: string;
-  @ApiProperty() name!: string;
-  @ApiProperty({ type: String, nullable: true }) description!: string | null;
-  @ApiProperty({ type: String, nullable: true }) category!: string | null;
-  @ApiProperty({ type: ImageResponse, nullable: true }) image!: ImageResponse | null;
-  @ApiProperty({ example: '120.00', description: 'Cheapest pack' }) fromPrice!: string;
-  @ApiProperty({ type: [String], example: ['250 g', '500 g'] }) packs!: string[];
-  @ApiProperty() inStock!: boolean;
+const SORTS = ['name', 'price-low', 'price-high'] as const;
+
+export class ProductsQuery extends FeaturedQuery {
+  @ApiPropertyOptional({ description: 'Words in the name, description, ingredients or category' })
+  @OptionalText() @IsOptional() @IsString() @MaxLength(100)
+  search?: string;
+
+  @ApiPropertyOptional({ description: 'Category slug' }) @OptionalText() @IsOptional() @IsString() @MaxLength(200) category?: string;
+
+  @ApiPropertyOptional({ description: 'Comma-separated: any of these kinds of packaging', example: 'TRAVEL_SAFE,VACUUM_SEALED' })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.split(',') : value))
+  @IsArray() @IsEnum(PackagingType, { each: true })
+  packaging?: PackagingType[];
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (value === 'true' ? true : value === 'false' ? false : value))
+  @IsBoolean()
+  inStock?: boolean;
+
+  @ApiPropertyOptional({ enum: SORTS, description: "Default: the owner's order" }) @IsOptional() @IsIn(SORTS) sort?: (typeof SORTS)[number];
 }
 
 @Public()
@@ -23,9 +41,23 @@ export class SnacksController {
   constructor(private readonly snacks: SnacksService) {}
 
   @Get('products')
-  @ApiOperation({ summary: 'Published snacks that have a price' })
+  @ApiOperation({ summary: 'Published snacks: search, filter and sort' })
   @ApiOkResponse({ type: [ProductSummaryResponse] })
-  list(@Query() query: FeaturedQuery): Promise<ProductSummaryResponse[]> {
-    return this.snacks.list(query.featured);
+  list(@Query() query: ProductsQuery): Promise<ProductSummaryResponse[]> {
+    return this.snacks.list(query);
+  }
+
+  @Get('products/:slug')
+  @ApiOkResponse({ type: ProductResponse })
+  @ApiNotFoundResponse({ type: ErrorResponse })
+  get(@Param('slug') slug: string): Promise<ProductResponse> {
+    return this.snacks.get(slug);
+  }
+
+  @Get('categories')
+  @ApiOperation({ summary: 'Categories that have something on sale' })
+  @ApiOkResponse({ type: [SnackCategoryResponse] })
+  categories(): Promise<SnackCategoryResponse[]> {
+    return this.snacks.listCategories();
   }
 }

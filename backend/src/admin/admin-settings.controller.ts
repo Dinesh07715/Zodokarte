@@ -6,6 +6,7 @@ import { OtpSender } from '../auth/otp-sender.js';
 import { isBookingOpen, missingForBooking } from '../bookings/booking-rules.js';
 import type { FieldError } from '../common/error-response.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { OrderingGate } from '../orders/ordering-gate.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SETTINGS, type SettingKey } from '../settings/settings.registry.js';
 import { SettingsService } from '../settings/settings.service.js';
@@ -21,6 +22,8 @@ class SettingsResponse {
   @ApiProperty({ type: 'object', additionalProperties: true, description: 'null: pending configuration' }) values!: Record<string, unknown>;
   @ApiProperty() isBookingOpen!: boolean;
   @ApiProperty({ type: [String], description: 'Settings to fill in before online booking can open' }) missingForBooking!: string[];
+  @ApiProperty() isOrderingOpen!: boolean;
+  @ApiProperty({ type: [String], description: 'What snack ordering still needs' }) missingForOrdering!: string[];
 }
 
 @Roles('ADMIN', 'SUPER_ADMIN')
@@ -32,6 +35,7 @@ export class AdminSettingsController {
     private readonly settings: SettingsService,
     private readonly audit: AuditService,
     private readonly otpSender: OtpSender,
+    private readonly ordering: OrderingGate,
   ) {}
 
   @Get()
@@ -40,7 +44,14 @@ export class AdminSettingsController {
   async get(): Promise<SettingsResponse> {
     const values = await this.settings.getAll();
     const canSignIn = this.otpSender.isAvailable;
-    return { values, isBookingOpen: isBookingOpen(values, canSignIn), missingForBooking: missingForBooking(values, canSignIn) };
+    const missingForOrdering = await this.ordering.missing(values);
+    return {
+      values,
+      isBookingOpen: isBookingOpen(values, canSignIn),
+      missingForBooking: missingForBooking(values, canSignIn),
+      isOrderingOpen: values['snacks.onlineOrderingEnabled'] && missingForOrdering.length === 0,
+      missingForOrdering,
+    };
   }
 
   @Patch()
@@ -68,6 +79,11 @@ export class AdminSettingsController {
     // Turning booking off, and unrelated changes while it is off, always work.
     if (after['catering.onlineBookingEnabled'] && missing.length > 0) {
       errors.push({ field: 'catering.onlineBookingEnabled', messages: [`Online booking still needs: ${missing.join(', ')}`] });
+    }
+    // Only when a snack setting is being changed: products and zones can also change elsewhere, and must not block this page.
+    if (after['snacks.onlineOrderingEnabled'] && changes.some(([key]) => key.startsWith('snacks.'))) {
+      const needs = await this.ordering.missing(after);
+      if (needs.length > 0) errors.push({ field: 'snacks.onlineOrderingEnabled', messages: [`Snack ordering still needs: ${needs.join(', ')}`] });
     }
     if (errors.length) throw new BadRequestException({ code: 'VALIDATION_FAILED', message: 'Some settings are invalid. Nothing was saved.', details: errors });
 

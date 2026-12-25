@@ -27,6 +27,9 @@ const envSchema = z
     OTP_HASH_SECRET: z.string().min(32),
     /** console: print codes in the API log, for development. none: customers cannot sign in. */
     SMS_PROVIDER: z.enum(['console', 'none']).default('none'),
+    /** google: road distances from the Routes API. none: only those the owner enters. */
+    MAPS_PROVIDER: z.enum(['google', 'none']).default('none'),
+    GOOGLE_MAPS_API_KEY: optional,
     PAYMENT_PROVIDER: z.enum(['mock', 'razorpay']),
     RAZORPAY_KEY_ID: optional,
     RAZORPAY_KEY_SECRET: optional,
@@ -38,6 +41,9 @@ const envSchema = z
     }
     if (env.NODE_ENV === 'production' && env.SMS_PROVIDER === 'console') {
       ctx.addIssue({ code: 'custom', path: ['SMS_PROVIDER'], message: 'sign-in codes must not be logged in production' });
+    }
+    if (env.MAPS_PROVIDER === 'google' && !env.GOOGLE_MAPS_API_KEY) {
+      ctx.addIssue({ code: 'custom', path: ['GOOGLE_MAPS_API_KEY'], message: 'required when MAPS_PROVIDER=google' });
     }
     if (env.PAYMENT_PROVIDER === 'razorpay') {
       for (const key of ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET'] as const) {

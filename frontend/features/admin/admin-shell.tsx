@@ -10,6 +10,9 @@ import { SignOutButton } from "@/features/auth/login-page";
 const LINKS = [
   { href: "/admin/bookings", label: "Bookings", ownerOnly: false },
   { href: "/admin/availability", label: "Dates", ownerOnly: false },
+  { href: "/admin/orders", label: "Snack orders", ownerOnly: false },
+  { href: "/admin/products", label: "Products", ownerOnly: false },
+  { href: "/admin/delivery", label: "Delivery", ownerOnly: true },
   { href: "/admin/settings", label: "Settings", ownerOnly: true },
   { href: "/admin/menus", label: "Menu changes", ownerOnly: true },
 ];

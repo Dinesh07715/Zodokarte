@@ -1,7 +1,3 @@
-/**
- * Links appear once their page works. Cart arrives with checkout (Phase 4),
- * Track Order with snack orders.
- */
 export const NAV_LINKS = [
   { href: "/", label: "Home" },
   { href: "/catering", label: "Catering" },
@@ -11,7 +7,10 @@ export const NAV_LINKS = [
   { href: "/contact", label: "Contact" },
 ];
 
-export const ACCOUNT_LINK = { href: "/my-bookings", label: "My Bookings" };
+export const ACCOUNT_LINKS = [
+  { href: "/my-bookings", label: "My Bookings" },
+  { href: "/my-orders", label: "My Orders" },
+];
 
 export const POLICY_LINKS = [
   { href: "/privacy-policy", label: "Privacy policy" },

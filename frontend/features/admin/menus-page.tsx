@@ -62,8 +62,8 @@ export function MenuPage({ params }: { params: Promise<{ slug: string }> }) {
                 <span>
                   {swap.name} instead of {item.name}: {Number(swap.extraPerPerson) > 0 ? `+${rupees(swap.extraPerPerson)} per person` : "no extra charge"}
                 </span>
-                <Button variant="danger" busy={change.isPending} onClick={() => remove("swaps", swap.id)}>
-                  Remove<span className="sr-only">: {swap.name}</span>
+                <Button variant="danger" busy={change.isPending} onClick={() => remove("swaps", swap.id)} aria-label={`Remove ${swap.name}`}>
+                  Remove
                 </Button>
               </li>
             )),
@@ -81,8 +81,8 @@ export function MenuPage({ params }: { params: Promise<{ slug: string }> }) {
                 {addon.name}: {rupees(addon.price)} {addon.chargeType === "FLAT" ? "per booking" : "per person"}
                 {addon.onEveryMenu && ", on every menu"}
               </span>
-              <Button variant="danger" busy={change.isPending} onClick={() => remove("addons", addon.id)}>
-                Remove<span className="sr-only">: {addon.name}</span>
+              <Button variant="danger" busy={change.isPending} onClick={() => remove("addons", addon.id)} aria-label={`Remove ${addon.name}`}>
+                Remove
               </Button>
             </li>
           ))}

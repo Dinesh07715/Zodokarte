@@ -20,6 +20,7 @@ const publicSettings = z
     "catering.customizationMinGuests": z.number(),
     "payments.advance": z.object({ type: z.enum(["PERCENTAGE", "FIXED"]), value: z.number() }).nullable(),
     "payments.cancellationPolicy": z.string().nullable(),
+    "snacks.cancellationPolicy": z.string().nullable(),
     "legal.privacyPolicy": z.string().nullable(),
     "legal.terms": z.string().nullable(),
   })
@@ -39,6 +40,7 @@ const publicSettings = z
     customizationMinGuests: s["catering.customizationMinGuests"],
     advance: s["payments.advance"],
     cancellationPolicy: s["payments.cancellationPolicy"],
+    snackPolicy: s["snacks.cancellationPolicy"],
     privacyPolicy: s["legal.privacyPolicy"],
     terms: s["legal.terms"],
   }));

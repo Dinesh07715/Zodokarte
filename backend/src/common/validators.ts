@@ -28,3 +28,7 @@ export const Text = () =>
 /** As Text, for optional fields: blank becomes "not given". */
 export const OptionalText = () =>
   applyDecorators(Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() || undefined : value)));
+
+export const IsPincode = () => Matches(/^[1-9]\d{5}$/, { message: 'Enter a 6-digit PIN code.' });
+
+export const IsMoney = () => Matches(/^\d{1,8}(\.\d{1,2})?$/, { message: 'Enter an amount in rupees, such as 15 or 15.50.' });

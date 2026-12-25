@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
 
-const PAGES = ["/", "/catering", "/catering/bagara-special", "/catering/book?menu=bagara-special", "/snacks", "/today-menu", "/about", "/contact", "/terms", "/login", "/admin/login"];
+const PAGES = ["/", "/catering", "/catering/bagara-special", "/catering/book?menu=bagara-special", "/snacks", "/snacks?search=sample&sort=price-low", "/cart", "/checkout", "/today-menu", "/about", "/contact", "/terms", "/login", "/admin/login"];
 
 for (const path of PAGES) {
   test(`${path} is accessible and fits the screen`, async ({ page }) => {
@@ -40,9 +40,11 @@ test("while online booking is closed, the chosen menu goes into a WhatsApp messa
 
 test("unknown addresses say so and stay out of search results", async ({ page }) => {
   expect((await page.goto("/nope"))?.status()).toBe(404);
-  await page.goto("/catering/nope");
-  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
-  await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached();
+  for (const path of ["/catering/nope", "/snacks/nope"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+    await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached();
+  }
 });
 
 test("the phone menu opens, closes with Escape and closes after navigating", async ({ page, isMobile }) => {
@@ -57,4 +59,13 @@ test("the phone menu opens, closes with Escape and closes after navigating", asy
   await nav.getByRole("link", { name: "Snacks" }).click();
   await expect(page).toHaveURL(/\/snacks$/);
   await expect(nav).toBeHidden();
+});
+
+test("the header fits small phones", async ({ page }) => {
+  for (const width of [320, 360, 390, 432]) {
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto("/cart");
+    await expect(page.getByRole("button", { name: "Open menu" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width}px`).toBe(width);
+  }
 });

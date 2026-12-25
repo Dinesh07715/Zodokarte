@@ -58,7 +58,7 @@ export default async function HomePage() {
         intro={products.length > 0 ? "What we can send depends on how far you are from our kitchen." : "What we can send depends on how far you are from our kitchen. Our online snacks list is on its way."}
         tone="green"
       >
-        {products.length > 0 && <div className="mb-14"><ProductGrid products={products} /></div>}
+        {products.length > 0 && <div className="mb-14"><ProductGrid products={products} zones={zones} /></div>}
         <DeliveryBands zones={zones} />
         <ButtonLink href="/snacks" variant="light" className="mt-10">
           Explore Snacks

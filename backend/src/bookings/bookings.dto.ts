@@ -1,9 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
-  ArrayMaxSize, ArrayUnique, Equals, IsArray, IsBoolean, IsEmail, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested,
+  ArrayMaxSize, ArrayUnique, Equals, IsArray, IsBoolean, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
-import { IsDay, IsIndianMobile, OptionalText, Text } from '../common/validators.js';
+import { ContactDto, VenueDto } from '../common/contact.dto.js';
+import { IsDay, OptionalText } from '../common/validators.js';
 import { BookingStatus, ChargeType, CustomizationType, MealSlot } from '../generated/prisma/client.js';
 
 export class AvailabilityQuery {
@@ -17,19 +18,6 @@ export class QuoteDto {
   @ApiProperty() @IsInt() @Min(1) @Max(100_000) guestCount!: number;
   @ApiProperty({ type: [String] }) @IsArray() @ArrayMaxSize(50) @ArrayUnique() @IsUUID(undefined, { each: true }) swapOptionIds!: string[];
   @ApiProperty({ type: [String] }) @IsArray() @ArrayMaxSize(50) @ArrayUnique() @IsUUID(undefined, { each: true }) addonIds!: string[];
-}
-
-export class ContactDto {
-  @ApiProperty() @Text() @IsNotEmpty() @MaxLength(100) name!: string;
-  @ApiProperty() @IsIndianMobile() phone!: string;
-  @ApiPropertyOptional() @OptionalText() @IsOptional() @IsEmail() @MaxLength(254) email?: string;
-}
-
-export class VenueDto {
-  @ApiProperty() @Text() @IsNotEmpty() @MaxLength(500) addressLine!: string;
-  @ApiPropertyOptional() @OptionalText() @IsOptional() @IsString() @MaxLength(200) landmark?: string;
-  @ApiProperty() @Text() @IsNotEmpty() @MaxLength(100) city!: string;
-  @ApiProperty({ example: '500050' }) @Matches(/^[1-9]\d{5}$/, { message: 'Enter a 6-digit PIN code.' }) pincode!: string;
 }
 
 export class NeedsDto {

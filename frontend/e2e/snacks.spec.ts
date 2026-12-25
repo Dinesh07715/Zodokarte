@@ -1,0 +1,200 @@
+import { randomUUID } from "node:crypto";
+import { expect, test, type Page } from "@playwright/test";
+import { expectAccessible } from "./accessibility";
+import { canSignIn, enterCode, newPhone, staffSignIn } from "./sign-in";
+
+/** The whole snack ordering workflow in a real browser. Needs the same as booking.spec.ts. */
+test.skip(!canSignIn, "Set API_LOG, STAFF_EMAIL and STAFF_PASSWORD");
+
+const main = (page: Page) => page.getByRole("main");
+const cartLink = (page: Page, packs: string) => page.getByRole("banner").getByRole("link", { name: `Cart, ${packs}` });
+
+async function addToCart(page: Page, slug: string, packs = 1) {
+  await page.goto(`/snacks/${slug}`);
+  await page.getByLabel("Quantity").fill(String(packs));
+  await page.getByRole("button", { name: "Add to cart" }).click();
+  await expect(page.getByText("Added to your cart.")).toBeVisible();
+}
+async function checkPincode(page: Page, pincode: string) {
+  await page.getByLabel("Delivery PIN code").fill(pincode);
+  await page.getByRole("button", { name: "Check" }).click();
+}
+
+test("snacks can be searched, filtered and sorted, and the result can be shared", async ({ page }) => {
+  await page.goto("/snacks");
+  await page.getByLabel("Distance from our kitchen").selectOption("Beyond 200 km");
+  await expect(main(page).getByRole("link", { name: "Sample vacuum-packed snack" })).toBeVisible();
+  await expect(main(page).getByRole("link", { name: "Sample fresh snack" })).toBeHidden();
+  await page.getByRole("button", { name: "Clear search and filters" }).click();
+  await page.getByLabel("Search snacks").fill("sample mixture");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByText("1 snack", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Search snacks")).toHaveValue("sample mixture");
+  await expect(page.getByText("1 snack", { exact: true })).toBeVisible();
+  await page.getByLabel("Search snacks").fill("zzz");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByText("Nothing matches.")).toBeVisible();
+  await page.goto("/snacks?sort=price-high&search=sample&inStock=true");
+  await expect(main(page).getByRole("listitem").first()).toContainText("vacuum-packed");
+  await page.goto("/snacks/sample-sold-out-snack");
+  await expect(page.getByRole("button", { name: "Out of stock" })).toBeDisabled();
+});
+
+test("a customer orders snacks, and staff deliver them", async ({ page, browser }) => {
+  test.setTimeout(60_000);
+  await page.goto("/snacks");
+  await main(page).getByRole("link", { name: "Sample dry mixture" }).click();
+  await expect(page.getByText("Delivered within 200 km, by road")).toBeVisible();
+  await page.getByRole("radio", { name: /500 g/ }).check();
+  await page.getByRole("button", { name: "One more" }).click();
+  await page.getByRole("button", { name: "Add to cart" }).click();
+  await expect(cartLink(page, "2 packs")).toBeVisible();
+  await expectAccessible(page);
+  await addToCart(page, "sample-fresh-snack");
+  await page.getByRole("link", { name: "See your cart" }).click();
+
+  // 150 km away: the dry mixture may go, the fresh snack may not.
+  await checkPincode(page, "506002");
+  await expect(page.getByText("150 km by road from our kitchen.")).toBeVisible();
+  await expect(page.getByText("Cannot be sent to 506002")).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Continue to checkout" })).toBeHidden();
+  await expectAccessible(page);
+  await checkPincode(page, "110001");
+  await expect(page.getByText("We do not know the road distance to 110001 yet")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Ask us on WhatsApp" })).toHaveAttribute("href", /2%20%C3%97%20Sample%20dry%20mixture/);
+  await checkPincode(page, "500001");
+  // 2 × ₹200 + ₹90, and ₹40 + 10 km × ₹2 for delivery.
+  await expect(page.getByText("₹550")).toBeVisible();
+  await page.getByRole("group", { name: /Sample fresh snack/ }).getByRole("button", { name: "One more" }).click();
+  await expect(page.getByText("₹640")).toBeVisible();
+  await page.getByRole("button", { name: /Remove Sample fresh snack/ }).click();
+  await expect(page.getByText("₹460")).toBeVisible();
+  await page.getByRole("link", { name: "Continue to checkout" }).click();
+
+  const phone = newPhone();
+  await enterCode(page, phone);
+  await expect(page.getByLabel("Mobile number")).toHaveValue(phone);
+  await expect(cartLink(page, "2 packs")).toBeVisible();
+  await page.getByRole("button", { name: "Place order for ₹460" }).click();
+  await expect(page.getByText("Enter your name.")).toBeVisible();
+  await expect(page.getByText("Please accept the cancellation policy.")).toBeVisible();
+  await expectAccessible(page);
+  await page.getByLabel("Name").fill("Browser Test");
+  await page.getByLabel("Address", { exact: true }).fill("1 Test Street");
+  await page.getByLabel("City").fill("Hyderabad");
+  await page.getByLabel("I accept the cancellation policy").check();
+  await page.getByRole("button", { name: "Place order for ₹460" }).click();
+
+  await expect(page.getByRole("heading", { name: "We have your order" })).toBeVisible();
+  await expect(page.getByText("Nothing has been paid")).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Cart", exact: true })).toBeVisible();
+  await expectAccessible(page);
+  const number = new URL(page.url()).pathname.split("/").pop()!;
+
+  const staffContext = await browser.newContext();
+  const staff = await staffContext.newPage();
+  await staff.goto(`/admin/orders/${number}`);
+  await staffSignIn(staff);
+  await expect(staff.getByRole("heading", { name: number })).toBeVisible();
+  await expect(staff.getByRole("button", { name: "Cancel order" })).toBeDisabled();
+  await expectAccessible(staff);
+  await staff.getByLabel("Message to the customer").fill("Arriving this evening");
+  await staff.getByRole("button", { name: "Accept order" }).click();
+  for (const step of ["Start preparing", "Mark as packed", "Out for delivery", "Mark as delivered"]) await staff.getByRole("button", { name: step }).click();
+  await expect(staff.getByRole("region", { name: "Change status" })).toBeHidden();
+  await staffContext.close();
+
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Delivered", level: 1 })).toBeVisible();
+  await expect(page.getByText("Arriving this evening")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cancel order" })).toBeHidden();
+});
+
+test("a customer cancels an order and finds it in their account", async ({ page }) => {
+  await addToCart(page, "sample-dry-mixture", 2);
+  await page.goto("/cart");
+  await checkPincode(page, "500001");
+  await page.getByRole("link", { name: "Continue to checkout" }).click();
+  await enterCode(page, newPhone());
+  await page.getByLabel("Name").fill("Browser Test");
+  await page.getByLabel("Address", { exact: true }).fill("1 Test Street");
+  await page.getByLabel("City").fill("Hyderabad");
+  await page.getByLabel("I accept the cancellation policy").check();
+  await page.getByRole("button", { name: "Place order" }).click();
+  await page.getByRole("button", { name: "Cancel order" }).click();
+  await page.getByRole("button", { name: "Yes, cancel it" }).click();
+  await expect(page.getByRole("heading", { name: "This order is cancelled" })).toBeVisible();
+  await main(page).getByRole("link", { name: "All my orders" }).click();
+  await expect(page.getByRole("heading", { name: "My orders" })).toBeVisible();
+  await expect(page.getByRole("paragraph").filter({ hasText: /^Cancelled$/ })).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole("navigation", { name: "Account" }).getByRole("link", { name: "My Bookings" }).click();
+  await expect(page.getByText("You have no bookings yet.")).toBeVisible();
+});
+
+test("while ordering is closed, snacks can be ordered on WhatsApp", async ({ page }) => {
+  await page.route("**/api/v1/cart", (route) => route.fulfill({ json: { isOpen: false, items: [], itemCount: 0, subtotal: "0.00", delivery: null, total: "0.00", canCheckout: false } }));
+  await page.goto("/snacks/sample-dry-mixture");
+  await expect(page.getByRole("link", { name: "Order on WhatsApp" })).toHaveAttribute("href", /Sample%20dry%20mixture%2C%20250%20g/);
+  await expect(page.getByRole("button", { name: "Add to cart" })).toBeHidden();
+});
+
+test("the owner adds a product, prices it, stocks it and publishes it", async ({ page }) => {
+  const name = `Sample test ${randomUUID().slice(0, 8)}`;
+  await page.goto("/admin/products");
+  await staffSignIn(page);
+  await page.getByLabel("New product").fill(name);
+  await expect(page.getByText("Loading…")).toHaveCount(0);
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Add as draft" }).click();
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Publish" })).toBeDisabled();
+  await page.getByLabel("Travel-safe box").check();
+  await page.getByRole("button", { name: "Save product" }).click();
+  await page.getByLabel("Pack, such as 250 g").fill("300 g");
+  await page.getByLabel("Price in rupees").fill("0");
+  await page.getByRole("button", { name: "Add pack" }).click();
+  await expect(page.getByText("Enter a price in rupees above 0")).toBeVisible();
+  await page.getByLabel("Price in rupees").fill("75.50");
+  await page.getByRole("button", { name: "Add pack" }).click();
+  const stock = page.getByRole("group", { name: "Stock of 300 g" });
+  await stock.getByLabel("Packs").fill("4");
+  await stock.getByRole("button", { name: "Add to stock" }).click();
+  await expect(stock.getByText("4 to sell")).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Publish" }).click();
+  const link = page.getByRole("link", { name: "See it on the site" });
+  await expect(link).toBeVisible();
+  const slug = (await link.getAttribute("href"))!.split("/").pop();
+  expect(await (await page.request.get(`/api/v1/snacks/products/${slug}`)).json()).toMatchObject({ name, fromPrice: "75.50", inStock: true });
+  await page.getByRole("button", { name: "Archive" }).click();
+  await expect(page.getByText("Archived, not public.")).toBeVisible();
+  expect((await page.request.get(`/api/v1/snacks/products/${slug}`)).status()).toBe(404);
+});
+
+test("the owner sets distances and charges, and sees what ordering needs", async ({ page, isMobile }) => {
+  await page.goto("/admin/delivery");
+  await staffSignIn(page);
+  await expect(page.getByRole("group", { name: "Within 30 km" }).getByLabel("Delivery charge, in rupees")).toHaveValue("40.00");
+  await expectAccessible(page);
+  const pincode = isMobile ? "509001" : "509002";
+  await page.getByLabel("PIN code", { exact: true }).fill(pincode);
+  await page.getByLabel("Kilometres by road").fill("99.5");
+  await page.getByRole("button", { name: "Save distance" }).click();
+  await expect(page.getByText(`${pincode}: 99.5 km`)).toBeVisible();
+  await page.getByRole("button", { name: `Remove ${pincode}` }).click();
+  await expect(page.getByText(`${pincode}: 99.5 km`)).toBeHidden();
+
+  await page.goto("/admin/settings");
+  await expect(page.getByRole("heading", { name: "Snack ordering is open" })).toBeVisible();
+  await page.getByLabel("Snack cancellation policy").fill("");
+  await page.getByRole("button", { name: "Save Snack cancellation policy" }).click();
+  await expect(page.getByText("Snack ordering still needs: Snack cancellation policy")).toBeVisible();
+  await page.getByLabel("Kitchen location", { exact: true }).fill("17.4");
+  await page.getByRole("button", { name: "Save Kitchen location" }).click();
+  await expect(page.getByText("Not saved.")).toHaveCount(2);
+  await page.goto("/admin/orders");
+  await expect(page.getByText("Loading…")).toHaveCount(0);
+  await expectAccessible(page);
+});

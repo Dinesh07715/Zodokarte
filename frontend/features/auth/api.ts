@@ -24,6 +24,8 @@ export function useRefreshSession() {
   const queryClient = useQueryClient();
   return async () => {
     await queryClient.fetchQuery({ ...sessionQuery, staleTime: 0 });
+    // The API moves what this browser had collected into the customer's own cart.
+    await queryClient.invalidateQueries({ queryKey: ["cart"] });
   };
 }
 

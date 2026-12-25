@@ -1,0 +1,137 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import { useRef } from "react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { ButtonLink } from "@/components/button-link";
+import { Button, Checkbox, ErrorNotice, Loading, TextArea, TextField } from "@/components/form";
+import { TextLink } from "@/components/section";
+import { useSession } from "@/features/auth/api";
+import { OtpForm } from "@/features/auth/otp-form";
+import { useCart, type Cart } from "@/features/cart/api";
+import { OrderTotal } from "@/features/cart/cart-page";
+import { request } from "@/lib/browser-api";
+import { contactFields, optionalText } from "@/lib/fields";
+import { rupees } from "@/lib/format";
+import { order } from "./api";
+
+export function Checkout({ policy }: { policy: string | null }) {
+  const cart = useCart();
+  const session = useSession();
+  if (cart.isPending || session.isPending) return <Loading />;
+  if (!cart.data || !session.data) return <ErrorNotice error={cart.error ?? session.error} />;
+  if (cart.data.items.length === 0 || !cart.data.delivery || policy === null) {
+    return (
+      <div>
+        <p className="mb-5 text-lg">{cart.data.items.length === 0 ? "Your cart is empty." : "Please check your cart first."}</p>
+        <ButtonLink href={cart.data.items.length === 0 ? "/snacks" : "/cart"}>{cart.data.items.length === 0 ? "See our snacks" : "Go to your cart"}</ButtonLink>
+      </div>
+    );
+  }
+  const { user } = session.data;
+  return (
+    <div className="grid items-start gap-10 lg:grid-cols-[1.6fr_1fr]">
+      <div className="lg:order-2">
+        <Summary cart={cart.data} />
+      </div>
+      {!user && (
+        <section>
+          <h2 className="mb-3 text-2xl text-green">Your mobile number</h2>
+          <p className="mb-5 text-lg">We confirm it with a code, so that you can follow your order.</p>
+          <OtpForm />
+        </section>
+      )}
+      {user && user.role !== "CUSTOMER" && <p className="text-lg">You are signed in as staff. Sign in with a customer&apos;s mobile number to order.</p>}
+      {user?.role === "CUSTOMER" && <CheckoutForm cart={cart.data} pincode={cart.data.delivery.pincode} user={user} policy={policy} />}
+    </div>
+  );
+}
+
+const Summary = ({ cart }: { cart: Cart }) => (
+  <section aria-labelledby="order-summary" className="space-y-5 rounded-lg bg-sand p-6">
+    <h2 id="order-summary" className="text-2xl text-green">
+      Your order
+    </h2>
+    <ul className="space-y-2">
+      {cart.items.map((item) => (
+        <li key={item.variantId} className="flex justify-between gap-6">
+          <span>
+            {item.quantity} × {item.name}, {item.pack}
+          </span>
+          <span>{rupees(item.lineTotal)}</span>
+        </li>
+      ))}
+    </ul>
+    <OrderTotal subtotal={cart.subtotal} charge={cart.delivery?.charge ?? null} total={cart.total} />
+    <TextLink href="/cart">Change your cart</TextLink>
+  </section>
+);
+
+const schema = z.object({ ...contactFields, instructions: optionalText(500), acceptedPolicy: z.literal(true, "Please accept the cancellation policy.") });
+
+function CheckoutForm({ cart, pincode, user, policy }: { cart: Cart; pincode: string; user: { name: string | null; phone: string | null }; policy: string }) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  /** The same answers keep their key, so sending them twice cannot order twice. */
+  const attempt = useRef({ body: "", key: "" });
+  const place = useMutation({
+    mutationFn: ({ name, phone, email, addressLine, landmark, city, ...rest }: z.output<typeof schema>) => {
+      const body = { contact: { name, phone, email }, address: { addressLine, landmark, city, pincode }, ...rest, expectedTotal: cart.total };
+      const text = JSON.stringify(body);
+      if (attempt.current.body !== text) attempt.current = { body: text, key: crypto.randomUUID() };
+      return request(order, "POST", "/orders", { ...body, idempotencyKey: attempt.current.key });
+    },
+    onSuccess: (placed) => {
+      // The next order may have the same address and total.
+      attempt.current = { body: "", key: "" };
+      queryClient.setQueryData(["order", placed.orderNumber], placed);
+      router.replace(`/my-orders/${placed.orderNumber}`);
+      void queryClient.invalidateQueries({ queryKey: ["orders"] });
+      void queryClient.invalidateQueries({ queryKey: ["cart"] });
+    },
+    onError: () => void queryClient.invalidateQueries({ queryKey: ["cart"] }),
+  });
+  const { register, handleSubmit, formState } = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({
+    resolver: zodResolver(schema),
+    defaultValues: { name: user.name ?? "", phone: user.phone?.replace(/^\+91/, "") ?? "", email: "", addressLine: "", landmark: "", city: "", instructions: "" },
+  });
+  const { errors } = formState;
+  return (
+    <form noValidate className="space-y-8" onSubmit={(event) => void handleSubmit((values) => place.mutate(values))(event)}>
+      <fieldset className="grid gap-5 sm:grid-cols-2">
+        <legend className="mb-3 font-display text-2xl text-green">Contact</legend>
+        <TextField label="Name" autoComplete="name" error={errors.name?.message} {...register("name")} />
+        <TextField label="Mobile number" type="tel" autoComplete="tel-national" error={errors.phone?.message} {...register("phone")} />
+        <TextField className="sm:col-span-2" label="Email (optional)" type="email" autoComplete="email" error={errors.email?.message} {...register("email")} />
+      </fieldset>
+      <fieldset className="grid gap-5 sm:grid-cols-2">
+        <legend className="mb-3 font-display text-2xl text-green">Where to deliver</legend>
+        <TextField className="sm:col-span-2" label="Address" autoComplete="street-address" error={errors.addressLine?.message} {...register("addressLine")} />
+        <TextField label="Landmark (optional)" error={errors.landmark?.message} {...register("landmark")} />
+        <TextField label="City" autoComplete="address-level2" error={errors.city?.message} {...register("city")} />
+        <p className="sm:col-span-2">
+          PIN code <strong className="font-semibold">{pincode}</strong>, from your cart. <TextLink href="/cart">Change it</TextLink>
+        </p>
+        <TextArea className="sm:col-span-2" label="Delivery instructions (optional)" rows={3} error={errors.instructions?.message} {...register("instructions")} />
+      </fieldset>
+      <section aria-labelledby="policy-title">
+        <h2 id="policy-title" className="text-2xl text-green">Cancellation policy</h2>
+        <p className="mt-2 whitespace-pre-line">{policy}</p>
+        <Checkbox label="I accept the cancellation policy" error={errors.acceptedPolicy?.message} {...register("acceptedPolicy")} />
+      </section>
+      <p>You pay nothing now. Online payment is not available yet, so we will contact you about it.</p>
+      <ErrorNotice error={place.error} />
+      {!cart.canCheckout && !place.isPending && !place.isSuccess && (
+        <p role="alert" className="font-medium text-terracotta">
+          Something in your cart needs your attention. <TextLink href="/cart">Review your cart</TextLink>
+        </p>
+      )}
+      <Button type="submit" busy={place.isPending || place.isSuccess} disabled={!cart.canCheckout}>
+        Place order for {rupees(cart.total)}
+      </Button>
+    </form>
+  );
+}

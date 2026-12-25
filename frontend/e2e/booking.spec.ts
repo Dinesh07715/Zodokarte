@@ -1,35 +1,12 @@
-import { randomInt } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
+import { canSignIn, enterCode, newPhone, staffSignIn } from "./sign-in";
 
 /**
  * The whole booking workflow in a real browser. Needs `npm run db:demo`, a staff account
  * and the API's log, where development sign-in codes appear: see the root README.
  */
-const { API_LOG, STAFF_EMAIL, STAFF_PASSWORD } = process.env;
-test.skip(!API_LOG || !STAFF_EMAIL || !STAFF_PASSWORD, "Set API_LOG, STAFF_EMAIL and STAFF_PASSWORD");
-
-const newPhone = () => `9${String(randomInt(1e9)).padStart(9, "0")}`;
-
-async function enterCode(page: Page, phone: string) {
-  await page.getByLabel("Mobile number").fill(phone);
-  await page.getByRole("button", { name: "Send code" }).click();
-  await expect(page.getByText("The code is in the API log")).toBeVisible();
-  let code: string | undefined;
-  await expect(() => {
-    code = new RegExp(`\\+91${phone}: (\\d{6})`).exec(readFileSync(API_LOG!, "utf8"))?.[1];
-    expect(code).toBeDefined();
-  }).toPass({ timeout: 5000 });
-  await page.getByLabel("6-digit code").fill(code!);
-  await page.getByRole("button", { name: "Sign in" }).click();
-}
-
-async function staffSignIn(page: Page) {
-  await page.getByLabel("Email").fill(STAFF_EMAIL!);
-  await page.getByLabel("Password").fill(STAFF_PASSWORD!);
-  await page.getByRole("button", { name: "Sign in" }).click();
-}
+test.skip(!canSignIn, "Set API_LOG, STAFF_EMAIL and STAFF_PASSWORD");
 
 test("a customer books a customised menu, and staff confirm it", async ({ page, browser, isMobile }) => {
   test.setTimeout(60_000);

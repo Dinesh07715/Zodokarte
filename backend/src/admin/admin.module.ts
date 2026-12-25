@@ -1,16 +1,22 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
 import { BookingsModule } from '../bookings/bookings.module.js';
+import { OrdersModule } from '../orders/orders.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { AdminAvailabilityController } from './admin-availability.controller.js';
 import { AdminBookingsController } from './admin-bookings.controller.js';
+import { AdminDeliveryController } from './admin-delivery.controller.js';
+import { AdminDeliveryService } from './admin-delivery.service.js';
 import { AdminMenusController } from './admin-menus.controller.js';
+import { AdminOrdersController } from './admin-orders.controller.js';
+import { AdminProductsController } from './admin-products.controller.js';
+import { AdminProductsService } from './admin-products.service.js';
 import { AdminSettingsController } from './admin-settings.controller.js';
 import { AuditService } from './audit.service.js';
 
 @Module({
-  imports: [AuthModule, BookingsModule, SettingsModule],
-  controllers: [AdminSettingsController, AdminAvailabilityController, AdminBookingsController, AdminMenusController],
-  providers: [AuditService],
+  imports: [AuthModule, BookingsModule, OrdersModule, SettingsModule],
+  controllers: [AdminSettingsController, AdminAvailabilityController, AdminBookingsController, AdminMenusController, AdminProductsController, AdminDeliveryController, AdminOrdersController],
+  providers: [AuditService, AdminProductsService, AdminDeliveryService],
 })
 export class AdminModule {}

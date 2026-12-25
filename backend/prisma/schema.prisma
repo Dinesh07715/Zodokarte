@@ -627,6 +627,8 @@ model Cart {
   id             String     @id @default(uuid(7)) @db.Uuid
   userId         String?    @unique @map("user_id") @db.Uuid
   guestTokenHash String?    @unique @map("guest_token_hash")
+  /// Where the order should go. Decides what may be sent and for how much.
+  pincode        String?    @db.Char(6)
   createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
   user           User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -718,6 +720,9 @@ model SnackOrder {
   amountPaid     Decimal @default(0) @map("amount_paid") @db.Decimal(12, 2)
   couponId       String? @map("coupon_id") @db.Uuid
 
+  /// Terms the customer accepted, as they stood then.
+  policySnapshot Json @map("policy_snapshot")
+
   /// Unpaid orders release reserved stock after this instant.
   holdExpiresAt      DateTime? @map("hold_expires_at") @db.Timestamptz(3)
   stockReleasedAt    DateTime? @map("stock_released_at") @db.Timestamptz(3)
@@ -780,6 +785,18 @@ model DeliveryStatusUpdate {
 
 /// Road-distance band: min_km < distance <= max_km (0 belongs to the first band).
 /// Active bands may not overlap (EXCLUDE constraint).
+/// Road distances the owner has entered. They win over the maps provider.
+model DeliveryPincode {
+  pincode    String   @id @db.Char(6)
+  /// By road from the kitchen, never a straight line.
+  distanceKm Decimal  @map("distance_km") @db.Decimal(8, 2)
+  note       String?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("delivery_pincodes")
+}
+
 model DeliveryZone {
   id               String          @id @default(uuid(7)) @db.Uuid
   name             String          @unique
@@ -787,10 +804,12 @@ model DeliveryZone {
   /// null: no upper limit.
   maxKm            Decimal?        @map("max_km") @db.Decimal(8, 2)
   allowedPackaging PackagingType[] @map("allowed_packaging")
-  /// null: charge not configured, so checkout to this zone needs manual confirmation.
+  /// null: not configured, so nothing can be ordered to this zone.
   baseCharge       Decimal?        @map("base_charge") @db.Decimal(10, 2)
   perKmCharge      Decimal         @default(0) @map("per_km_charge") @db.Decimal(10, 2)
   freeAboveAmount  Decimal?        @map("free_above_amount") @db.Decimal(10, 2)
+  /// null: not configured, so nothing can be ordered to this zone. 0: no minimum.
+  minOrderAmount   Decimal?        @map("min_order_amount") @db.Decimal(10, 2)
   isActive         Boolean         @default(true) @map("is_active")
   createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)

@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
+import { slugify } from '../src/common/reference.js';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import { businessSettings, cateringMenus, deliveryZones, dishCategories, placeholderProducts, productCategories, rotatingDishes } from './seed-data.js';
 
@@ -8,8 +9,6 @@ if (!connectionString) throw new Error('DATABASE_URL is not set');
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
 
 const ordered = <T extends object>(rows: T[]) => rows.map((row, i) => ({ ...row, sortOrder: i }));
-
-const slugify = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 /**
  * Safe to run on a live database: each table is filled only while it is empty, so

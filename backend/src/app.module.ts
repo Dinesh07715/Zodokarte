@@ -8,6 +8,7 @@ import { AccessGuard } from './auth/access.guard.js';
 import { AuthModule } from './auth/auth.module.js';
 import { OriginGuard } from './auth/origin.guard.js';
 import { BookingsModule } from './bookings/bookings.module.js';
+import { CartModule } from './cart/cart.module.js';
 import { CateringModule } from './catering/catering.module.js';
 import { AllExceptionsFilter } from './common/all-exceptions.filter.js';
 import { createValidationPipe } from './common/validation.js';
@@ -15,6 +16,7 @@ import { ConfigModule, ENV } from './config/config.module.js';
 import type { Env } from './config/env.js';
 import { DeliveryModule } from './delivery/delivery.module.js';
 import { HealthModule } from './health/health.module.js';
+import { OrdersModule } from './orders/orders.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
 import { SettingsModule } from './settings/settings.module.js';
@@ -61,6 +63,8 @@ import { SnacksModule } from './snacks/snacks.module.js';
     AdminModule,
     SnacksModule,
     DeliveryModule,
+    CartModule,
+    OrdersModule,
     ReviewsModule,
   ],
   providers: [

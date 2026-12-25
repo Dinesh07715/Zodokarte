@@ -12,4 +12,4 @@ if (process.env.NODE_ENV === 'production' || !['localhost', '127.0.0.1'].include
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
 await loadDemoData(prisma);
 await prisma.$disconnect();
-console.log('Demo data loaded: online booking is open with INVENTED limits, prices and terms.');
+console.log('Demo data loaded: online booking and snack ordering are open with INVENTED limits, products, prices, distances and terms.');

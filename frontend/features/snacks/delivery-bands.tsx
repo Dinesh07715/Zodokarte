@@ -1,9 +1,6 @@
-import type { DeliveryZone } from "./api";
+import { distance, type DeliveryZone } from "./schemas";
 
-const distance = ({ minKm, maxKm }: DeliveryZone) =>
-  maxKm === null ? `Beyond ${minKm} km` : minKm === 0 ? `Within ${maxKm} km` : `${minKm} to ${maxKm} km`;
-
-const reach = ({ allowedPackaging }: DeliveryZone) => {
+const contents = ({ allowedPackaging }: DeliveryZone) => {
   if (allowedPackaging.includes("FRESH")) return "Everything we make, fresh fried snacks included";
   if (allowedPackaging.includes("TRAVEL_SAFE")) return "Dry mixtures, laddus and travel-safe boxes";
   return "Only snacks we can vacuum-pack";
@@ -17,7 +14,7 @@ export function DeliveryBands({ zones }: { zones: DeliveryZone[] }) {
         <li key={zone.name} className="relative border-l-2 border-spice pb-1 pl-6 md:border-t-2 md:border-l-0 md:pt-6 md:pr-8 md:pl-0">
           <span aria-hidden className="absolute top-1 -left-[9px] size-4 rounded-full bg-spice md:-top-[9px] md:left-0" />
           <h3 className="text-xl">{distance(zone)}</h3>
-          <p className="mt-1">{reach(zone)}</p>
+          <p className="mt-1">{contents(zone)}</p>
         </li>
       ))}
     </ol>

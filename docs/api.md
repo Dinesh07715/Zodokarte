@@ -23,7 +23,14 @@ Base path `/api/v1`. Swagger UI is at `/docs` on the API host (off in production
 | `PUT /admin/availability/:date/:slot` | **Admin.** Close or limit a date |
 | `GET`, `PATCH /admin/settings` | **Admin.** Business settings; `null` is pending configuration |
 | `/admin/menus`, `/admin/menus/:slug`, `…/swaps`, `…/addons` | **Admin.** Swaps, extras and their prices |
-| `GET /snacks/products?featured=true` | Published snacks that have a price |
+| `GET /snacks/products?search&category&packaging&inStock&sort&featured` | Published snacks that have a price |
+| `GET /snacks/products/:slug`, `/snacks/categories` | One snack with its packs; categories in use |
+| `GET /cart`; `POST /cart/items`; `PUT /cart/items/:variantId`, `/cart/pincode` | The visitor's cart, with current prices, stock and delivery. Every change answers with the whole cart |
+| `POST /orders`; `GET /orders`, `/orders/:number`; `POST /orders/:number/cancel` | **Customer.** Order what is in the cart, follow it, cancel it before it is accepted |
+| `GET /admin/orders`, `/admin/orders/:number`; `PATCH …/status` | **Staff.** Handle snack orders |
+| `GET /admin/products`, `/admin/product-categories`; `POST …/variants/:id/stock` | **Staff.** See products and count stock |
+| `/admin/products`, `…/status`, `…/variants`, `…/images`, `/admin/product-categories` | **Admin.** Change products, packs, prices and categories |
+| `GET /admin/delivery`; `PUT …/zones`; `PUT`, `DELETE …/pincodes/:pincode` | **Admin.** Distance bands, charges, minimum orders and road distances |
 | `GET /delivery/zones` | Snack delivery bands |
 | `GET /reviews/featured` | Approved reviews picked for the homepage |
 
@@ -45,7 +52,8 @@ Base path `/api/v1`. Swagger UI is at `/docs` on the API host (off in production
 - `requestId` also appears in the `X-Request-Id` header and the server logs.
 - Unknown request fields are rejected with 400.
 - Logs record method, path and status only: no query strings, headers or bodies.
-- Every route is closed unless its code marks it public. 401 means not signed in, 403 not allowed. Another customer's booking answers 404.
+- Every route is closed unless its code marks it public. 401 means not signed in, 403 not allowed. Another customer's booking or order answers 404.
 - Requests that change something must come from an address in `CORS_ORIGINS`.
-- `POST /bookings` takes choices and the total the customer saw. The server works out its own price and answers `PRICE_CHANGED` if they differ. Repeating an `idempotencyKey` returns the first booking.
+- `POST /bookings` and `POST /orders` take the total the customer saw. The server works out its own price and answers `PRICE_CHANGED` if they differ. Repeating an `idempotencyKey` returns the first booking or order.
+- `POST /orders` sends no items: they come from the cart in the database. An item that cannot be ordered answers `ITEM_UNAVAILABLE`, `ITEM_OUT_OF_STOCK`, `ITEM_NOT_ENOUGH_STOCK` or `ITEM_CANNOT_TRAVEL`.
 - Money is sent as a decimal string (`"149.00"`), instants as ISO 8601 UTC, calendar days as `YYYY-MM-DD`. Lists take `page` and `pageSize`.

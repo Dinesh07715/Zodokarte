@@ -1,29 +1,7 @@
-import type { ReactNode } from "react";
-import { clockTime, dateTime, longDate, phoneNumber, rupees } from "@/lib/format";
+import { DetailBlock as Block, Timeline } from "@/components/details";
+import { clockTime, longDate, phoneNumber, rupees } from "@/lib/format";
 import { SLOT_NAMES, STATUS_NAMES, type Booking } from "./api";
 import { PriceSummary } from "./price-summary";
-
-const Block = ({ title, children }: { title: string; children: ReactNode }) => (
-  <section className="border-t border-line pt-6">
-    <h2 className="mb-3 text-2xl text-green">{title}</h2>
-    {children}
-  </section>
-);
-
-export function Timeline({ entries }: { entries: Booking["timeline"] }) {
-  return (
-    <ol className="border-l-2 border-spice pl-6">
-      {entries.map((entry, i) => (
-        <li key={i} className="relative pb-5 last:pb-0">
-          <span aria-hidden className={`absolute top-1.5 -left-[1.95rem] size-3 rounded-full ${i === entries.length - 1 ? "bg-green" : "bg-spice"}`} />
-          <p className="font-semibold">{STATUS_NAMES[entry.status]}</p>
-          <p className="text-muted">{dateTime(entry.at)}</p>
-          {entry.note && <p>{entry.note}</p>}
-        </li>
-      ))}
-    </ol>
-  );
-}
 
 /** Shown to the customer and, with more around it, to staff. */
 export function BookingDetails({ booking }: { booking: Booking }) {
@@ -39,7 +17,7 @@ export function BookingDetails({ booking }: { booking: Booking }) {
   return (
     <div className="grid gap-8 lg:grid-cols-2">
       <Block title="Progress">
-        <Timeline entries={booking.timeline} />
+        <Timeline entries={booking.timeline} names={STATUS_NAMES} />
       </Block>
       <Block title="Event">
         <p className="text-lg font-medium">{longDate(booking.eventDate)}</p>

@@ -34,5 +34,5 @@ Prices and minimum guests match the brief.
 
 - **Rotating dishes.** "Veg Curry", "Pappu" and "Sambar / Rasam" mean whatever the kitchen cooks that day, and booking shows the dish for the chosen date. Menu pages mark these as changing daily; showing the dish for the date needs the daily-menu screens of Phase 7.
 - **Delivery windows, not times.** Settings hold a window for each meal, and the 48-hour rule counts from its start.
-- **Snacks ask for the location first**, then list what can be delivered there. The brief wants an open catalogue for search engines, so Phase 4 shows everything and marks what cannot reach the chosen location.
+- **Snacks ask for the location first**, then list what can be delivered there. The brief wants an open catalogue for search engines, so Phase 4 shows everything, filters by distance and marks what cannot reach the PIN code of the cart.
 - **"Request a call back"** exists on every page and is not in the brief.

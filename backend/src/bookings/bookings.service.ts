@@ -1,7 +1,7 @@
-import { randomInt } from 'node:crypto';
 import { ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { OtpSender } from '../auth/otp-sender.js';
 import { addDays, businessDay } from '../common/business-time.js';
+import { newReference } from '../common/reference.js';
 import { money } from '../common/response.js';
 import { Prisma, type BookingStatus, type MealSlot } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -24,10 +24,6 @@ const REFUSALS: Record<Exclude<SlotStatus, 'AVAILABLE'>, string> = {
   NOT_OFFERED: 'We do not offer this meal at the moment.',
 };
 const unavailable = (status: Exclude<SlotStatus, 'AVAILABLE'>) => new ConflictException({ code: `SLOT_${status}`, message: REFUSALS[status] });
-
-/** No 0/O or 1/I, because customers read these out on the phone. */
-const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
-const newBookingNumber = () => `ZB-${Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('')}`;
 
 @Injectable()
 export class BookingsService {
@@ -90,7 +86,7 @@ export class BookingsService {
       const { contact, venue, needs } = dto;
       const created = await tx.booking.create({
         data: {
-          bookingNumber: newBookingNumber(),
+          bookingNumber: newReference('ZB'),
           customerId,
           idempotencyKey: dto.idempotencyKey,
           availabilityId,

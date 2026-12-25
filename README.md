@@ -8,7 +8,7 @@ Andhra vegetarian catering bookings and snacks ordering, on one website.
 | `backend/` | NestJS REST API, Prisma, PostgreSQL | Railway or similar |
 | `docs/` | [Architecture](docs/architecture.md), [plan and status](docs/plan.md), [current site](docs/reference-site.md), [database](docs/database.md), [API](docs/api.md), [deployment](docs/deployment.md) | |
 
-**Status:** Phases 1 (foundation), 2 (public pages) and 3 (sign-in, custom menus and online event booking) are done. Online booking stays closed, with WhatsApp in its place, until the owner supplies the values in the [plan](docs/plan.md). Snack orders go through WhatsApp until Phase 4.
+**Status:** Phases 1 (foundation), 2 (public pages), 3 (sign-in, custom menus and online event booking) and 4 (snacks ordering) are done. Online booking and snack ordering stay closed, with WhatsApp in their place, until the owner supplies the values in the [plan](docs/plan.md).
 
 ## Run it locally
 
@@ -32,9 +32,9 @@ cd frontend && cp .env.example .env.local && npm ci && npm run dev
 - API docs: http://localhost:4000/docs
 - Staff area: http://localhost:3000/admin
 
-### Try online booking
+### Try booking and ordering
 
-Booking is closed until its limits, prices and terms are set. For a **local** database, this loads invented sample values:
+Both are closed until their limits, prices and terms are set. For a **local** database, this loads invented sample values and products. Deliverable sample PIN codes are 500001 (10 km), 506002 (150 km) and 530001 (620 km):
 
 ```bash
 npm run db:demo
@@ -54,7 +54,7 @@ The website is built from live data, so start the API before `npm run build` or 
 
 Run in either folder: `npm run lint`, `npm run typecheck`, `npm run build`.
 
-Website tests: `npx playwright install chromium` once, then `npm run build && npm run test:e2e` in `frontend/`. The booking tests are skipped unless demo data is loaded, `STAFF_EMAIL` and `STAFF_PASSWORD` name a staff account, `API_LOG` is the path of a file receiving the API's output, and the API runs with a high `RATE_LIMIT_PER_MINUTE`.
+Website tests: `npx playwright install chromium` once, then `npm run build && npm run test:e2e` in `frontend/`. The booking and ordering tests are skipped unless demo data is loaded, `STAFF_EMAIL` and `STAFF_PASSWORD` name a staff account, `API_LOG` is the path of a file receiving the API's output, and the API runs with a high `RATE_LIMIT_PER_MINUTE`.
 
 Backend tests: `npm test` (unit) and `npm run test:e2e` (API and database). The second needs a database whose name ends in `_test`:
 

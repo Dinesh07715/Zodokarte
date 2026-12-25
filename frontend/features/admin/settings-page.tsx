@@ -7,7 +7,7 @@ import { request, type RequestError } from "@/lib/browser-api";
 import { AdminTitle, PendingBadge } from "./admin-shell";
 import { settings, useChange } from "./api";
 
-type Kind = "number" | "text" | "longText" | "window" | "advance";
+type Kind = "number" | "text" | "longText" | "window" | "advance" | "location";
 interface Setting {
   key: string;
   label: string;
@@ -40,6 +40,13 @@ const GROUPS: { title: string; settings: Setting[] }[] = [
     ],
   },
   {
+    title: "Snack ordering",
+    settings: [
+      { key: "snacks.cancellationPolicy", label: "Snack cancellation policy", help: "Customers must accept this text. Each order keeps the version it was made under.", kind: "longText", optional: true },
+      { key: "business.kitchenLocation", label: "Kitchen location", help: "Latitude and longitude, where road distances start. Used only with a maps provider. Never shown to customers.", kind: "location", optional: true },
+    ],
+  },
+  {
     title: "Contact details",
     settings: [
       { key: "business.phone", label: "Phone", help: "With country code, such as +91…", kind: "text", optional: true },
@@ -51,6 +58,9 @@ const GROUPS: { title: string; settings: Setting[] }[] = [
 ];
 const LABELS = new Map([
   ...GROUPS.flatMap((g) => g.settings).map((s) => [s.key, s.label] as const),
+  ["publishedProduct", "At least one published product (see Products)"],
+  ["deliveryCharges", "The charge and minimum order of at least one delivery zone (see Delivery)"],
+  ["roadDistances", "Road distances: enter PIN codes (see Delivery), or have a maps provider connected"],
   ["smsProvider", "An SMS provider, so that customers can sign in (connected by your developer)"],
 ]);
 
@@ -62,13 +72,16 @@ export function SettingsPage() {
   const query = useQuery({ queryKey: KEY, queryFn: () => request(settings, "GET", "/admin/settings") });
   if (query.isPending) return <Loading />;
   if (query.error) return <ErrorNotice error={query.error} />;
-  const { values, isBookingOpen, missingForBooking } = query.data;
+  const { values, ...open } = query.data;
   return (
     <>
       <AdminTitle title="Settings">
         <p>Changes reach the public pages within about a minute.</p>
       </AdminTitle>
-      <BookingSwitch isOpen={isBookingOpen} missing={missingForBooking} />
+      <div className="grid gap-6 lg:grid-cols-2">
+        <OpenSwitch name="Online booking" settingKey="catering.onlineBookingEnabled" isOpen={open.isBookingOpen} missing={open.missingForBooking} />
+        <OpenSwitch name="Snack ordering" settingKey="snacks.onlineOrderingEnabled" isOpen={open.isOrderingOpen} missing={open.missingForOrdering} />
+      </div>
       {GROUPS.map((group) => (
         <section key={group.title} className="mt-12">
           <h2 className="mb-2 text-2xl text-green">{group.title}</h2>
@@ -92,11 +105,11 @@ function Problem({ error, problem }: { error: unknown; problem: string | null })
   return <p role="alert" className="font-medium text-terracotta">Not saved. {problem}</p>;
 }
 
-function BookingSwitch({ isOpen, missing }: { isOpen: boolean; missing: string[] }) {
+function OpenSwitch({ name, settingKey, isOpen, missing }: { name: string; settingKey: string; isOpen: boolean; missing: string[] }) {
   const { save, isPending, ...failure } = useSave();
   return (
-    <section className="max-w-3xl space-y-4 rounded-lg bg-sand p-6">
-      <h2 className="text-2xl text-green">Online booking is {isOpen ? "open" : "closed"}</h2>
+    <section className="space-y-4 rounded-lg bg-sand p-6">
+      <h2 className="text-2xl text-green">{name} is {isOpen ? "open" : "closed"}</h2>
       {missing.length > 0 && (
         <div>
           <p>Before it can open, please decide:</p>
@@ -107,8 +120,8 @@ function BookingSwitch({ isOpen, missing }: { isOpen: boolean; missing: string[]
           </ul>
         </div>
       )}
-      <Button variant={isOpen ? "danger" : "primary"} disabled={!isOpen && missing.length > 0} busy={isPending} onClick={() => save({ "catering.onlineBookingEnabled": !isOpen })}>
-        {isOpen ? "Close online booking" : "Open online booking"}
+      <Button variant={isOpen ? "danger" : "primary"} disabled={!isOpen && missing.length > 0} busy={isPending} onClick={() => save({ [settingKey]: !isOpen })}>
+        {isOpen ? "Close" : "Open"} {name.toLowerCase()}
       </Button>
       <Problem {...failure} />
     </section>
@@ -119,12 +132,15 @@ type Draft = [string, string];
 const toDraft = (kind: Kind, value: unknown): Draft => {
   if (kind === "window") return value ? [(value as { start: string }).start, (value as { end: string }).end] : ["", ""];
   if (kind === "advance") return value ? [(value as { type: string }).type, String((value as { value: number }).value)] : ["PERCENTAGE", ""];
+  if (kind === "location") return value ? [String((value as { latitude: number }).latitude), String((value as { longitude: number }).longitude)] : ["", ""];
   return [value === null || value === undefined ? "" : String(value as string | number), ""];
 };
 /** Empty means "not decided", never zero. */
 const fromDraft = (kind: Kind, [a, b]: Draft): unknown => {
   if (kind === "window") return a || b ? { start: a, end: b } : null;
   if (kind === "advance") return b.trim() ? { type: a, value: Number(b) } : null;
+  // A half-filled pair must be refused, not read as 0.
+  if (kind === "location") return a.trim() || b.trim() ? { latitude: a.trim() ? Number(a) : null, longitude: b.trim() ? Number(b) : null } : null;
   if (!a.trim()) return null;
   return kind === "number" ? Number(a) : a.trim();
 };
@@ -164,6 +180,12 @@ function SettingRow({ setting, value }: { setting: Setting; value: unknown }) {
             <>
               <input type="time" {...first} />
               <input type="time" aria-label={`${label}, until`} {...second} />
+            </>
+          )}
+          {kind === "location" && (
+            <>
+              <input inputMode="decimal" placeholder="Latitude" {...first} />
+              <input inputMode="decimal" placeholder="Longitude" aria-label={`${label}, longitude`} {...second} />
             </>
           )}
           {kind === "advance" && (

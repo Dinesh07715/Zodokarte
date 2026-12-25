@@ -4,24 +4,17 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button, Checkbox, Select, TextArea, TextField } from "@/components/form";
-
-const required = (message: string, max: number) => z.string().trim().min(1, message).max(max);
-const optional = (max: number) => z.string().trim().max(max);
+import { contactFields, optionalText } from "@/lib/fields";
 
 const schema = z.object({
-  name: required("Enter your name.", 100),
-  phone: z.string().trim().regex(/^(\+?91[\s-]?|0)?[6-9](\s?\d){9}$/, "Enter a 10-digit Indian mobile number."),
-  email: z.union([z.literal(""), z.email("Enter a valid email address, or leave this empty.")]),
-  addressLine: required("Enter the address for delivery.", 500),
-  landmark: optional(200),
-  city: required("Enter the city.", 100),
+  ...contactFields,
   pincode: z.string().trim().regex(/^[1-9]\d{5}$/, "Enter a 6-digit PIN code."),
   lift: z.enum(["", "yes", "no"]),
-  floorNumber: optional(50),
-  parkingInfo: optional(300),
+  floorNumber: optionalText(50),
+  parkingInfo: optionalText(300),
   lessSpice: z.boolean(),
   jainFood: z.boolean(),
-  instructions: optional(1000),
+  instructions: optionalText(1000),
   acceptedPolicy: z.literal(true, "Please accept the cancellation policy."),
 });
 type Input = z.input<typeof schema>;

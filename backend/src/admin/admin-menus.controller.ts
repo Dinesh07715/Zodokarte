@@ -1,14 +1,12 @@
 import { Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Patch, Post, UnprocessableEntityException } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
-import { IsBoolean, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsBoolean, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import { CurrentUser, Roles, type AuthUser } from '../auth/access.js';
 import { money } from '../common/response.js';
-import { OptionalText, Text } from '../common/validators.js';
+import { IsMoney, OptionalText, Text } from '../common/validators.js';
 import { ChargeType } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AuditService } from './audit.service.js';
-
-const IsMoney = () => Matches(/^\d{1,8}(\.\d{1,2})?$/, { message: 'Enter an amount in rupees, such as 15 or 15.50.' });
 
 class UpdateMenuDto {
   @ApiProperty() @IsBoolean() isCustomizable!: boolean;

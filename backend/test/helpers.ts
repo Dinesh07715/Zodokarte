@@ -51,6 +51,13 @@ export async function startApp() {
       await prisma.bookingNote.deleteMany();
       await prisma.booking.deleteMany();
       await prisma.bookingAvailability.deleteMany();
+      await prisma.snackOrder.deleteMany();
+      await prisma.cart.deleteMany();
+      const samples = { slug: { startsWith: 'sample-' } };
+      await prisma.productVariant.deleteMany({ where: { product: samples } });
+      await prisma.product.deleteMany({ where: samples });
+      await prisma.deliveryPincode.deleteMany();
+      await prisma.deliveryZone.updateMany({ data: { baseCharge: null, perKmCharge: 0, freeAboveAmount: null, minOrderAmount: null, isActive: true } });
       await prisma.otpVerification.deleteMany();
       await prisma.auditLog.deleteMany();
       await prisma.user.deleteMany();

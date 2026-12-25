@@ -47,6 +47,16 @@ One Next.js app serves customers and the owner. One NestJS modular monolith owns
 
 `bookings/pricing.ts` is the only code that prices a booking, and `bookings/booking-rules.ts` holds when booking is open, which dates are free and which status may follow which. `BookingsService.create` runs in one transaction: lock the customer, return the earlier booking if this is a repeat, price again, reserve the place, save. Every status change goes through `changeStatus`, which also gives the place back and writes the timeline. Admin changes to settings, dates and menus are written to `audit_logs` in the same transaction.
 
+## Snack orders
+
+- **Road distance** (`delivery/road-distance.service.ts`): the owner's own figure for a PIN code, otherwise a driving route from Google. If neither is known the order cannot be placed online. A straight line is never used: it is always shorter, so it would promise fresh food to places it cannot reach in time. Lookups happen outside database transactions and are remembered for an hour in memory only.
+- **What may go where** (`delivery/delivery-rules.ts`): each zone lists the packaging it allows, and a product goes there if it has one of them. A limit belongs to the nearer zone: exactly 30 km is local.
+- **Price** (`cart/cart-pricing.ts`): one function prices the cart, both to show it and to place the order.
+- **Cart:** kept in the database. Visitors are recognised by an `HttpOnly` cookie whose hash is stored; signing in moves its contents into the customer's own cart. Carts never hold stock.
+- **Ordering** (`OrdersService.create`): one transaction that locks the customer, returns the earlier order if this is a repeat, checks every item, the minimum and the total, reserves the packs, saves and empties the cart. Packs are always reserved in the same order, so simultaneous orders cannot deadlock.
+- **Stock:** an order sets packs aside. Sending it out removes them from the stock; cancelling puts them back on sale. Staff add or take away packs instead of typing a total, so orders arriving meanwhile are not lost.
+- **Open or closed** (`orders/ordering-gate.service.ts`): the owner's switch, and nothing that ordering needs may be missing.
+
 Next.js keeps earlier pages alive in the background. A page that redirects visitors must therefore see a fresh session, and signing out reloads the site to drop personal data from memory.
 
 ## Design system

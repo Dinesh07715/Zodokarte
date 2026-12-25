@@ -7,13 +7,13 @@ Each phase ends with builds, lint and tests passing, and this file updated.
 | 1. Foundation | Architecture, database, API core, website shell, CI | **Done** |
 | 2. Design system and homepage | Navigation, footer, UI components, homepage from real data, About, Contact, policy pages | **Done** |
 | 3. Catering | Customer OTP and staff sign-in; dish swaps and extras; availability, booking, confirmation and timeline; admin screens for bookings, dates, booking settings and menu changes | **Done**; closed to customers until configured |
-| 4. Snacks | Catalogue, delivery eligibility, cart, checkout | Next |
-| 5. Customer accounts | Profile, addresses, histories, tracking | |
+| 4. Snacks | Catalogue with search, filters and sorting; delivery by road distance; cart, checkout, orders and their timeline; admin screens for products, categories, prices, stock, delivery and snack orders | **Done**; closed to customers until configured |
+| 5. Customer accounts | Profile, saved addresses, reordering | Next |
 | 6. Payments and notifications | Razorpay, webhooks, refunds, WhatsApp, email, SMS | |
 | 7. Admin dashboard | All management screens, reports, settings | |
 | 8. Production readiness | Security review, SEO, performance, accessibility, deployment, restore test | |
 
-**Changes from the brief:** sign-in moved from Phase 5 to Phase 3, because a booking belongs to a customer. The admin screens that booking depends on moved from Phase 7 to Phase 3.
+**Changes from the brief:** sign-in moved from Phase 5 to Phase 3, because a booking belongs to a customer. The admin screens that booking and snack ordering depend on moved from Phase 7 to Phases 3 and 4. Order history and progress came with Phase 4.
 
 ## Before online booking can open
 
@@ -30,6 +30,36 @@ The API keeps booking closed, and `/admin/settings` shows **Pending configuratio
 
 Dish swaps with their prices, and extras with their charges, are set under Admin, Menu changes. No menu offers any until then, but booking can open without them.
 
+## Before snack ordering can open
+
+Snack ordering has its own switch in `/admin/settings`, which lists whatever is missing. Until it opens, snacks can be looked at and ordered on WhatsApp.
+
+| Needed | Where it goes | Now |
+|---|---|---|
+| The 12 real snacks: names, descriptions, ingredients, packs, prices, stock and how each is packed | Admin, Products | 12 unpublished placeholders. At least one product must be published |
+| Delivery charge and minimum order for each distance band (0 is a valid answer) | Admin, Delivery | Pending. A band without both takes no orders |
+| Cancellation policy for snack orders | Admin, Settings | Pending |
+| Road distances | Either PIN codes entered under Admin, Delivery, or a Google Maps key (`MAPS_PROVIDER`, `GOOGLE_MAPS_API_KEY`) with the kitchen location under Admin, Settings | Pending |
+| SMS provider, for customer sign-in codes | As for booking, above | Pending |
+
+Optional: free delivery from an order value, an extra charge per km, and photographs. Products without a photograph are shown without one.
+
+**Not tested live:** the Google Maps lookup is covered by tests with prepared answers only, because there is no key yet. Try several PIN codes on staging before relying on it.
+
+## Decisions still open in Phase 4
+
+- **How customers pay until Phase 6.** Orders are placed unpaid, and the site says you will contact the customer about payment. Staff arrange it before accepting.
+- **How long an unaccepted order holds its packs.** Today until staff accept or cancel it. Each customer can have three waiting.
+- **When snacks arrive.** The site promises no delivery day or time, not even for fresh snacks.
+- **Customers cancelling after you accept.** They can only cancel before it. Afterwards the site asks them to contact you.
+
+## Left out of Phase 4 on purpose
+
+- **No online payment and no messages** until Phase 6. The order status `PAYMENT_CONFIRMED`, the payment tables and the notification outbox are in place; nothing fills them yet. Staff must check Admin, Snack orders.
+- **No photograph upload.** Admin accepts the address of a photograph already in Cloudinary. Uploading needs the Cloudinary account.
+- **No courier tracking.** The timeline shows the steps staff record.
+- **Coupons** have a table but no screens.
+
 ## Decisions still open in Phase 3
 
 - **How long an unanswered request holds its date.** Today it holds until staff confirm or cancel it. Each customer can have three waiting.
@@ -45,8 +75,6 @@ Dish swaps with their prices, and extras with their charges, are set under Admin
 
 ## Left out of Phase 2 on purpose
 
-- **Cart and Track Order** are not in the header yet, because their pages do not work yet. They join it in Phases 4 and 5.
-- **Order Snacks** opens a prepared WhatsApp message until the real form exists.
 - **Instagram gallery:** the homepage links to Instagram. A photo gallery needs the owner's photographs.
 - **Policy pages** exist but say "not published yet" until the owner supplies approved text.
 - **"Request a call back"** is on the current site but not in the brief, so it is not built.
@@ -62,7 +90,7 @@ The current site already answers several questions; see [reference-site.md](refe
 | Confirm the phone, address and Instagram on the current site; supply a real email | Open from 2 |
 | Confirm the dish lists on the current site | 3 |
 | The 12 snacks: names, weights, prices, stock, packaging, photographs | 4 |
-| Delivery charge for each distance band | 4 |
+| Delivery charge and minimum order for each distance band; snack cancellation policy | 4 |
 | Accounts: Razorpay, SMS/OTP, WhatsApp Business, email, Cloudinary, maps | 3–6 |
 
 SMS (DLT registration) and WhatsApp Business approvals in India depend on outside review, so apply early.

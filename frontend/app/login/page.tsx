@@ -10,7 +10,7 @@ export default function LoginPage() {
   return (
     <>
       <PageHeader title="Sign in">
-        <p>Use your mobile number to see your bookings. There is no password.</p>
+        <p>Use your mobile number to see your bookings and snack orders. There is no password.</p>
       </PageHeader>
       <div className="container-page pb-20">
         <Suspense fallback={<Loading />}>

@@ -1,0 +1,86 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { z } from 'zod';
+import { ENV } from '../config/config.module.js';
+import type { Env } from '../config/env.js';
+import { Prisma } from '../generated/prisma/client.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { SettingsService } from '../settings/settings.service.js';
+
+const REMEMBER_MS = 60 * 60 * 1000;
+const REMEMBER_AT_MOST = 5000;
+
+const routesResponse = z.object({
+  routes: z.array(z.object({ distanceMeters: z.int().min(0).default(0) })).default([]),
+  geocodingResults: z.object({ destination: z.object({ type: z.array(z.string()).default([]) }).optional() }).optional(),
+});
+
+/**
+ * Kilometres by road from the kitchen to a PIN code: the owner's own figure if there is
+ * one, otherwise the maps provider's route. When neither knows, the answer is `null`.
+ * Never fall back to a straight line: it is always shorter, so it would promise fresh
+ * food to places it cannot reach in time.
+ */
+@Injectable()
+export class RoadDistanceService {
+  private readonly logger = new Logger(RoadDistanceService.name);
+  /** Spares paid lookups while a customer shops. Not stored: the provider's terms limit that. */
+  private readonly recent = new Map<string, { km: Prisma.Decimal; until: number }>();
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings: SettingsService,
+    @Inject(ENV) private readonly env: Env,
+  ) {}
+
+  /** Whether any distance can be known at all. */
+  async isAvailable(): Promise<boolean> {
+    if (this.env.MAPS_PROVIDER === 'google' && (await this.settings.get('business.kitchenLocation'))) return true;
+    return (await this.prisma.deliveryPincode.count()) > 0;
+  }
+
+  async find(pincode: string): Promise<Prisma.Decimal | null> {
+    const entered = await this.prisma.deliveryPincode.findUnique({ where: { pincode } });
+    if (entered) return entered.distanceKm;
+    if (this.env.MAPS_PROVIDER === 'none') return null;
+    const kitchen = await this.settings.get('business.kitchenLocation');
+    if (!kitchen) return null;
+
+    const key = `${pincode} ${kitchen.latitude} ${kitchen.longitude}`;
+    const known = this.recent.get(key);
+    if (known && known.until > Date.now()) return known.km;
+    try {
+      const km = await this.askGoogle(kitchen, pincode);
+      if (km) {
+        if (this.recent.size >= REMEMBER_AT_MOST) this.recent.clear();
+        this.recent.set(key, { km, until: Date.now() + REMEMBER_MS });
+      }
+      return km;
+    } catch (error) {
+      this.logger.error(`Road distance lookup failed: ${error instanceof Error ? error.message : 'unknown error'}`);
+      return null;
+    }
+  }
+
+  private async askGoogle(kitchen: { latitude: number; longitude: number }, pincode: string): Promise<Prisma.Decimal | null> {
+    const res = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': this.env.GOOGLE_MAPS_API_KEY ?? '',
+        'X-Goog-FieldMask': 'routes.distanceMeters,geocodingResults.destination.type',
+      },
+      body: JSON.stringify({
+        origin: { location: { latLng: kitchen } },
+        destination: { address: `${pincode}, India` },
+        travelMode: 'DRIVE',
+        regionCode: 'IN',
+      }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) throw new Error(`the provider answered ${res.status}`);
+    const { routes, geocodingResults } = routesResponse.parse(await res.json());
+    // An unknown PIN code may be matched to something else entirely.
+    if (!routes[0] || !geocodingResults?.destination?.type.includes('postal_code')) return null;
+    return new Prisma.Decimal(routes[0].distanceMeters).div(1000).toDecimalPlaces(2);
+  }
+}

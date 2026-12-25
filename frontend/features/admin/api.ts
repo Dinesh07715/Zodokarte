@@ -1,9 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { booking, bookingSummary, SLOTS, STATUSES } from "@/features/booking/api";
+import { order, ORDER_STATUSES, orderSummary } from "@/features/orders/api";
+import { PACKAGINGS } from "@/features/snacks/schemas";
 import { request } from "@/lib/browser-api";
 
-export const settings = z.object({ values: z.record(z.string(), z.unknown()), isBookingOpen: z.boolean(), missingForBooking: z.array(z.string()) });
+export const settings = z.object({ values: z.record(z.string(), z.unknown()), isBookingOpen: z.boolean(), missingForBooking: z.array(z.string()), isOrderingOpen: z.boolean(), missingForOrdering: z.array(z.string()) });
 
 export const bookingList = z.object({
   page: z.number(),
@@ -38,6 +40,51 @@ export const adminMenu = menuSummary.extend({
   dishes: z.array(z.object({ id: z.string(), name: z.string(), course: z.string() })),
 });
 export type AdminMenu = z.output<typeof adminMenu>;
+
+export const orderList = z.object({
+  page: z.number(),
+  pageSize: z.number(),
+  total: z.number(),
+  orders: z.array(orderSummary.extend({ contactName: z.string(), contactPhone: z.string(), pincode: z.string() })),
+});
+export const adminOrder = order.extend({ nextStatuses: z.array(z.enum(ORDER_STATUSES)) });
+
+export const adminCategories = z.array(z.object({ id: z.string(), name: z.string(), isActive: z.boolean(), sortOrder: z.number(), productCount: z.number() }));
+export type AdminCategory = z.output<typeof adminCategories>[number];
+
+const packaging = z.array(z.enum(PACKAGINGS));
+export const adminProduct = z.object({
+  id: z.string(),
+  slug: z.string(),
+  name: z.string(),
+  description: z.string().optional(),
+  ingredients: z.string().optional(),
+  categoryId: z.string().nullable(),
+  status: z.enum(["DRAFT", "ACTIVE", "ARCHIVED"]),
+  packaging,
+  isFeatured: z.boolean(),
+  sortOrder: z.number(),
+  variants: z.array(z.object({ id: z.string(), label: z.string(), price: z.string(), isActive: z.boolean(), quantity: z.number(), reserved: z.number() })),
+  images: z.array(z.object({ id: z.string(), url: z.url(), alt: z.string() })),
+  missing: z.array(z.enum(["PACKAGING", "PACK"])),
+});
+export type AdminProduct = z.output<typeof adminProduct>;
+
+const adminZone = z.object({
+  id: z.string(),
+  name: z.string(),
+  minKm: z.number(),
+  maxKm: z.number().nullable(),
+  allowedPackaging: packaging,
+  baseCharge: z.string().nullable(),
+  perKmCharge: z.string(),
+  freeAboveAmount: z.string().nullable(),
+  minOrderAmount: z.string().nullable(),
+  isActive: z.boolean(),
+  isPending: z.boolean(),
+});
+export type AdminZone = z.output<typeof adminZone>;
+export const adminDelivery = z.object({ zones: z.array(adminZone), pincodes: z.array(z.object({ pincode: z.string(), distanceKm: z.number(), note: z.string().optional() })) });
 
 /** A change whose answer is the new state of the thing on screen under `queryKey`. */
 export function useChange<T extends z.ZodType>(schema: T, queryKey: unknown[]) {

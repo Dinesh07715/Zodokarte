@@ -64,6 +64,10 @@ export const SETTINGS = {
   'catering.maxBookingsPerSlot': define(false, z.int().positive().nullable(), null),
   'catering.maxGuestsPerSlot': define(false, guests.nullable(), null),
 
+  /** The owner's switch. Ordering also needs what ordering-gate.service.ts lists. */
+  'snacks.onlineOrderingEnabled': define(false, z.boolean(), false),
+  'snacks.cancellationPolicy': define(true, z.string().trim().min(1).max(5000).nullable(), null),
+
   'payments.advance': define(
     true,
     z
