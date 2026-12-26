@@ -291,6 +291,19 @@ test.describe("suggestions from Geoapify, in the address field itself", () => {
     await page.getByRole("button", { name: "Use my current location" }).click();
     await expect(address(page)).toHaveValue("9, Pin Street, Pin Nagar");
     expect(Object.fromEntries(pins.at(-1)!)).toMatchObject({ lat: "17.41", lon: "78.45" });
+    // Nothing is sent while the pin's address is still to come.
+    await map(page).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("button", { name: "Please wait…" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Check availability" })).toBeEnabled();
+    // A reload before the check keeps what was typed, and the map.
+    await page.getByLabel("Number of guests").fill("35");
+    await page.getByLabel("Name").fill("Browser Test");
+    await page.reload();
+    await expect(page.getByLabel("Number of guests")).toHaveValue("35");
+    await expect(page.getByLabel("Name")).toHaveValue("Browser Test");
+    await expect(address(page)).toHaveValue("9, Pin Street, Pin Nagar");
+    await expect(map(page)).toBeVisible();
   });
 
   test("a map or limit that fails leaves the typed address", async ({ page }) => {

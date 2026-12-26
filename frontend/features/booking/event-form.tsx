@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type ComponentProps } from "react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { Button, Checkbox, ErrorNotice, Loading, Select, TextArea, TextField } from "@/components/form";
@@ -10,10 +10,11 @@ import { useAddressChoice } from "@/features/account/address-choice";
 import { addressFields, localPhone, useAddresses, type Address } from "@/features/account/api";
 import { useSession } from "@/features/auth/api";
 import { AddressField } from "@/features/places/address-field";
-import { useChosenPlace } from "@/features/places/use-chosen-place";
+import { useChosenPlace, type Chosen } from "@/features/places/use-chosen-place";
 import { request } from "@/lib/browser-api";
 import { contactFields, optionalText, pincodeText } from "@/lib/fields";
 import { plainTime } from "@/features/contact/hours";
+import { draftStore } from "@/lib/draft";
 import { longDate } from "@/lib/format";
 import { eventCheck, reach, SLOT_NAMES, SLOTS } from "./api";
 import type { BookingRules } from "./booking-wizard";
@@ -50,6 +51,7 @@ const eventSchema = ({ minGuests, maxGuests }: BookingRules) => {
 };
 type Schema = ReturnType<typeof eventSchema>;
 type Input = z.input<Schema>;
+const drafts = draftStore<{ typed: Input; place?: Chosen }>("event", 1);
 
 /** The API's shape of the same answers. */
 const toPayload = (v: z.output<Schema>) => ({
@@ -97,10 +99,11 @@ export function EventForm(props: EventFormProps) {
 function Fields({ rules, today, event, onAvailable, user, addresses }: EventFormProps & { user: { name: string | null; phone: string | null; email: string | null } | null; addresses: Address[] }) {
   const queryClient = useQueryClient();
   const offered = SLOTS.filter((s) => rules.windows[s]);
-  const usual = event ? undefined : addresses.find((a) => a.isDefault);
+  const [draft] = useState(drafts.read);
+  const usual = draft || event ? undefined : addresses.find((a) => a.isDefault);
   const { register, handleSubmit, formState, setValue, getValues, control } = useForm<Input, unknown, z.output<Schema>>({
     resolver: zodResolver(eventSchema(rules)) as never,
-    defaultValues: event?.typed ?? {
+    defaultValues: draft?.typed ?? event?.typed ?? {
       guests: "",
       slot: offered[0] ?? "LUNCH",
       date: "",
@@ -133,7 +136,7 @@ function Fields({ rules, today, event, onAvailable, user, addresses }: EventForm
 
   const saved = useState(usual?.id ?? "");
   const [, setSavedId] = saved;
-  const place = useChosenPlace(usual ?? event?.payload.venue, {
+  const place = useChosenPlace(draft ? draft.place : (usual ?? event?.payload.venue), {
     getAddressLine: () => getValues("addressLine"),
     onChoose: ({ addressLine, city, state, pincode }) => {
       setSavedId("");
@@ -143,6 +146,13 @@ function Fields({ rules, today, event, onAvailable, user, addresses }: EventForm
       }
     },
   });
+  // Kept as it is typed, so that a reload before the check loses nothing either.
+  const typed = JSON.stringify(useWatch({ control }));
+  const { chosen } = place;
+  const untouched = useRef(typed);
+  useEffect(() => {
+    if (typed !== untouched.current) drafts.save({ typed: JSON.parse(typed) as Input, place: chosen });
+  }, [typed, chosen]);
   const choice = useAddressChoice(addresses, saved, (picked) => {
     const values = picked ? { ...addressFields(picked), pincode: picked.pincode } : { addressLine: "", landmark: "", state: "", pincode: "" };
     place.set(picked);
@@ -152,7 +162,10 @@ function Fields({ rules, today, event, onAvailable, user, addresses }: EventForm
   const check = useMutation({
     mutationFn: ({ payload: { eventDate, slot, guestCount, schedule, venue } }: Omit<CheckedEvent, "isDeliveryChecked">) =>
       request(eventCheck, "POST", "/bookings/check", { eventDate, slot, guestCount, schedule, pincode: venue.pincode, placeId: venue.placeId }),
-    onSuccess: ({ isDeliveryChecked }, checked) => onAvailable({ ...checked, isDeliveryChecked }),
+    onSuccess: ({ isDeliveryChecked }, checked) => {
+      drafts.forget();
+      onAvailable({ ...checked, isDeliveryChecked });
+    },
     // The calendar was drawn earlier; the date may have been taken since.
     onError: () => void queryClient.invalidateQueries({ queryKey: ["availability"] }),
   });

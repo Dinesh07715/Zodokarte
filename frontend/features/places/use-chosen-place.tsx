@@ -8,7 +8,7 @@ import type { Place } from "./api";
 import { addressAt, hasGeoapify, HYDERABAD } from "./geoapify";
 import { PlaceMap, type MapPoint } from "./place-map";
 
-interface Chosen {
+export interface Chosen {
   addressLine: string;
   placeId?: string;
   /** null: the maps do not know it. */
@@ -49,9 +49,12 @@ export function useChosenPlace(initial: Chosen | undefined, { onChoose, getAddre
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
+  /** The pin has moved, and its address is not asked for yet. */
+  const [isSettling, setIsSettling] = useState(false);
   const look = useMutation({ mutationFn: addressAt });
   const stopLooking = () => {
     clearTimeout(timer.current);
+    setIsSettling(false);
     look.reset();
     setNearby("");
     fromPin.current = "";
@@ -67,7 +70,9 @@ export function useChosenPlace(initial: Chosen | undefined, { onChoose, getAddre
     setLocating("no");
     setIsMapOpen(true);
     setChosen((before) => ({ addressLine: "", pincode: null, ...before, placeId: undefined, ...point, isPinned: true }));
+    setIsSettling(true);
     timer.current = setTimeout(() => {
+      setIsSettling(false);
       look.mutate(point, {
         onSuccess: (place) => {
           if (!place) return;
@@ -93,7 +98,7 @@ export function useChosenPlace(initial: Chosen | undefined, { onChoose, getAddre
   let message = chosen?.isPinned ? "Your pin is set." : point && "Move the map until the pin is at your entrance.";
   if (locating === "asking") message = "Finding where you are…";
   else if (locating === "failed") message = "Your device did not tell us where you are. Please search for the address, or move the map.";
-  else if (look.isPending) message = "Looking up the address at the pin…";
+  else if (isSettling || look.isPending) message = "Looking up the address at the pin…";
   else if (look.isError || (look.isSuccess && !look.data)) message = "Your pin is set, but we could not look up its address. Please check the address yourself.";
   else if (nearby) message = `Your pin is set. The map says: ${nearby}.`;
   else if (look.data) message = look.data.pincode ? "Your pin is set. Please check the address, and add your house or flat number." : "Your pin is set. The map does not know the PIN code there, so please type it.";
@@ -142,7 +147,8 @@ export function useChosenPlace(initial: Chosen | undefined, { onChoose, getAddre
       </div>
     ),
     /** The address at the pin is still being looked up. */
-    isPending: look.isPending,
+    isPending: isSettling || look.isPending,
+    chosen,
     /** For AddressField: a suggestion, and the house typed in front of it. */
     choose: (place: Place, house: string) => {
       stopLooking();
