@@ -78,6 +78,8 @@ export interface CheckedEvent {
   typed: Input;
   payload: Payload & { venue: Payload["venue"] & { placeId?: string; latitude?: number; longitude?: number } };
   isDeliveryChecked: boolean;
+  /** The pin, to put it back on the map. */
+  place?: Chosen;
 }
 
 interface EventFormProps {
@@ -136,7 +138,8 @@ function Fields({ rules, today, event, onAvailable, user, addresses }: EventForm
 
   const saved = useState(usual?.id ?? "");
   const [, setSavedId] = saved;
-  const place = useChosenPlace(draft ? draft.place : (usual ?? event?.payload.venue), {
+  const place = useChosenPlace(draft ? draft.place : (usual ?? event?.place ?? event?.payload.venue), {
+    pincode: pincode.trim(),
     getAddressLine: () => getValues("addressLine"),
     onChoose: ({ addressLine, city, state, pincode }) => {
       setSavedId("");
@@ -173,7 +176,7 @@ function Fields({ rules, today, event, onAvailable, user, addresses }: EventForm
     const payload = { ...toPayload(values), venue: place.complete(toPayload(values).venue) };
     const { name, phone } = values;
     if (!(await choice.keep({ name, phone, ...payload.venue }))) return;
-    check.mutate({ payload, typed: { ...values, guests: String(values.guests), addressLine: payload.venue.addressLine } });
+    check.mutate({ payload, typed: { ...values, guests: String(values.guests), addressLine: payload.venue.addressLine }, place: place.chosen });
   };
 
   return (
@@ -244,7 +247,7 @@ function Fields({ rules, today, event, onAvailable, user, addresses }: EventForm
         <legend className="mb-3 font-display text-2xl text-green">Where to deliver</legend>
         {choice.picker}
         {user && place.search}
-        <AddressField onChoose={place.choose} className="sm:col-span-2" label="Address" hint="House or flat, building, street and area" autoComplete="street-address" error={errors.addressLine?.message} {...register("addressLine")} />
+        <AddressField {...place.field} className="sm:col-span-2" label="Address" hint="House or flat, building, street and area" autoComplete="street-address" error={errors.addressLine?.message} {...register("addressLine")} />
         {place.map}
         <TextField label="Landmark (optional)" error={errors.landmark?.message} {...register("landmark")} />
         <TextField label="City" autoComplete="address-level2" error={errors.city?.message} {...register("city")} />

@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { Button, ErrorNotice, Loading, TextField } from "@/components/form";
 import { PageHeader } from "@/components/section";
@@ -190,7 +190,7 @@ const addressSchema = z.object({ label: optionalText(50), name, phone, addressLi
 
 function AddressForm({ address, onClose }: { address?: Address; onClose: () => void }) {
   const change = useAddressChange();
-  const { register, handleSubmit, formState, setValue, getValues } = useForm({
+  const { register, handleSubmit, formState, setValue, getValues, control } = useForm({
     resolver: zodResolver(addressSchema),
     defaultValues: address
       ? { ...addressFields(address), label: address.label ?? "", phone: localPhone(address.phone), pincode: address.pincode }
@@ -198,6 +198,7 @@ function AddressForm({ address, onClose }: { address?: Address; onClose: () => v
   });
   const { errors } = formState;
   const place = useChosenPlace(address, {
+    pincode: useWatch({ control, name: "pincode" }).trim(),
     getAddressLine: () => getValues("addressLine"),
     onChoose: ({ addressLine, city, state, pincode }) => {
       for (const [field, value] of Object.entries({ addressLine, city: city ?? "", state: state ?? "", pincode: pincode ?? "" })) {
@@ -215,7 +216,7 @@ function AddressForm({ address, onClose }: { address?: Address; onClose: () => v
       <TextField label="Who receives the food" autoComplete="name" error={errors.name?.message} {...register("name")} />
       <TextField label="Mobile number" type="tel" autoComplete="tel-national" error={errors.phone?.message} {...register("phone")} />
       {place.search}
-      <AddressField onChoose={place.choose} className="sm:col-span-2" label="Address" hint="House or flat, building, street and area" autoComplete="street-address" error={errors.addressLine?.message} {...register("addressLine")} />
+      <AddressField {...place.field} className="sm:col-span-2" label="Address" hint="House or flat, building, street and area" autoComplete="street-address" error={errors.addressLine?.message} {...register("addressLine")} />
       {place.map}
       <TextField label="Landmark (optional)" error={errors.landmark?.message} {...register("landmark")} />
       <TextField label="City" autoComplete="address-level2" error={errors.city?.message} {...register("city")} />

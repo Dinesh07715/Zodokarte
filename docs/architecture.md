@@ -91,6 +91,13 @@ Next.js keeps earlier pages alive in the background. A page that redirects visit
 
 The website's Content-Security-Policy is in `frontend/next.config.ts`. A new outside service needs its address there, or the browser blocks it. Address suggestions, the map's pictures and the address at a pin go from the browser straight to Geoapify.
 
+**Address search and pin** (`frontend/features/places`), the same for bookings, checkout and saved addresses:
+- The search covers all of India. No place is preferred until the customer's device has said where it is, and then only in the order of the results.
+- The first results show at once. Where they do not contain every typed word, a full search and one for named places (hostels, shops) follow.
+- A PIN code that cannot belong to its state (`pincodes.ts`) is left out, and the customer types it.
+- The device is listened to for up to 15 seconds and the best position kept (`locate.ts`). Beyond 100 metres it is not sent until the customer moves or confirms the pin. The pin is where the device or the customer put it, never where the address is.
+- Many hostels and buildings are not in OpenStreetMap. For those the customer places the pin.
+
 **Finding an address and delivering there are separate questions.** The search and the map cover all of India. Whether we cater at a PIN code is answered by `POST /bookings/reach`, and for snacks by the cart; both are checked again when the booking or order is saved.
 
 **Event times** (`function_starts_at`, `delivery_at`, `serving_at`, `setup_at`) are empty for bookings made before they were asked. `bookings.event_type` is no longer asked, returned or required; the column only keeps what older bookings hold.

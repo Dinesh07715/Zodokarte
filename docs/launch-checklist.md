@@ -34,6 +34,7 @@ DLT, WhatsApp wording and Razorpay activation need outside approval and can take
 - [ ] A WhatsApp message and an email arrive and turn to "Delivered" under Admin, Messages
 - [ ] Upload a photograph under Admin, Menus
 - [ ] Choose an address from the suggestions; the distance is plausible for several PIN codes
+- [ ] On a real phone, outdoors and indoors: use the current location, compare the pin and its circle with where you stand, move and confirm it
 - [ ] `TRUST_PROXY_HOPS` is right: sign in from a phone and look at the newest row of `sessions`; `ip_address` is the phone's public address
 - [ ] Restore a backup into an empty database
 

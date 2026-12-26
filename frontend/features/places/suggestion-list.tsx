@@ -11,10 +11,12 @@ interface SuggestionListProps {
   active: number;
   /** Who found the addresses, as their terms require. */
   credit: ReactNode;
+  /** What to do when none of them is the right one. */
+  otherwise?: ReactNode;
 }
 
 /** Addresses to choose from, over whatever stands below the field. */
-export const SuggestionList = ({ id, options, active, credit }: SuggestionListProps) => (
+export const SuggestionList = ({ id, options, active, credit, otherwise }: SuggestionListProps) => (
   // Keeps the focus in the field, so that a tap is not lost to closing the list.
   <div hidden={options.length === 0} onPointerDown={(event) => event.preventDefault()} className="absolute inset-x-0 top-20 z-10 overflow-hidden rounded-md border border-muted bg-white shadow-lg">
     <ul id={`${id}-list`} role="listbox" aria-label="Matching addresses">
@@ -28,6 +30,7 @@ export const SuggestionList = ({ id, options, active, credit }: SuggestionListPr
         </li>
       ))}
     </ul>
+    {otherwise && <div className="border-t border-line px-3">{otherwise}</div>}
     <p className="border-t border-line px-3 py-1.5 text-right text-sm text-muted">{credit}</p>
   </div>
 );
