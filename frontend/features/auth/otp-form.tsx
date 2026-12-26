@@ -11,10 +11,12 @@ interface OtpFormProps {
   initialPhone?: string;
   /** Adds the number to the account that is signed in, instead of signing in with it. */
   connect?: boolean;
+  /** Returns to the other ways to sign in. */
+  onBack?: () => void;
 }
 
 /** Mobile number, then code. */
-export function OtpForm({ onSignedIn, initialPhone = "", connect }: OtpFormProps) {
+export function OtpForm({ onSignedIn, initialPhone = "", connect, onBack }: OtpFormProps) {
   const refreshSession = useRefreshSession();
   const queryClient = useQueryClient();
   const { data: methods } = useSignInMethods();
@@ -47,6 +49,7 @@ export function OtpForm({ onSignedIn, initialPhone = "", connect }: OtpFormProps
   }, [wait]);
 
   if (!ask.data) {
+    const cannotSend = methods && !methods.sms && !methods.whatsapp;
     return (
       <form
         className="max-w-md space-y-5"
@@ -56,11 +59,19 @@ export function OtpForm({ onSignedIn, initialPhone = "", connect }: OtpFormProps
         }}
       >
         {connect && <p className="text-muted">If this number already has an account with us, you continue in that one and your Google account is connected to it.</p>}
-        <TextField label="Mobile number" hint={`10 digits. We send a 6-digit code to this number ${methods?.whatsapp ? "on WhatsApp" : "by SMS"}.`} type="tel" autoComplete="tel-national" inputMode="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} />
+        {cannotSend && <p className="rounded-md border border-line bg-white p-4">We cannot send codes at the moment. Please continue with Google for now.</p>}
+        <TextField autoFocus={!!onBack} label="Mobile number" hint={`10 digits. We send a 6-digit code to this number ${methods?.whatsapp ? "on WhatsApp" : "by SMS"}.`} type="tel" autoComplete="tel-national" inputMode="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} />
         <ErrorNotice error={ask.error} />
-        <Button type="submit" busy={ask.isPending}>
-          {connect ? "Send code" : "Continue with mobile number"}
-        </Button>
+        <div className="flex flex-wrap gap-3">
+          <Button type="submit" busy={ask.isPending}>
+            {connect ? "Send code" : onBack ? "Continue" : "Continue with mobile number"}
+          </Button>
+          {onBack && (
+            <Button variant="secondary" onClick={onBack}>
+              Back
+            </Button>
+          )}
+        </div>
       </form>
     );
   }
@@ -88,10 +99,10 @@ export function OtpForm({ onSignedIn, initialPhone = "", connect }: OtpFormProps
       <ErrorNotice error={verify.error ?? ask.error} />
       <div className="flex flex-wrap gap-3">
         <Button type="submit" busy={verify.isPending} disabled={code.length !== 6}>
-          {connect ? "Verify number" : "Sign in"}
+          {connect ? "Verify number" : "Verify"}
         </Button>
         <Button variant="secondary" disabled={wait > 0} busy={ask.isPending} onClick={() => ask.mutate()}>
-          {wait > 0 ? `New code in ${wait}s` : "Send a new code"}
+          {wait > 0 ? `Resend OTP in ${wait}s` : "Resend OTP"}
         </Button>
         <Button variant="secondary" onClick={() => ask.reset()}>
           Change number

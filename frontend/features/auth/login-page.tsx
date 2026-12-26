@@ -17,7 +17,7 @@ export function CustomerLogin() {
   return (
     <div className="space-y-5">
       {problem && <p role="alert" className="font-medium text-terracotta">{problem}</p>}
-      <CustomerSignIn next={next ?? "/my-bookings"} onSignedIn={() => router.replace(safeNext(next, "/my-bookings"))} />
+      <CustomerSignIn inSteps next={next ?? "/my-bookings"} onSignedIn={() => router.replace(safeNext(next, "/my-bookings"))} />
     </div>
   );
 }

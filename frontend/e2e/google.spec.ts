@@ -126,7 +126,7 @@ test("cancelling at Google explains itself, and the page asked for opens afterwa
   await page.getByRole("link", { name: "Cancel" }).click();
   await expect(page).toHaveURL(/\/login\?/);
   await expect(page.getByText("You did not finish signing in with Google.")).toBeVisible();
-  await expect(page.getByLabel("Mobile number")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue with mobile number" })).toBeVisible();
   await expectAccessible(page);
   await page.getByRole("link", { name: "Continue with Google" }).click();
   await page.getByRole("link", { name: "Agree" }).click();
@@ -160,14 +160,47 @@ test("the sign-in page offers Google first, then the mobile number, and no form 
   const mobile = page.getByRole("button", { name: "Continue with mobile number" });
   await expect(mobile).toBeVisible();
   expect((await google.boundingBox())!.y).toBeLessThan((await mobile.boundingBox())!.y);
-  await expect(page.getByText("We send a 6-digit code to this number by SMS.")).toBeVisible();
-  await expect(page.getByRole("main").getByRole("textbox")).toHaveCount(1);
+  await expect(page.getByRole("main").getByRole("textbox")).toHaveCount(0);
   await expectAccessible(page);
-  // Where no code can be sent, only what works is offered.
-  await page.route("**/api/v1/auth/methods", (route) => route.fulfill({ json: { sms: false, google: true } }));
-  await page.reload();
+
+  await mobile.click();
+  await expect(page.getByText("We send a 6-digit code to this number by SMS.")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Mobile number" })).toBeFocused();
+  await page.getByRole("textbox", { name: "Mobile number" }).fill("12345");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("Enter a 10-digit Indian mobile number.")).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(google).toBeVisible();
-  await expect(mobile).toHaveCount(0);
+});
+
+test("while no code can be sent, the sign-in page says so instead of pretending", async ({ page }) => {
+  await page.route("**/api/v1/auth/methods", (route) => route.fulfill({ json: { sms: false, whatsapp: false, google: true } }));
+  await page.route("**/api/v1/auth/otp/request", (route) => route.fulfill({ status: 503, json: { error: { code: "SIGN_IN_UNAVAILABLE", message: "Sign-in with a code is not available at the moment." } } }));
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Continue with mobile number" }).click();
+  await expect(page.getByText("Please continue with Google for now.")).toBeVisible();
+  await page.getByRole("textbox", { name: "Mobile number" }).fill("9000000001");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("Sign-in with a code is not available at the moment.")).toBeVisible();
+  await expect(page.getByLabel("6-digit code")).toHaveCount(0);
+  await expectAccessible(page);
+});
+
+test("a new code can be asked for after a minute", async ({ page }) => {
+  let asked = 0;
+  await page.route("**/api/v1/auth/otp/request", (route) => {
+    asked++;
+    return route.fulfill({ json: { channel: "SMS", expiresInSeconds: 300, resendAfterSeconds: 2 } });
+  });
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Continue with mobile number" }).click();
+  await page.getByRole("textbox", { name: "Mobile number" }).fill("9000000001");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("button", { name: /^Resend OTP in \ds$/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Verify" })).toBeDisabled();
+  await page.getByRole("button", { name: "Resend OTP", exact: true }).click();
+  await expect.poll(() => asked).toBe(2);
 });
 
 test("a customer we know by number comes with Google, and continues in their own account", async ({ page, browser, isMobile }) => {
@@ -220,14 +253,15 @@ test("codes by WhatsApp say so", async ({ page }) => {
   await page.route("**/api/v1/auth/otp/request", (route) => route.fulfill({ json: { channel: "WHATSAPP", expiresInSeconds: 300, resendAfterSeconds: 60 } }));
   await page.route("**/api/v1/auth/otp/verify", (route) => route.fulfill({ status: 400, json: { error: { code: "CODE_EXPIRED", message: "That code has expired. Please ask for a new one." } } }));
   await page.goto("/login");
-  await expect(page.getByText("We send a 6-digit code to this number on WhatsApp.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Continue with Google" })).toBeVisible();
-  await page.getByLabel("Mobile number").fill("9000000001");
   await page.getByRole("button", { name: "Continue with mobile number" }).click();
+  await expect(page.getByText("We send a 6-digit code to this number on WhatsApp.")).toBeVisible();
+  await page.getByLabel("Mobile number").fill("9000000001");
+  await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("We sent a code to 9000000001 on WhatsApp.")).toBeVisible();
-  await expect(page.getByRole("button", { name: /^New code in \d+s$/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /^Resend OTP in \d+s$/ })).toBeDisabled();
   await page.getByLabel("6-digit code").fill("123456");
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Verify" }).click();
   await expect(page.getByText("That code has expired.")).toBeVisible();
   await expectAccessible(page);
 });
