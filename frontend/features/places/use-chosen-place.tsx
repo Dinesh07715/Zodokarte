@@ -6,6 +6,7 @@ import { Button, TextField } from "@/components/form";
 import { AddressSearch } from "./address-search";
 import type { Place } from "./api";
 import { addressAt, hasGeoapify, HYDERABAD } from "./geoapify";
+import { GOOD, locate, metres, USABLE, zoomFor, type LocateProblem, type Reading } from "./locate";
 import { PlaceMap, type MapPoint } from "./place-map";
 
 export interface Chosen {
@@ -16,92 +17,166 @@ export interface Chosen {
   latitude?: number;
   longitude?: number;
   zoom?: number;
-  /** The customer put the pin there. */
+  /** The place itself was pointed out, by the customer or the device, and not an address that has a place. */
   isPinned?: boolean;
+  /** Only the device's rough idea. It counts once the customer moves or confirms the pin. */
+  isUnsure?: boolean;
+  isConfirmed?: boolean;
 }
 
 interface Form {
   /** Fills in the fields. The PIN code decides whether and for how much we deliver, so it always goes along. */
   onChoose: (place: Place) => void;
   getAddressLine: () => string;
+  /** As it stands in the form now. */
+  pincode: string;
 }
 
 /** Long enough for a second push at the map, so that each move is not looked up. */
 const SETTLE_MS = 600;
+/** Metres. Further than this, the nearest address on the map is probably somebody else's. */
+const NEARBY = 50;
+/** Below this the map shows a whole town, whose middle is nobody's entrance. */
+const STREET_ZOOM = 15;
+const PROBLEMS: Record<LocateProblem, string> = {
+  denied: "Your browser does not let this website see your location. Allow it in the browser's settings and try again, or search for the address, or place the pin on the map.",
+  unavailable: "Your device could not find its position. Turn on location (GPS) and try again, or search for the address, or place the pin on the map.",
+  timeout: "Finding your position took too long. Move near a window or turn on location (GPS) and try again, or search for the address, or place the pin on the map.",
+};
 const join = (...parts: string[]) => parts.filter(Boolean).join(", ");
 
 /**
  * What a form needs besides its fields to know the exact place: a search, a map with a pin,
- * and the house number that no map knows. The exact place counts only as long as the PIN code
- * beside it is still the same, and a point that came with a suggestion only as long as the
- * address still contains what was chosen.
+ * and the house number that no map knows. A point that came with an address counts only as long as
+ * the form still holds that address and its PIN code. A pin counts as long as it stands there.
  */
-export function useChosenPlace(initial: Chosen | undefined, { onChoose, getAddressLine }: Form) {
+export function useChosenPlace(initial: Chosen | undefined, { onChoose, getAddressLine, pincode }: Form) {
   const [chosen, setChosen] = useState<Chosen | undefined>(initial);
   const [isSearched, setIsSearched] = useState(false);
   const [house, setHouse] = useState("");
   const [isMapOpen, setIsMapOpen] = useState(false);
-  const [locating, setLocating] = useState<"no" | "asking" | "failed">("no");
+  /** What the device said last. Its circle stays on the map while the pin is moved. */
+  const [reading, setReading] = useState<Reading>();
+  const [isLocating, setIsLocating] = useState(false);
+  const [problem, setProblem] = useState<LocateProblem>();
   /** The address at the pin, when the customer's own words stay in the field. */
   const [nearby, setNearby] = useState("");
   /** The address as the pin wrote it. Only that, or an empty field, may be written over. */
   const fromPin = useRef("");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const stopLocating = useRef<() => void>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      stopLocating.current?.();
+    },
+    [],
+  );
 
   /** The pin has moved, and its address is not asked for yet. */
   const [isSettling, setIsSettling] = useState(false);
   const look = useMutation({ mutationFn: addressAt });
-  const stopLooking = () => {
+  /** Whatever was going on is about another place now. */
+  const reset = () => {
     clearTimeout(timer.current);
+    stopLocating.current?.();
+    setIsLocating(false);
+    setProblem(undefined);
     setIsSettling(false);
     look.reset();
     setNearby("");
+  };
+  const stopLooking = () => {
+    reset();
+    setReading(undefined);
     fromPin.current = "";
   };
   const write = (place: Place) => {
     fromPin.current = place.addressLine;
     onChoose(place);
   };
+  const lookUp = (point: MapPoint) =>
+    look.mutate(point, {
+      onSuccess: (found) => {
+        if (!found) return;
+        const { place } = found;
+        // The pin stays exactly where it is, wherever the map has the address.
+        setChosen((before) => ({ ...before, ...place, zoom: point.zoom }));
+        const typed = getAddressLine().trim();
+        if (typed === "" || typed === fromPin.current) return write(place);
+        onChoose({ ...place, addressLine: typed });
+        if (!typed.includes(place.addressLine)) setNearby(place.addressLine);
+      },
+    });
+  const pinAt = (point: MapPoint, how: Pick<Chosen, "isUnsure" | "isConfirmed">) =>
+    setChosen((before) => ({ addressLine: "", pincode: null, ...before, placeId: undefined, ...point, isPinned: true, isUnsure: false, isConfirmed: false, ...how }));
   const movePin = (point: MapPoint) => {
-    clearTimeout(timer.current);
-    look.reset();
-    setNearby("");
-    setLocating("no");
+    reset();
     setIsMapOpen(true);
-    setChosen((before) => ({ addressLine: "", pincode: null, ...before, placeId: undefined, ...point, isPinned: true }));
+    pinAt(point, {});
     setIsSettling(true);
     timer.current = setTimeout(() => {
       setIsSettling(false);
-      look.mutate(point, {
-        onSuccess: (place) => {
-          if (!place) return;
-          setChosen({ ...place, zoom: point.zoom, isPinned: true });
-          const typed = getAddressLine().trim();
-          if (typed === "" || typed === fromPin.current) return write(place);
-          onChoose({ ...place, addressLine: typed });
-          if (!typed.includes(place.addressLine)) setNearby(place.addressLine);
-        },
-      });
+      lookUp(point);
     }, SETTLE_MS);
   };
-  const locate = () => {
-    setLocating("asking");
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => movePin({ latitude: Number(coords.latitude.toFixed(6)), longitude: Number(coords.longitude.toFixed(6)), zoom: 17 }),
-      () => setLocating("failed"),
-      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 },
-    );
+  const findMe = () => {
+    reset();
+    setReading(undefined);
+    setIsLocating(true);
+    stopLocating.current = locate({
+      onReading: (best) => {
+        setReading(best);
+        setIsMapOpen(true);
+        pinAt({ latitude: best.latitude, longitude: best.longitude, zoom: zoomFor(best) }, { isUnsure: best.accuracy > USABLE });
+      },
+      onDone: (best) => {
+        setIsLocating(false);
+        lookUp({ latitude: best.latitude, longitude: best.longitude, zoom: zoomFor(best) });
+      },
+      onProblem: (why) => {
+        setIsLocating(false);
+        setProblem(why);
+      },
+    });
   };
 
-  const point: MapPoint | null = chosen?.latitude !== undefined && chosen.longitude !== undefined ? { latitude: chosen.latitude, longitude: chosen.longitude, zoom: chosen.zoom } : isMapOpen ? HYDERABAD : null;
-  let message = chosen?.isPinned ? "Your pin is set." : point && "Move the map until the pin is at your entrance.";
-  if (locating === "asking") message = "Finding where you are…";
-  else if (locating === "failed") message = "Your device did not tell us where you are. Please search for the address, or move the map.";
-  else if (isSettling || look.isPending) message = "Looking up the address at the pin…";
-  else if (look.isError || (look.isSuccess && !look.data)) message = "Your pin is set, but we could not look up its address. Please check the address yourself.";
-  else if (nearby) message = `Your pin is set. The map says: ${nearby}.`;
-  else if (look.data) message = look.data.pincode ? "Your pin is set. Please check the address, and add your house or flat number." : "Your pin is set. The map does not know the PIN code there, so please type it.";
+  const hasPoint = chosen?.latitude !== undefined && chosen.longitude !== undefined;
+  const spot = hasPoint ? { latitude: chosen.latitude!, longitude: chosen.longitude!, zoom: chosen.zoom } : null;
+  const point: MapPoint | null = spot ?? (isMapOpen ? HYDERABAD : null);
+  const confirm = () => {
+    if (isLocating && spot) {
+      // Good enough for the customer, so there is no need to wait for a better reading.
+      reset();
+      lookUp(spot);
+    }
+    setChosen((before) => before && { ...before, isPinned: true, isUnsure: false, isConfirmed: true });
+  };
+  /** The pin stands where the device put it. */
+  const isAtReading = !!reading && !!spot && reading.latitude === spot.latitude && reading.longitude === spot.longitude;
+  const canConfirm = !!spot && !chosen?.isConfirmed && !isSettling && (!!chosen?.isPinned || (!!chosen?.addressLine && (chosen.zoom ?? 17) >= STREET_ZOOM));
+  const found = look.data;
+  const isLooking = isSettling || look.isPending;
+  const otherPincode = chosen?.isPinned && !chosen.isUnsure && chosen.pincode && /^[1-9]\d{5}$/.test(pincode) && pincode !== chosen.pincode ? chosen.pincode : null;
+
+  let message = "";
+  if (problem) message = PROBLEMS[problem];
+  else if (isLocating) message = reading ? "Looking for a better reading…" : "Finding where you are…";
+  else if (chosen?.isConfirmed) message = "You confirmed this location. It goes to the driver.";
+  else if (isAtReading && reading.accuracy > USABLE) message = "This is only a rough position, so we do not use it yet. Move near a window or turn on precise location and try again, or move the pin to your entrance.";
+  else if (isAtReading) message = reading.accuracy > GOOD ? "Please move the pin to your entrance." : "Please check that the pin is at your entrance, and move it if it is not.";
+  else if (chosen?.isPinned) message = "Your pin is set.";
+  else if (point) message = "Move the map until the pin is at your entrance.";
+
+  let detected = "";
+  if (isLooking) detected = "Looking up the address at the pin…";
+  else if (look.isError || (look.isSuccess && !found)) detected = "We could not look up the address at the pin. Please check the address yourself.";
+  else if (found) {
+    const { place, distance } = found;
+    const text = join(place.addressLine, place.city ?? "", place.district ?? "", place.state ?? "", place.pincode ?? "");
+    detected = distance > NEARBY ? `Nearest known address, about ${metres(distance)} from the pin: ${text}. Please correct the address yourself.` : `Detected address: ${text}. Please check it, and add your house or flat number.`;
+    if (!place.pincode) detected += " The map does not know the PIN code there, so please type it.";
+  }
 
   return {
     search: (
@@ -120,15 +195,26 @@ export function useChosenPlace(initial: Chosen | undefined, { onChoose, getAddre
     /** Goes below the address. Without a key there is no map, and the typed address is all there is. */
     map: hasGeoapify && (
       <div className="space-y-3 sm:col-span-2">
-        {point && <PlaceMap point={point} onMove={movePin} />}
-        <p role="status" className="empty:hidden">{message}</p>
+        {point && <PlaceMap point={point} reading={reading} onMove={movePin} />}
+        <div role="status" className="space-y-1 empty:hidden">
+          {isAtReading && <p className="font-medium">Your device says it is accurate to about {metres(reading.accuracy)}, shown as the circle.</p>}
+          {message && <p className={problem || (isAtReading && chosen?.isUnsure && !isLocating) ? "font-medium text-terracotta" : ""}>{message}</p>}
+          {detected && <p>{detected}</p>}
+          {otherPincode && <p className="font-medium text-terracotta">The map has PIN code {otherPincode} at your pin. Please check that both your PIN code and the pin are right.</p>}
+        </div>
+        {spot && (
+          <p className="text-muted">
+            Pin: {spot.latitude.toFixed(6)}, {spot.longitude.toFixed(6)}
+          </p>
+        )}
         {/* Leaving the address field changes the text below it, which would move a button away under the finger. */}
         <div className="flex flex-wrap gap-3" onMouseDown={(event) => event.preventDefault()}>
+          {canConfirm && <Button onClick={confirm}>Confirm this location</Button>}
           {nearby && (
             <Button
               variant="secondary"
               onClick={() => {
-                if (look.data) write(look.data);
+                if (found) write(found.place);
                 setNearby("");
               }}
             >
@@ -140,20 +226,27 @@ export function useChosenPlace(initial: Chosen | undefined, { onChoose, getAddre
               Choose on the map
             </Button>
           )}
-          <Button variant="secondary" disabled={locating === "asking"} onClick={locate}>
-            Use my current location
+          <Button variant="secondary" disabled={isLocating} onClick={findMe}>
+            {problem || (isAtReading && reading.accuracy > USABLE) ? "Try again" : "Use my current location"}
           </Button>
         </div>
       </div>
     ),
     /** The address at the pin is still being looked up. */
-    isPending: isSettling || look.isPending,
+    isPending: isLooking || (isLocating && !!reading),
     chosen,
-    /** For AddressField: a suggestion, and the house typed in front of it. */
-    choose: (place: Place, house: string) => {
-      stopLooking();
-      setChosen(place);
-      onChoose({ ...place, addressLine: join(house, place.addressLine) });
+    /** For AddressField. */
+    field: {
+      /** Results near the customer come first, once their device has said where that is. */
+      near: reading,
+      /** For places the search does not know. What was typed stays. */
+      onOpenMap: () => setIsMapOpen(true),
+      /** A suggestion, and the house typed in front of it. */
+      onChoose: (place: Place, house: string) => {
+        stopLooking();
+        setChosen(place);
+        onChoose({ ...place, addressLine: join(house, place.addressLine) });
+      },
     },
     /** Changes to a saved address, or to none. */
     set: (address: Chosen | undefined) => {
@@ -166,13 +259,14 @@ export function useChosenPlace(initial: Chosen | undefined, { onChoose, getAddre
     /** The parts the API keeps: the house in front of the street, and the exact place if it still applies. */
     complete: <T extends { addressLine: string; pincode: string }>(address: T): T & Pick<Chosen, "placeId" | "latitude" | "longitude"> => {
       const same = chosen && (chosen.pincode === null || chosen.pincode === address.pincode) ? chosen : undefined;
-      const point = same && (same.isPinned || (same.addressLine && address.addressLine.includes(same.addressLine))) ? same : undefined;
+      // Maps are often wrong about a PIN code, so correcting it does not move a pin.
+      const pin = chosen?.isPinned ? (chosen.isUnsure ? undefined : chosen) : same?.addressLine && address.addressLine.includes(same.addressLine) ? same : undefined;
       return {
         ...address,
         addressLine: join(isSearched ? house.trim() : "", address.addressLine),
         placeId: same?.placeId,
-        latitude: point?.latitude,
-        longitude: point?.longitude,
+        latitude: pin?.latitude,
+        longitude: pin?.longitude,
       };
     },
   };

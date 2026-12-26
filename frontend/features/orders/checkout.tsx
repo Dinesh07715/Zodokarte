@@ -81,7 +81,7 @@ const Summary = ({ cart }: { cart: Cart }) => (
 
 type Values = z.input<typeof schema>;
 /** What a visitor has filled in, while they sign in. */
-const drafts = draftStore<{ values: Values; place: { addressLine: string; placeId?: string; pincode: string; latitude?: number; longitude?: number } }>("checkout", 1);
+const drafts = draftStore<{ values: Values; place: { addressLine: string; placeId?: string; pincode: string; latitude?: number; longitude?: number; isPinned?: boolean } }>("checkout", 1);
 
 const schema = z.object({ ...contactFields, pincode: pincodeText, instructions: optionalText(500), acceptedPolicy: z.literal(true, "Please accept the cancellation policy.") });
 
@@ -149,6 +149,7 @@ function CheckoutForm({ cart, user, policy, addresses }: CheckoutFormProps) {
   const saved = useState(usual?.id ?? "");
   const [, setSavedId] = saved;
   const place = useChosenPlace(usual ?? draft?.place, {
+    pincode: typedPincode,
     getAddressLine: () => getValues("addressLine"),
     onChoose: ({ addressLine, city, state, ...to }) => {
       setSavedId("");
@@ -180,7 +181,7 @@ function CheckoutForm({ cart, user, policy, addresses }: CheckoutFormProps) {
     const { addressLine, latitude, longitude } = place.complete({ addressLine: values.addressLine, pincode });
     if (!user) {
       // Checked and priced; only the customer is missing. The house number is part of the address by now.
-      drafts.save({ values: { ...getValues(), addressLine }, place: { addressLine, placeId: placeId ?? undefined, pincode, latitude, longitude } });
+      drafts.save({ values: { ...getValues(), addressLine }, place: { addressLine, placeId: placeId ?? undefined, pincode, latitude, longitude, isPinned: latitude !== undefined && place.chosen?.isPinned } });
       return setIsSigningIn(true);
     }
     if (await choice.keep({ name, phone, addressLine, landmark, city, state, pincode, placeId: placeId ?? undefined, latitude, longitude })) placing.mutate({ ...values, addressLine, latitude, longitude });
@@ -214,7 +215,7 @@ function CheckoutForm({ cart, user, policy, addresses }: CheckoutFormProps) {
             We do not know the PIN code of that address. Please choose a more exact one, or type yours below.
           </p>
         )}
-        <AddressField onChoose={place.choose} className="sm:col-span-2" label="Address" hint="House or flat, building, street and area" autoComplete="street-address" error={errors.addressLine?.message} {...register("addressLine")} />
+        <AddressField {...place.field} className="sm:col-span-2" label="Address" hint="House or flat, building, street and area" autoComplete="street-address" error={errors.addressLine?.message} {...register("addressLine")} />
         {place.map}
         <TextField label="Landmark (optional)" error={errors.landmark?.message} {...register("landmark")} />
         <TextField label="City" autoComplete="address-level2" error={errors.city?.message} {...register("city")} />

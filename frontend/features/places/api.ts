@@ -10,6 +10,7 @@ const place = z.object({
   placeId: z.string().optional(),
   addressLine: z.string(),
   city: z.string().nullable(),
+  district: z.string().nullish(),
   state: z.string().nullable(),
   pincode: z.string().nullable(),
   latitude: z.number().optional(),
