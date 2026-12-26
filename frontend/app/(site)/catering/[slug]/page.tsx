@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ButtonLink } from "@/components/button-link";
-import { BreadcrumbData } from "@/components/json-ld";
+import { BreadcrumbData, JsonLd } from "@/components/json-ld";
 import { TextLink } from "@/components/section";
 import { byCourse, getMenu, getMenus } from "@/features/catering/api";
 import { MenuPicture } from "@/features/catering/menu-card";
 import { ContactButtons } from "@/features/contact/contact-buttons";
+import { getSettings } from "@/features/settings/api";
+import { menuData } from "@/lib/business-data";
 import { rupees } from "@/lib/format";
 import { pageMetadata } from "@/lib/metadata";
 
@@ -20,16 +22,18 @@ export async function generateMetadata({ params }: PageProps<"/catering/[slug]">
   const menu = await getMenu((await params).slug);
   if (!menu) return { title: "Menu not found", robots: { index: false } };
   const description = `${menu.description ?? menu.name} ${rupees(menu.pricePerPerson)} per person, minimum ${menu.minGuests} guests.`;
-  return pageMetadata(`/catering/${menu.slug}`, `${menu.name} catering menu`, description, menu.image?.url);
+  return pageMetadata(`/catering/${menu.slug}`, `${menu.name} catering menu`, description, menu.image);
 }
 
 export default async function MenuPage({ params }: PageProps<"/catering/[slug]">) {
-  const menu = await getMenu((await params).slug);
+  const { slug } = await params;
+  const [menu, settings] = await Promise.all([getMenu(slug), getSettings()]);
   if (!menu) notFound();
 
   return (
     <article className="container-page py-10 sm:py-14">
       <BreadcrumbData trail={[["Catering", "/catering"], [menu.name, `/catering/${menu.slug}`]]} />
+      <JsonLd data={menuData(menu, settings)} />
       <TextLink href="/catering">All catering menus</TextLink>
       <div className="mt-6 grid gap-10 lg:grid-cols-[1fr_1.2fr] lg:gap-14">
         <div>

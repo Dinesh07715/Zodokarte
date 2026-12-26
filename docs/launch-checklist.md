@@ -45,7 +45,7 @@ DLT, WhatsApp wording and Razorpay activation need outside approval and can take
 - [ ] Daily backups on, and one copy kept outside the hosting company
 - [ ] One small real payment and its refund
 - [ ] Open booking and snack ordering under Admin, Settings
-- [ ] `ALLOW_INDEXING=true` and redeploy the website; add the site to Google Search Console and submit `/sitemap.xml`
+- [ ] `ALLOW_INDEXING=true` for Production and redeploy the website; `/robots.txt` then closes `/admin`, and the homepage has no `noindex`; add the site to Google Search Console and submit `/sitemap.xml`
 
 ## 5. In the first weeks
 
