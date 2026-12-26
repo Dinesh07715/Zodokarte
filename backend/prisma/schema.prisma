@@ -124,7 +124,8 @@ model OtpVerification {
   id         String     @id @default(uuid(7)) @db.Uuid
   phone      String
   purpose    OtpPurpose @default(LOGIN)
-  /// Keyed hash (HMAC) of the code. The code itself is never stored or logged.
+  /// Keyed hash (HMAC) of the code, which itself is never stored or logged. When MSG91's widget made the code we never
+  /// know it: then this is "msg91:" and MSG91's id of the request.
   codeHash   String     @map("code_hash")
   attempts   Int        @default(0)
   expiresAt  DateTime   @map("expires_at") @db.Timestamptz(3)

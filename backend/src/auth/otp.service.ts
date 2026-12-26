@@ -5,6 +5,7 @@ import type { Env } from '../config/env.js';
 import type { User } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CodeNotSent } from './code-not-sent.js';
+import { Msg91WidgetService } from './msg91-widget.service.js';
 import { OTP_MINUTES, OtpSender, type OtpChannel } from './otp-sender.js';
 
 export const OTP_RULES = {
@@ -13,6 +14,9 @@ export const OTP_RULES = {
   maxAttempts: 5,
   maxPerPhonePerHour: 5,
 };
+
+/** In place of a hash: MSG91's name for the request, when the code is one that MSG91 made. */
+const AT_MSG91 = 'msg91:';
 
 const refused = (code: string, message: string) => new BadRequestException({ code, message });
 const tooMany = (message: string) => new HttpException({ code: 'TOO_MANY_CODES', message }, HttpStatus.TOO_MANY_REQUESTS);
@@ -24,6 +28,7 @@ export class OtpService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly sender: OtpSender,
+    private readonly widget: Msg91WidgetService,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -54,7 +59,11 @@ export class OtpService {
       return row.id;
     });
     try {
-      return await this.sender.send(phone, code);
+      if (!this.widget.isChosen) return await this.sender.send(phone, code);
+      // MSG91 makes its own code. Until its answer is here, the row holds ours, which nobody was told.
+      const reference = await this.widget.send(phone);
+      await this.prisma.otpVerification.update({ where: { id }, data: { codeHash: AT_MSG91 + reference } });
+      return 'SMS';
     } catch (error) {
       // An unsent code must not use up the limit, unless the provider says otherwise.
       if (!(error instanceof CodeNotSent && error.counts)) await this.prisma.otpVerification.delete({ where: { id } });
@@ -65,6 +74,8 @@ export class OtpService {
   /** Checks the newest code for `phone` and uses it up. Returning means that whoever sent it has the phone. */
   async prove(phone: string, code: string): Promise<void> {
     const invalid = refused('CODE_INVALID', 'That code is wrong. Please check it, or ask for a new one.');
+    const expired = refused('CODE_EXPIRED', 'That code has expired. Please ask for a new one.');
+    const tooManyTries = refused('TOO_MANY_TRIES', 'Too many wrong tries. Please ask for a new code.');
     const latest = await this.prisma.otpVerification.findFirst({ where: { phone, purpose: 'LOGIN' }, orderBy: { createdAt: 'desc' } });
     if (!latest) throw invalid;
 
@@ -77,10 +88,15 @@ export class OtpService {
     if (count === 0) {
       const { consumedAt, expiresAt } = await this.prisma.otpVerification.findUniqueOrThrow({ where: { id: latest.id } }); // As it is now.
       if (consumedAt) throw invalid;
-      if (expiresAt <= new Date()) throw refused('CODE_EXPIRED', 'That code has expired. Please ask for a new one.');
-      throw refused('TOO_MANY_TRIES', 'Too many wrong tries. Please ask for a new code.');
+      if (expiresAt <= new Date()) throw expired;
+      throw tooManyTries;
     }
-    if (!timingSafeEqual(Buffer.from(latest.codeHash, 'hex'), Buffer.from(this.hash(phone, code), 'hex'))) throw invalid;
+    if (latest.codeHash.startsWith(AT_MSG91)) {
+      const verdict = await this.widget.check(latest.codeHash.slice(AT_MSG91.length), phone, code);
+      if (verdict === 'expired') throw expired;
+      if (verdict === 'too many tries') throw tooManyTries;
+      if (verdict !== 'right') throw invalid;
+    } else if (!timingSafeEqual(Buffer.from(latest.codeHash, 'hex'), Buffer.from(this.hash(phone, code), 'hex'))) throw invalid;
     const consumed = await this.prisma.otpVerification.updateMany({ where: usable, data: { consumedAt: new Date() } });
     if (consumed.count === 0) throw invalid;
   }
