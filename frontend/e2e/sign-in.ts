@@ -7,11 +7,18 @@ export const canSignIn = !!API_LOG && !!STAFF_EMAIL && !!STAFF_PASSWORD;
 
 export const newPhone = () => `9${String(randomInt(1e9)).padStart(9, "0")}`;
 
-export async function enterCode(page: Page, phone: string, submit = "Sign in") {
+export async function enterCode(page: Page, phone: string, submit = "Verify") {
   const log = () => readFileSync(API_LOG!, "utf8");
   const before = log().length; // A number may have had a code earlier.
-  await page.getByRole("textbox", { name: "Mobile number" }).fill(phone);
-  await page.getByRole("button", { name: /^(Send code|Continue with mobile number)$/ }).click();
+  const number = page.getByRole("textbox", { name: "Mobile number" });
+  if (submit === "Verify") {
+    // On the sign-in page a button opens the number's own screen. Elsewhere the number is asked for in place.
+    const choose = page.getByRole("button", { name: "Continue with mobile number" });
+    await expect(choose).toBeVisible();
+    if (!(await number.isVisible())) await choose.click();
+  }
+  await number.fill(phone);
+  await page.getByRole("button", { name: /^(Send code|Continue|Continue with mobile number)$/ }).click();
   await expect(page.getByText("The code is in the API log")).toBeVisible();
   let code: string | undefined;
   await expect(() => {
