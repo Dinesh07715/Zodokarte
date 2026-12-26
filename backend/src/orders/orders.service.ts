@@ -1,4 +1,5 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { PhoneAccountsService } from '../auth/phone-accounts.service.js';
 import { cartLineInclude, priceCart, type LineProblem, type PricedCart } from '../cart/cart-pricing.js';
 import type { PolicySnapshot } from '../bookings/booking.mapper.js';
 import { ENV } from '../config/config.module.js';
@@ -49,6 +50,7 @@ export class OrdersService {
     private readonly prisma: PrismaService,
     private readonly delivery: DeliveryService,
     private readonly gate: OrderingGate,
+    private readonly phones: PhoneAccountsService,
     private readonly notifications: NotificationsService,
     @Inject(ENV) private readonly env: Env,
   ) {}
@@ -61,6 +63,7 @@ export class OrdersService {
     if (repeat) return toOrder(repeat);
 
     const settings = await this.gate.assertOpen();
+    await this.phones.assertProven(customerId);
     // Before the transaction, because it may wait for the maps provider.
     const destination = await this.delivery.locate(dto.address.pincode, dto.address.placeId);
     if (destination.status !== 'READY') {

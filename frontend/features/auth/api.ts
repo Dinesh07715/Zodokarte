@@ -28,6 +28,15 @@ export const useSignInMethods = () =>
     }),
   );
 
+/**
+ * Whether to ask for a mobile number before a booking or order: only of customers who came with Google and
+ * have none yet, and only while a code can prove it. The API decides the same.
+ */
+export function useNeedsPhone(user: { phone: string | null } | null | undefined): boolean {
+  const { data } = useSignInMethods();
+  return !!user && !user.phone && !!(data?.sms || data?.whatsapp);
+}
+
 /** What the API adds to the address when it sends somebody back without signing them in. */
 const GOOGLE_PROBLEMS: Record<string, string> = {
   cancelled: "You did not finish signing in with Google. You can try again.",

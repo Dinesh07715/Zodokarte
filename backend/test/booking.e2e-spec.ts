@@ -89,6 +89,17 @@ describe('the complete journey', () => {
   });
 });
 
+describe('a customer without a mobile number', () => {
+  it('proves one before the booking', async () => {
+    const phone = '+919000000091';
+    const google = await t.signInCustomer(phone);
+    await t.prisma.user.update({ where: { phone }, data: { phone: null, phoneVerifiedAt: null, googleSubject: 'google-1', googleEmail: 'test@example.com' } });
+    expect(refused(await book({}, 409, google))).toBe('PHONE_NEEDED');
+    await t.prisma.user.update({ where: { googleSubject: 'google-1' }, data: { phone, phoneVerifiedAt: new Date() } });
+    await book({}, 201, google);
+  });
+});
+
 describe('capacity', () => {
   it('gives the last place to exactly one of many simultaneous customers', async () => {
     await setting('catering.maxBookingsPerSlot', 1);

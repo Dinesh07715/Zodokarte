@@ -13,6 +13,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { inStock } from '../snacks/snacks.service.js';
 import type { CartResponse, ReorderResponse, SetPincodeDto } from './cart.dto.js';
 import { cartLineInclude, isOnSale, priceCart } from './cart-pricing.js';
+import { moveCart } from './move-cart.js';
 
 const GUEST_LIFETIME = 30 * 24 * 3_600_000;
 const MAX_LINES = 50;
@@ -175,13 +176,7 @@ export class CartService {
       const [guest] = await tx.$queryRaw<{ id: string; pincode: string | null; placeId: string | null }[]>`
         SELECT id, pincode, place_id AS "placeId" FROM carts WHERE guest_token_hash = ${guestTokenHash} FOR UPDATE`;
       if (!guest) return;
-      const pincode = guest.pincode ? { pincode: guest.pincode, placeId: guest.placeId } : {};
-      const { id } = await tx.cart.upsert({ where: { userId }, create: { userId, ...pincode }, update: pincode });
-      await tx.$executeRaw`
-        INSERT INTO cart_items (id, cart_id, variant_id, quantity)
-        SELECT gen_random_uuid(), ${id}::uuid, variant_id, quantity FROM cart_items WHERE cart_id = ${guest.id}::uuid
-        ON CONFLICT (cart_id, variant_id) DO UPDATE SET quantity = LEAST(1000, cart_items.quantity + EXCLUDED.quantity)`;
-      await tx.cart.delete({ where: { id: guest.id } });
+      await moveCart(tx, guest, userId);
     });
   }
 

@@ -2,8 +2,9 @@
 
 import { useState, type ReactNode } from "react";
 import { Button, Checkbox, ErrorNotice, Loading } from "@/components/form";
-import { useSession } from "@/features/auth/api";
+import { useNeedsPhone, useSession } from "@/features/auth/api";
 import { CustomerSignIn } from "@/features/auth/customer-sign-in";
+import { OtpForm } from "@/features/auth/otp-form";
 import { plainTime } from "@/features/contact/hours";
 import { usePaymentStatus } from "@/features/payments/api";
 import { longDate, phoneNumber, rupees } from "@/lib/format";
@@ -34,6 +35,7 @@ export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price,
   const { contact, venue, needs, guestCount, schedule } = payload;
   const requests = needsList(needs);
   const user = session.data?.user;
+  const needsPhone = useNeedsPhone(user);
   const paysNext = payment.data?.isAvailable && !payment.data.reviewBookingsFirst;
   const rows = [
     ["Event date", longDate(payload.eventDate)],
@@ -113,6 +115,12 @@ export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price,
             </>
           ) : user.role !== "CUSTOMER" ? (
             <p>You are signed in as staff. Sign out of the admin area to book as a customer.</p>
+          ) : needsPhone ? (
+            <>
+              <h4 className="font-semibold">Verify your mobile number</h4>
+              <p>We ask for this once, so that we can reach you about your bookings.</p>
+              <OtpForm connect initialPhone={contact.phone} />
+            </>
           ) : policy ? (
             <>
               <div>

@@ -1,4 +1,5 @@
 import { ConflictException, Inject, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { PhoneAccountsService } from '../auth/phone-accounts.service.js';
 import { SignInMethods } from '../auth/sign-in-methods.service.js';
 import { addDays, businessDay, businessInstant } from '../common/business-time.js';
 import { ENV } from '../config/config.module.js';
@@ -58,6 +59,7 @@ export class BookingsService {
     private readonly prisma: PrismaService,
     private readonly settings: SettingsService,
     private readonly signIn: SignInMethods,
+    private readonly phones: PhoneAccountsService,
     private readonly notifications: NotificationsService,
     private readonly distances: RoadDistanceService,
     private readonly places: PlacesService,
@@ -129,7 +131,10 @@ export class BookingsService {
 
     // Outside the transaction, because it may ask the maps provider. A repeated submission is answered as before.
     const isRepeat = (await this.prisma.booking.count({ where: { customerId, idempotencyKey: dto.idempotencyKey } })) > 0;
-    if (!isRepeat) await this.assertInReach(settings, dto.venue.pincode, dto.venue.placeId);
+    if (!isRepeat) {
+      await this.phones.assertProven(customerId);
+      await this.assertInReach(settings, dto.venue.pincode, dto.venue.placeId);
+    }
 
     const booking = await this.prisma.$transaction(async (tx) => {
       // One booking at a time per customer: makes repeats and the pending limit exact.

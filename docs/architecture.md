@@ -91,6 +91,12 @@ Next.js keeps earlier pages alive in the background. A page that redirects visit
 
 The website's Content-Security-Policy is in `frontend/next.config.ts`. A new outside service needs its address there, or the browser blocks it. Address suggestions, the map's pictures and the address at a pin go from the browser straight to Geoapify.
 
+
+**Signing in** (`backend/src/auth`): Google or a code to a mobile number, with no form to sign up. The first time makes the account.
+- Google's own account id decides whose account it is, never an email address.
+- A customer without a mobile number proves one before their first booking or order (`PHONE_NEEDED`), but only while codes can be sent. Without a provider, the number typed for that booking or order has to do.
+- If that number already has an account and theirs was never used, the two become one: they continue in the older account, with their cart, and Google opens it from then on. Both were proven by then. Two accounts that were both used are never joined automatically.
+
 **Address search and pin** (`frontend/features/places`), the same for bookings, checkout and saved addresses:
 - The search covers all of India. No place is preferred until the customer's device has said where it is, and then only in the order of the results.
 - The first results show at once. Where they do not contain every typed word, a full search and one for named places (hostels, shops) follow.

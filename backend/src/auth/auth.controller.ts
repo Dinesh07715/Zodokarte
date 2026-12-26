@@ -88,10 +88,12 @@ export class AuthController {
   @Guessable()
   @Post('otp/connect')
   @HttpCode(204)
-  @ApiOperation({ summary: 'Add a mobile number, proven with a code, to a customer who signed in with Google' })
-  async connectPhone(@CurrentUser() user: AuthUser, @Body() dto: VerifyOtpDto): Promise<void> {
+  @ApiOperation({ summary: 'Add a mobile number, proven with a code, to a customer who signed in with Google. If the number already has an account and theirs was never used, they continue in that one.' })
+  async connectPhone(@CurrentUser() user: AuthUser, @Body() dto: VerifyOtpDto, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
     await this.otp.prove(dto.phone, dto.code);
-    await this.phones.connect(user.id, dto.phone);
+    const account = await this.phones.connect(user.id, dto.phone);
+    // The number had an account with bookings or orders, and the new one has joined it.
+    if (account.id !== user.id) await this.sessions.start(account, req, res);
   }
 
   @Public()

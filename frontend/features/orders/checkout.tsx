@@ -11,8 +11,9 @@ import { Button, Checkbox, ErrorNotice, Loading, TextArea, TextField } from "@/c
 import { TextLink } from "@/components/section";
 import { useAddressChoice } from "@/features/account/address-choice";
 import { addressFields, localPhone, useAddresses, type Address } from "@/features/account/api";
-import { useSession } from "@/features/auth/api";
+import { useNeedsPhone, useSession } from "@/features/auth/api";
 import { CustomerSignIn } from "@/features/auth/customer-sign-in";
+import { OtpForm } from "@/features/auth/otp-form";
 import { useCart, useCartChange, type Cart } from "@/features/cart/api";
 import { deliveryText, OrderTotal } from "@/features/cart/cart-page";
 import { usePaymentStatus } from "@/features/payments/api";
@@ -103,6 +104,7 @@ function CheckoutForm({ cart, user, policy, addresses }: CheckoutFormProps) {
     return kept?.place.pincode === pincode ? kept : null;
   });
   const usual = draft ? undefined : addresses.find((a) => a.pincode === pincode); // The default comes first.
+  const needsPhone = useNeedsPhone(user);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const changeCart = useCartChange();
   const router = useRouter();
@@ -179,19 +181,19 @@ function CheckoutForm({ cart, user, policy, addresses }: CheckoutFormProps) {
   const submit = async (values: z.output<typeof schema>) => {
     const { name, phone, landmark, city, state } = values;
     const { addressLine, latitude, longitude } = place.complete({ addressLine: values.addressLine, pincode });
-    if (!user) {
+    if (!user || needsPhone) {
       // Checked and priced; only the customer is missing. The house number is part of the address by now.
       drafts.save({ values: { ...getValues(), addressLine }, place: { addressLine, placeId: placeId ?? undefined, pincode, latitude, longitude, isPinned: latitude !== undefined && place.chosen?.isPinned } });
       return setIsSigningIn(true);
     }
     if (await choice.keep({ name, phone, addressLine, landmark, city, state, pincode, placeId: placeId ?? undefined, latitude, longitude })) placing.mutate({ ...values, addressLine, latitude, longitude });
   };
-  if (isSigningIn && !user) {
+  if (isSigningIn && (!user || needsPhone)) {
     return (
       <section aria-labelledby="sign-in-title" className="space-y-5">
-        <h2 id="sign-in-title" className="text-2xl text-green">Sign in to place your order</h2>
+        <h2 id="sign-in-title" className="text-2xl text-green">{user ? "Verify your mobile number" : "Sign in to place your order"}</h2>
         <p className="text-lg">Your cart, address and details are kept. You come back to them, and then place the order.</p>
-        <CustomerSignIn next="/checkout" initialPhone={getValues("phone")} />
+        {user ? <OtpForm connect initialPhone={getValues("phone")} /> : <CustomerSignIn next="/checkout" initialPhone={getValues("phone")} />}
         <Button variant="secondary" onClick={() => setIsSigningIn(false)}>
           Back to your details
         </Button>
@@ -251,6 +253,7 @@ function CheckoutForm({ cart, user, policy, addresses }: CheckoutFormProps) {
           : payment.isSuccess && "You pay nothing now. We will contact you about the payment."}
       </p>
       <ErrorNotice error={placing.error ?? changeCart.error} />
+      {needsPhone && <p>You verify your mobile number on the next step, only this once. Everything you have filled in is kept.</p>}
       {!user && <p>You sign in on the next step. Everything you have filled in is kept.</p>}
       {!cart.canCheckout && !placing.isPending && !placing.isSuccess && (
         <p role="alert" className="font-medium text-terracotta">

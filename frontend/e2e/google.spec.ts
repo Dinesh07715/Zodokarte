@@ -35,8 +35,6 @@ test("a customer signs in with Google in the middle of a booking, and nothing th
   test.setTimeout(60_000);
   const person = newPerson();
   await standInForGoogle(page, person);
-  // Even where no code can be sent.
-  await page.route("**/api/v1/auth/methods", (route) => route.fulfill({ json: { sms: false, google: true } }));
   await page.goto("/catering/book?menu=festive-veg-spread");
   await page.getByLabel("Number of guests").fill("20");
   await page.getByLabel("Meal").selectOption("Dinner");
@@ -55,7 +53,7 @@ test("a customer signs in with Google in the middle of a booking, and nothing th
 
   const google = page.getByRole("link", { name: "Continue with Google" });
   await expect(google).toBeVisible();
-  await expect(page.getByRole("button", { name: "Send code" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Continue with mobile number" })).toBeVisible();
   await expectAccessible(page);
   await google.click();
   await page.getByRole("link", { name: "Agree" }).click();
@@ -63,6 +61,12 @@ test("a customer signs in with Google in the middle of a booking, and nothing th
   await expect(page).toHaveURL(/\/catering\/book$/);
   const summary = page.getByRole("region", { name: "Order summary" });
   for (const text of ["7:00 pm", "7 Test Street, Hyderabad 500050", "₹4,800"]) await expect(summary.getByText(text).first()).toBeVisible();
+  // Google knows no number, so it is asked for now, and never again.
+  await expect(page.getByRole("heading", { name: "Verify your mobile number" })).toBeVisible();
+  await expect(page.getByLabel("Mobile number")).toHaveValue(phone);
+  await expect(page.getByRole("button", { name: "Confirm booking" })).toHaveCount(0);
+  await expectAccessible(page);
+  await enterCode(page, phone, "Verify number");
   await page.getByLabel("I accept the cancellation policy").check();
   await page.getByRole("button", { name: "Confirm booking" }).click();
   await expect(page.getByRole("heading", { name: "We have your request" })).toBeVisible();
@@ -70,7 +74,7 @@ test("a customer signs in with Google in the middle of a booking, and nothing th
 
   await page.goto("/profile");
   await expect(page.getByText(person.email)).toBeVisible();
-  await expect(page.getByText("so it cannot be changed here")).toHaveCount(0); // They have no number that signs them in.
+  await expect(page.getByText("so it cannot be changed here")).toBeVisible();
   await expectAccessible(page);
   await page.goto(`/my-bookings/${number}`);
   await page.getByRole("button", { name: "Cancel request" }).click();
@@ -82,7 +86,6 @@ test("a customer signs in with Google in the middle of a booking, and nothing th
 
 test("a visitor fills in the checkout, signs in with Google, and finds everything there again", async ({ page }) => {
   await standInForGoogle(page, newPerson());
-  await page.route("**/api/v1/auth/methods", (route) => route.fulfill({ json: { sms: false, google: true } }));
   await page.goto("/snacks/sample-dry-mixture");
   await page.getByLabel("Quantity").fill("2");
   await page.getByRole("button", { name: "Add to cart" }).click();
@@ -91,7 +94,8 @@ test("a visitor fills in the checkout, signs in with Google, and finds everythin
   await page.getByLabel("Delivery PIN code").fill("500001");
   await page.getByRole("button", { name: "Check" }).click();
   await page.getByRole("link", { name: "Continue to checkout" }).click();
-  await fillCheckout(page, newPhone());
+  const phone = newPhone();
+  await fillCheckout(page, phone);
   await page.getByLabel("Delivery instructions (optional)").fill("Ring twice");
   await page.getByRole("button", { name: /^Place order for/ }).click();
   await page.getByRole("link", { name: "Continue with Google" }).click();
@@ -101,6 +105,13 @@ test("a visitor fills in the checkout, signs in with Google, and finds everythin
   await expect(page.getByLabel("PIN code", { exact: true })).toHaveValue("500001");
   await expect(page.getByLabel("Delivery instructions (optional)")).toHaveValue("Ring twice");
   await expect(page.getByRole("banner").getByRole("link", { name: "Cart, 2 packs" })).toBeVisible();
+  await page.getByRole("button", { name: "Place order for ₹280" }).click();
+  await expect(page.getByRole("heading", { name: "Verify your mobile number" })).toBeVisible();
+  await expectAccessible(page);
+  await enterCode(page, phone, "Verify number");
+  // Back at the form, with everything still in it.
+  await expect(page.getByLabel("Address", { exact: true })).toHaveValue("1 Test Street");
+  await expect(page.getByLabel("I accept the cancellation policy")).toBeChecked();
   await page.getByRole("button", { name: "Place order for ₹280" }).click();
   await expect(page.getByRole("heading", { name: "We have your order" })).toBeVisible();
   await expect(page.getByText("Ring twice")).toBeVisible();
@@ -143,6 +154,45 @@ test("a customer with a mobile number connects Google, and finds the same accoun
   await expect(other.getByText(phone.slice(-5))).toBeVisible();
 });
 
+test("the sign-in page offers Google first, then the mobile number, and no form to sign up", async ({ page }) => {
+  await page.goto("/login");
+  const google = page.getByRole("link", { name: "Continue with Google" });
+  const mobile = page.getByRole("button", { name: "Continue with mobile number" });
+  await expect(mobile).toBeVisible();
+  expect((await google.boundingBox())!.y).toBeLessThan((await mobile.boundingBox())!.y);
+  await expect(page.getByText("We send a 6-digit code to this number by SMS.")).toBeVisible();
+  await expect(page.getByRole("main").getByRole("textbox")).toHaveCount(1);
+  await expectAccessible(page);
+  // Where no code can be sent, only what works is offered.
+  await page.route("**/api/v1/auth/methods", (route) => route.fulfill({ json: { sms: false, google: true } }));
+  await page.reload();
+  await expect(google).toBeVisible();
+  await expect(mobile).toHaveCount(0);
+});
+
+test("a customer we know by number comes with Google, and continues in their own account", async ({ page, browser, isMobile }) => {
+  test.skip(isMobile, "Takes a minute, and once is enough");
+  test.setTimeout(100_000);
+  const phone = newPhone();
+  const earlier = await (await browser.newContext()).newPage();
+  await earlier.goto("/login?next=/profile");
+  await enterCode(earlier, phone);
+  await expect(earlier.getByRole("heading", { name: "Your details" })).toBeVisible();
+  const saved = await earlier.request.post("/api/v1/account/addresses", { headers: { Origin: new URL(earlier.url()).origin }, data: { name: "Test", phone, addressLine: "9 Known Street", city: "Hyderabad", pincode: "500001" } });
+  expect(saved.status()).toBe(201);
+
+  const person = newPerson();
+  await standInForGoogle(page, person);
+  await page.goto("/login?next=/profile");
+  await page.getByRole("link", { name: "Continue with Google" }).click();
+  await page.getByRole("link", { name: "Agree" }).click();
+  await expect(page.getByText("9 Known Street")).toHaveCount(0);
+  await page.waitForTimeout(61_000); // One code a minute for a number.
+  await enterCode(page, phone, "Verify number");
+  await expect(page.getByText("9 Known Street").first()).toBeVisible();
+  await expect(page.getByText(person.email)).toBeVisible();
+});
+
 test("staff sign in with their password only", async ({ page }) => {
   await page.goto("/admin/login");
   await expect(page.getByLabel("Password")).toBeVisible();
@@ -156,9 +206,9 @@ test("a customer who came with Google adds a mobile number to the same account",
   await page.getByRole("link", { name: "Continue with Google" }).click();
   await page.getByRole("link", { name: "Agree" }).click();
   const phone = newPhone();
-  await enterCode(page, phone, "Add number");
+  await enterCode(page, phone, "Verify number");
   await expect(page.getByText("so it cannot be changed here")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Send code" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Continue with mobile number" })).toHaveCount(0);
   await expectAccessible(page);
   await page.reload();
   await expect(page.getByText(person.email)).toBeVisible();
@@ -170,10 +220,10 @@ test("codes by WhatsApp say so", async ({ page }) => {
   await page.route("**/api/v1/auth/otp/request", (route) => route.fulfill({ json: { channel: "WHATSAPP", expiresInSeconds: 300, resendAfterSeconds: 60 } }));
   await page.route("**/api/v1/auth/otp/verify", (route) => route.fulfill({ status: 400, json: { error: { code: "CODE_EXPIRED", message: "That code has expired. Please ask for a new one." } } }));
   await page.goto("/login");
-  await expect(page.getByText("We send a code to this number on WhatsApp.")).toBeVisible();
+  await expect(page.getByText("We send a 6-digit code to this number on WhatsApp.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Continue with Google" })).toBeVisible();
   await page.getByLabel("Mobile number").fill("9000000001");
-  await page.getByRole("button", { name: "Send code" }).click();
+  await page.getByRole("button", { name: "Continue with mobile number" }).click();
   await expect(page.getByText("We sent a code to 9000000001 on WhatsApp.")).toBeVisible();
   await expect(page.getByRole("button", { name: /^New code in \d+s$/ })).toBeDisabled();
   await page.getByLabel("6-digit code").fill("123456");
