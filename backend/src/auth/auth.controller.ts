@@ -4,9 +4,10 @@ import { IsEmail, IsString, Matches, MaxLength } from 'class-validator';
 import type { Request, Response } from 'express';
 import { IsIndianMobile } from '../common/validators.js';
 import { UserRole } from '../generated/prisma/client.js';
-import { CurrentUser, Guessable, OptionalAuth, Public, StaffOnly, type AuthUser } from './access.js';
+import { CurrentUser, Guessable, OptionalAuth, Public, Roles, StaffOnly, type AuthUser } from './access.js';
 import { OTP_RULES, OtpService } from './otp.service.js';
 import { IsNewPassword } from './password.js';
+import { PhoneAccountsService } from './phone-accounts.service.js';
 import { SessionService } from './session.service.js';
 import { SignInMethods } from './sign-in-methods.service.js';
 import { StaffLoginService } from './staff-login.service.js';
@@ -26,12 +27,13 @@ class ChangePasswordDto {
   @ApiProperty() @IsNewPassword() password!: string;
 }
 class OtpSentResponse {
-  @ApiProperty({ enum: ['SMS', 'DEVELOPMENT_LOG'], description: 'DEVELOPMENT_LOG: the code was printed in the API log, not sent' }) channel!: string;
+  @ApiProperty({ enum: ['WHATSAPP', 'SMS', 'DEVELOPMENT_LOG'], description: 'DEVELOPMENT_LOG: the code was printed in the API log, not sent' }) channel!: string;
   @ApiProperty() expiresInSeconds!: number;
   @ApiProperty() resendAfterSeconds!: number;
 }
 class SignInMethodsResponse {
   @ApiProperty({ description: 'A code by text message' }) sms!: boolean;
+  @ApiProperty({ description: 'A code by WhatsApp: Meta has accepted our settings and approved the template' }) whatsapp!: boolean;
   @ApiProperty({ description: 'Google has accepted our credentials' }) google!: boolean;
 }
 class SessionUserResponse {
@@ -49,6 +51,7 @@ class SessionResponse {
 export class AuthController {
   constructor(
     private readonly otp: OtpService,
+    private readonly phones: PhoneAccountsService,
     private readonly staff: StaffLoginService,
     private readonly sessions: SessionService,
     private readonly methods: SignInMethods,
@@ -79,6 +82,16 @@ export class AuthController {
   @ApiOperation({ summary: 'Sign a customer in with their code' })
   async verifyOtp(@Body() dto: VerifyOtpDto, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
     await this.sessions.start(await this.otp.verify(dto.phone, dto.code), req, res);
+  }
+
+  @Roles('CUSTOMER')
+  @Guessable()
+  @Post('otp/connect')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Add a mobile number, proven with a code, to a customer who signed in with Google' })
+  async connectPhone(@CurrentUser() user: AuthUser, @Body() dto: VerifyOtpDto): Promise<void> {
+    await this.otp.prove(dto.phone, dto.code);
+    await this.phones.connect(user.id, dto.phone);
   }
 
   @Public()

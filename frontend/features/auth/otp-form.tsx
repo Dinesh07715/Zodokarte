@@ -6,8 +6,17 @@ import { Button, ErrorNotice, TextField } from "@/components/form";
 import { request, send } from "@/lib/browser-api";
 import { otpSent, useRefreshSession } from "./api";
 
+interface OtpFormProps {
+  onSignedIn?: () => void;
+  initialPhone?: string;
+  /** Codes come by WhatsApp, not as text messages. */
+  onWhatsApp?: boolean;
+  /** Adds the number to the account that is signed in, instead of signing in with it. */
+  connect?: boolean;
+}
+
 /** Mobile number, then code. */
-export function OtpForm({ onSignedIn, initialPhone = "" }: { onSignedIn?: () => void; initialPhone?: string }) {
+export function OtpForm({ onSignedIn, initialPhone = "", onWhatsApp, connect }: OtpFormProps) {
   const refreshSession = useRefreshSession();
   const [phone, setPhone] = useState(initialPhone);
   const [code, setCode] = useState("");
@@ -22,7 +31,7 @@ export function OtpForm({ onSignedIn, initialPhone = "" }: { onSignedIn?: () => 
     },
   });
   const verify = useMutation({
-    mutationFn: () => send("POST", "/auth/otp/verify", { phone, code }),
+    mutationFn: () => send("POST", connect ? "/auth/otp/connect" : "/auth/otp/verify", { phone, code }),
     onSuccess: async () => {
       await refreshSession();
       onSignedIn?.();
@@ -44,7 +53,7 @@ export function OtpForm({ onSignedIn, initialPhone = "" }: { onSignedIn?: () => 
           ask.mutate();
         }}
       >
-        <TextField label="Mobile number" hint="10 digits. We send a code to this number." type="tel" autoComplete="tel-national" inputMode="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} />
+        <TextField label="Mobile number" hint={`10 digits. We send a code to this number${onWhatsApp ? " on WhatsApp" : ""}.`} type="tel" autoComplete="tel-national" inputMode="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} />
         <ErrorNotice error={ask.error} />
         <Button type="submit" busy={ask.isPending}>
           Send code
@@ -61,7 +70,7 @@ export function OtpForm({ onSignedIn, initialPhone = "" }: { onSignedIn?: () => 
       }}
     >
       <p role="status">
-        {ask.data.channel === "SMS" ? `We sent a code to ${phone}.` : "Development mode: no text message was sent. The code is in the API log."}
+        {ask.data.channel === "DEVELOPMENT_LOG" ? "Development mode: no text message was sent. The code is in the API log." : `We sent a code to ${phone}${ask.data.channel === "WHATSAPP" ? " on WhatsApp" : ""}.`}
       </p>
       <TextField
         label="6-digit code"
@@ -76,7 +85,7 @@ export function OtpForm({ onSignedIn, initialPhone = "" }: { onSignedIn?: () => 
       <ErrorNotice error={verify.error ?? ask.error} />
       <div className="flex flex-wrap gap-3">
         <Button type="submit" busy={verify.isPending} disabled={code.length !== 6}>
-          Sign in
+          {connect ? "Add number" : "Sign in"}
         </Button>
         <Button variant="secondary" disabled={wait > 0} busy={ask.isPending} onClick={() => ask.mutate()}>
           {wait > 0 ? `New code in ${wait}s` : "Send a new code"}

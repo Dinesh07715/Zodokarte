@@ -19,12 +19,13 @@ interface CustomerSignInProps {
 export function CustomerSignIn({ next, onSignedIn, onLeave, initialPhone }: CustomerSignInProps) {
   const { data: methods } = useSignInMethods();
   if (!methods) return <Loading />;
+  const hasCode = methods.sms || methods.whatsapp;
   return (
     <div className="max-w-md space-y-5">
-      {methods.sms && <OtpForm onSignedIn={onSignedIn} initialPhone={initialPhone} />}
-      {methods.sms && methods.google && <p className="text-muted">or</p>}
+      {hasCode && <OtpForm onWhatsApp={methods.whatsapp} onSignedIn={onSignedIn} initialPhone={initialPhone} />}
+      {hasCode && methods.google && <p className="text-muted">or</p>}
       {methods.google && <GoogleLink next={next} onLeave={onLeave} />}
-      {!methods.sms && !methods.google && (
+      {!hasCode && !methods.google && (
         <p className="text-lg">
           Signing in is not available at the moment. <TextLink href="/contact">Please contact us</TextLink>
         </p>

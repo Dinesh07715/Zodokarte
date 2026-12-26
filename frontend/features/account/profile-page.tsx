@@ -13,6 +13,7 @@ import { googleProblem, useSignInMethods } from "@/features/auth/api";
 import { AccountNav, CustomerOnly } from "@/features/auth/customer-only";
 import { GoogleLink } from "@/features/auth/google-link";
 import { SignOutButton } from "@/features/auth/login-page";
+import { OtpForm } from "@/features/auth/otp-form";
 import { PAYMENT_STATUS_NAMES, PURPOSE_NAMES } from "@/features/payments/api";
 import { useChosenPlace } from "@/features/places/use-chosen-place";
 import { request } from "@/lib/browser-api";
@@ -40,10 +41,17 @@ export const ProfilePage = () => (
 const PROFILE_KEY = ["profile"];
 function Profile() {
   const query = useQuery({ queryKey: PROFILE_KEY, queryFn: () => request(profile, "GET", "/account/profile") });
+  const { data: methods } = useSignInMethods();
   return (
     <section>
       <h2 className="mb-5 text-2xl text-green">Your details</h2>
       {query.isPending ? <Loading /> : query.data ? <ProfileForm saved={query.data} /> : <ErrorNotice error={query.error} />}
+      {query.data && !query.data.phone && (methods?.sms || methods?.whatsapp) && (
+        <div className="mt-8 space-y-3">
+          <p>Add your mobile number to sign in with a code as well, and find the same bookings and orders.</p>
+          <OtpForm connect onWhatsApp={methods.whatsapp} onSignedIn={() => void query.refetch()} />
+        </div>
+      )}
     </section>
   );
 }

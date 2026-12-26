@@ -317,7 +317,7 @@ describe('opening and closing', () => {
     await t.prisma.deliveryZone.updateMany({ data: { baseCharge: null } });
     await t.prisma.businessSetting.update({ where: { key: 'snacks.onlineOrderingEnabled' }, data: { value: false } });
     await admin.patch(`${V1}/admin/settings`).send({ values: { 'snacks.cancellationPolicy': null } }).expect(200);
-    const sender = vi.spyOn(t.app.get(OtpSender), 'isAvailable', 'get').mockReturnValue(false);
+    const sender = vi.spyOn(t.app.get(OtpSender), 'ways').mockResolvedValue({ sms: false, whatsapp: false });
     expect(await status()).toEqual(expect.objectContaining({ isOrderingOpen: false, missingForOrdering: ['snacks.cancellationPolicy', 'publishedProduct', 'deliveryCharges', 'roadDistances', 'customerSignIn'] }));
     await open().expect(400);
     sender.mockRestore();

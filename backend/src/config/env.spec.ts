@@ -59,4 +59,12 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ ...base, ...google, CORS_ORIGINS: '' })).toThrow(/WEBSITE_URL/);
     expect(() => parseEnv({ ...base, ...razorpay, ...google, NODE_ENV: 'production', CORS_ORIGINS: 'http://example.com' })).toThrow(/https/);
   });
+
+  it('sends codes by WhatsApp only when everything for it is there, without turning on other WhatsApp messages', () => {
+    const whatsapp = { OTP_PROVIDER: 'whatsapp', WHATSAPP_PHONE_NUMBER_ID: '1', WHATSAPP_BUSINESS_ACCOUNT_ID: '2', WHATSAPP_ACCESS_TOKEN: 'token', WHATSAPP_OTP_TEMPLATE_NAME: 'login_code' };
+    expect(parseEnv(base).OTP_PROVIDER).toBe('sms');
+    expect(parseEnv({ ...base, ...whatsapp })).toMatchObject({ OTP_PROVIDER: 'whatsapp', WHATSAPP_PROVIDER: 'none', SMS_PROVIDER: 'none', WHATSAPP_OTP_TEMPLATE_LANGUAGE: 'en' });
+    for (const key of Object.keys(whatsapp).slice(1)) expect(() => parseEnv({ ...base, ...whatsapp, [key]: '' })).toThrow(new RegExp(`${key}: required when OTP_PROVIDER=whatsapp`));
+    expect(() => parseEnv({ ...base, ...whatsapp, WHATSAPP_OTP_TEMPLATE_LANGUAGE: 'english' })).toThrow(/LANGUAGE/);
+  });
 });

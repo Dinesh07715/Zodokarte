@@ -42,7 +42,19 @@ Do each on staging first. The API names any missing variable and does not start.
 3. Copy each wording from Admin, Messages into a WhatsApp template, numbering its variables in order of first appearance. Lines without a value cannot be left out there and show "-".
 4. After approval, enter each template's name under Admin, Messages.
 
-**SMS (MSG91):** complete DLT registration, have an OTP template approved, then set `SMS_PROVIDER=msg91`, `MSG91_AUTH_KEY` and `MSG91_OTP_TEMPLATE_ID`. Not needed when Google sign-in works; with both, customers choose.
+**Sign-in codes by WhatsApp (Meta Cloud API):** separate from the updates above, so either works without the other. Codes never go by SMS instead.
+
+1. In [Meta Business Suite](https://business.facebook.com/settings), verify the business and add a payment method to the WhatsApp account. Meta may refuse authentication templates until then.
+2. In [Meta for Developers](https://developers.facebook.com/apps), create a Business app with WhatsApp and register the real phone number. A number that is used in the WhatsApp app must first be moved.
+3. In WhatsApp Manager, create a template: category **Authentication**, code delivery **Copy code**, name such as `login_code`, language **English** (`en`), expiry 5 minutes, security recommendation on. Meta writes the text. Wait for **Active**.
+4. In Business settings, make a system user, give it the app and the WhatsApp account, and generate a token that never expires with `whatsapp_business_messaging` and `whatsapp_business_management`.
+5. On the API set `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_BUSINESS_ACCOUNT_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_OTP_TEMPLATE_NAME`, `WHATSAPP_OTP_TEMPLATE_LANGUAGE` and, last, `OTP_PROVIDER=whatsapp`. The website needs nothing. If one is missing, the API does not start and says which.
+
+The API asks Meta whether the token, number and template are good, at the start and then every hour. `/api/v1/auth/methods` shows the answer as `whatsapp`; if it is `false`, the log says why, and no code is sent. To turn it off, set `OTP_PROVIDER=sms`. Before launch, check `TRUST_PROXY_HOPS` (see [launch-checklist.md](launch-checklist.md)): if it is wrong, all customers share the limit of 20 codes an hour.
+
+Meta reports later if a message was not delivered. To see that in the log, also set `WHATSAPP_APP_SECRET` and `WHATSAPP_VERIFY_TOKEN` and add the webhook described above.
+
+**SMS (MSG91):** complete DLT registration, have an OTP template approved, then set `SMS_PROVIDER=msg91`, `MSG91_AUTH_KEY` and `MSG91_OTP_TEMPLATE_ID`. Not needed when Google or WhatsApp sign-in works. Codes go by SMS only with `OTP_PROVIDER=sms`.
 
 **Sign-in with Google (free):** customers need this or SMS before booking or ordering can open. In [Google Cloud](https://console.cloud.google.com):
 

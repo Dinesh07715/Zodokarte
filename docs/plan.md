@@ -26,7 +26,7 @@ The API keeps booking closed, and `/admin/settings` shows **Pending configuratio
 | Cancellation and refund policy | Admin, Settings | Pending |
 | Advance payment | Admin, Settings | 25%, from the current site; confirm |
 | Delivery times | Admin, Settings | Lunch 11:00–14:00, dinner 18:00–21:00, from the current site; confirm |
-| A way for customers to sign in: Google (free), or an SMS provider with DLT registration | API variables `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, or `SMS_PROVIDER=msg91` and `MSG91_*`; see [deployment.md](deployment.md) | Pending |
+| A way for customers to sign in: Google (free), WhatsApp codes, or an SMS provider with DLT registration | API variables `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, or `SMS_PROVIDER=msg91` and `MSG91_*`; see [deployment.md](deployment.md) | Pending |
 
 Dish swaps with their prices, and extras with their charges, are set under Admin, Menus. No menu offers any until then, but booking can open without them.
 
@@ -94,6 +94,7 @@ Everything below is covered by tests against **simulated** providers. None has r
 | Email updates | Off | Resend account and a verified domain |
 | WhatsApp updates | Off | WhatsApp Business account and Meta's approval of each wording |
 | Google sign-in | Off; **without it or SMS, customers cannot sign in on a live site** | Google client id and secret |
+| Sign-in codes by WhatsApp | Off | Verified Meta business, permanent token and an approved authentication template |
 | SMS updates and sign-in codes | Off | MSG91 account and DLT registration |
 
 How it behaves:

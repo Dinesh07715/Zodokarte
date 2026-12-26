@@ -7,7 +7,7 @@ export const canSignIn = !!API_LOG && !!STAFF_EMAIL && !!STAFF_PASSWORD;
 
 export const newPhone = () => `9${String(randomInt(1e9)).padStart(9, "0")}`;
 
-export async function enterCode(page: Page, phone: string) {
+export async function enterCode(page: Page, phone: string, submit = "Sign in") {
   await page.getByLabel("Mobile number").fill(phone);
   await page.getByRole("button", { name: "Send code" }).click();
   await expect(page.getByText("The code is in the API log")).toBeVisible();
@@ -17,7 +17,7 @@ export async function enterCode(page: Page, phone: string) {
     expect(code).toBeDefined();
   }).toPass({ timeout: 5000 });
   await page.getByLabel("6-digit code").fill(code!);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: submit }).click();
 }
 
 export async function staffSignIn(page: Page) {

@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { BadRequestException, Controller, ForbiddenException, Get, Headers, HttpCode, Inject, Post, Query, Req, type RawBodyRequest } from '@nestjs/common';
+import { BadRequestException, Controller, ForbiddenException, Get, Headers, HttpCode, Inject, Logger, Post, Query, Req, type RawBodyRequest } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
 import type { Request } from 'express';
@@ -37,6 +37,8 @@ const badSignature = () => new BadRequestException({ code: 'SIGNATURE_INVALID', 
 @ApiExcludeController()
 @Controller('webhooks')
 export class DeliveryWebhooksController {
+  private readonly logger = new Logger(DeliveryWebhooksController.name);
+
   constructor(
     private readonly prisma: PrismaService,
     @Inject(ENV) private readonly env: Env,
@@ -83,6 +85,7 @@ export class DeliveryWebhooksController {
     await this.prisma.notification.updateMany({ where: { providerMessageId, status: { in: ['SENT', 'FAILED'] } }, data: { status: 'DELIVERED', deliveredAt: new Date(), error: null } });
   }
   private async failed(providerMessageId: string, error: string): Promise<void> {
-    await this.prisma.notification.updateMany({ where: { providerMessageId, status: 'SENT' }, data: { status: 'FAILED', error: error.slice(0, 500) } });
+    const { count } = await this.prisma.notification.updateMany({ where: { providerMessageId, status: 'SENT' }, data: { status: 'FAILED', error: error.slice(0, 500) } });
+    if (count === 0) this.logger.warn(`Not delivered, and not among our messages, so probably a sign-in code: ${error.slice(0, 200).replace(/\d{6,}/g, '…')}`);
   }
 }

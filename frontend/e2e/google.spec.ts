@@ -119,3 +119,36 @@ test("staff sign in with their password only", async ({ page }) => {
   await expect(page.getByLabel("Password")).toBeVisible();
   await expect(page.getByText("Google")).toHaveCount(0);
 });
+
+test("a customer who came with Google adds a mobile number to the same account", async ({ page }) => {
+  const person = newPerson();
+  await standInForGoogle(page, person);
+  await page.goto("/login?next=/profile");
+  await page.getByRole("link", { name: "Continue with Google" }).click();
+  await page.getByRole("link", { name: "Agree" }).click();
+  const phone = newPhone();
+  await enterCode(page, phone, "Add number");
+  await expect(page.getByText("so it cannot be changed here")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send code" })).toHaveCount(0);
+  await expectAccessible(page);
+  await page.reload();
+  await expect(page.getByText(person.email)).toBeVisible();
+  await expect(page.getByText(phone.slice(-5))).toBeVisible();
+});
+
+test("codes by WhatsApp say so", async ({ page }) => {
+  await page.route("**/api/v1/auth/methods", (route) => route.fulfill({ json: { sms: false, whatsapp: true, google: true } }));
+  await page.route("**/api/v1/auth/otp/request", (route) => route.fulfill({ json: { channel: "WHATSAPP", expiresInSeconds: 300, resendAfterSeconds: 60 } }));
+  await page.route("**/api/v1/auth/otp/verify", (route) => route.fulfill({ status: 400, json: { error: { code: "CODE_EXPIRED", message: "That code has expired. Please ask for a new one." } } }));
+  await page.goto("/login");
+  await expect(page.getByText("We send a code to this number on WhatsApp.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Continue with Google" })).toBeVisible();
+  await page.getByLabel("Mobile number").fill("9000000001");
+  await page.getByRole("button", { name: "Send code" }).click();
+  await expect(page.getByText("We sent a code to 9000000001 on WhatsApp.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^New code in \d+s$/ })).toBeDisabled();
+  await page.getByLabel("6-digit code").fill("123456");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByText("That code has expired.")).toBeVisible();
+  await expectAccessible(page);
+});

@@ -17,13 +17,13 @@ const session = z.object({
 const sessionQuery = queryOptions({ queryKey: ["session"], queryFn: () => request(session, "GET", "/auth/session"), staleTime: 60_000 });
 export const useSession = () => useSharedQuery(sessionQuery);
 
-const signInMethods = z.object({ sms: z.boolean(), google: z.boolean() });
+const signInMethods = z.object({ sms: z.boolean(), whatsapp: z.boolean().default(false), google: z.boolean() });
 /** How customers can sign in. When the API cannot say, the mobile number is offered as always, and it explains itself. */
 export const useSignInMethods = () =>
   useSharedQuery(
     queryOptions({
       queryKey: ["sign-in-methods"],
-      queryFn: () => request(signInMethods, "GET", "/auth/methods").catch(() => ({ sms: true, google: false })),
+      queryFn: () => request(signInMethods, "GET", "/auth/methods").catch(() => ({ sms: true, whatsapp: false, google: false })),
       staleTime: 60_000,
     }),
   );
@@ -52,7 +52,7 @@ export function useRefreshSession() {
   };
 }
 
-export const otpSent = z.object({ channel: z.enum(["SMS", "DEVELOPMENT_LOG"]), expiresInSeconds: z.number(), resendAfterSeconds: z.number() });
+export const otpSent = z.object({ channel: z.enum(["WHATSAPP", "SMS", "DEVELOPMENT_LOG"]), expiresInSeconds: z.number(), resendAfterSeconds: z.number() });
 
 /** Where to go after signing in. Only ever a page of this site. */
 export function safeNext(next: string | null, fallback: string): string {
