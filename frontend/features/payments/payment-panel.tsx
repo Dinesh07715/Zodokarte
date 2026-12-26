@@ -32,13 +32,14 @@ export function PaymentPanel({ reference, contact, queryKey }: Props) {
       const opened = await request(paymentRequest, "POST", "/payments", { reference });
       if (!opened.razorpay) {
         setSimulated(opened);
-        return;
+        return true;
       }
       const success = await openRazorpay({ ...opened, razorpay: opened.razorpay }, { name: "Zodokarte", description: reference, prefill: { name: contact.name, contact: contact.phone, email: contact.email } });
       // Payment apps do not always bring people back properly, so a closed window is looked into as well.
       if (success) setIsWaiting(true);
       const { isPaid } = await request(paymentResult, "POST", `/payments/${opened.id}/${success ? "confirm" : "check"}`, success ?? undefined);
       if (isPaid) setIsWaiting(false);
+      return isPaid || !!success;
     },
     onError: (error) => {
       if (error instanceof RequestError && error.code === "SIGNATURE_INVALID") setIsWaiting(false);
@@ -107,6 +108,11 @@ export function PaymentPanel({ reference, contact, queryKey }: Props) {
       {simulate.data?.isPaid === false && !simulated && (
         <p role="alert" className="font-medium text-terracotta">
           The payment did not go through. Nothing was charged, and you can try again.
+        </p>
+      )}
+      {pay.data === false && (
+        <p role="alert" className="font-medium text-terracotta">
+          The payment was not completed, and your booking or order is still here. You can try again. If money has left your account, please wait a few minutes first: we keep looking for it.
         </p>
       )}
       <ErrorNotice error={pay.error ?? simulate.error} />
