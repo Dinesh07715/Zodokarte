@@ -97,7 +97,7 @@ export class AdminOrdersController {
       landmark: dto.landmark ?? null,
       deliveryInstructions: dto.instructions ?? null,
       // The place on the map belongs to the address it was chosen for.
-      ...(dto.addressLine !== before.addressLine && { placeId: null }),
+      ...(dto.addressLine !== before.addressLine && { placeId: null, latitude: null, longitude: null }),
     };
     await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.snackOrder.updateMany({ where: { orderNumber, status: { in: IN_KITCHEN } }, data });

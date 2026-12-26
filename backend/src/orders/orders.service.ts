@@ -106,6 +106,8 @@ export class OrdersService {
           state: address.state,
           pincode: address.pincode,
           placeId: address.placeId,
+          latitude: address.latitude,
+          longitude: address.longitude,
           deliveryInstructions: dto.instructions,
           deliveryZoneId: destination.zone.id,
           distanceKm: destination.km,

@@ -18,9 +18,11 @@ const toAddress = (row: Address): AddressResponse => ({
   state: row.state ?? undefined,
   pincode: row.pincode,
   placeId: row.placeId ?? undefined,
+  latitude: row.latitude?.toNumber(),
+  longitude: row.longitude?.toNumber(),
   isDefault: row.isDefault,
 });
-const toColumns = ({ label, name, phone, addressLine, landmark, city, state, pincode, placeId }: SaveAddressDto) => ({
+const toColumns = ({ label, name, phone, addressLine, landmark, city, state, pincode, placeId, latitude, longitude }: SaveAddressDto) => ({
   label: label ?? null,
   recipientName: name,
   phone,
@@ -31,6 +33,8 @@ const toColumns = ({ label, name, phone, addressLine, landmark, city, state, pin
   state: state ?? null,
   pincode,
   placeId: placeId ?? null,
+  latitude: latitude ?? null,
+  longitude: longitude ?? null,
 });
 
 /** What signed-in customers keep with us. Bookings and orders copy these details, so edits here never change them. */

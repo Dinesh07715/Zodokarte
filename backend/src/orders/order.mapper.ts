@@ -20,7 +20,7 @@ export const toOrderSummary = (order: Omit<OrderRow, 'statusUpdates'>): OrderSum
 export const toOrder = (order: OrderRow): OrderResponse => ({
   ...toOrderSummary(order),
   contact: { name: order.contactName, phone: order.contactPhone, email: order.contactEmail ?? undefined },
-  address: { addressLine: order.addressLine, landmark: order.landmark ?? undefined, city: order.city, state: order.state ?? undefined, pincode: order.pincode, placeId: order.placeId ?? undefined },
+  address: { addressLine: order.addressLine, landmark: order.landmark ?? undefined, city: order.city, state: order.state ?? undefined, pincode: order.pincode, placeId: order.placeId ?? undefined, latitude: order.latitude?.toNumber(), longitude: order.longitude?.toNumber() },
   instructions: order.deliveryInstructions,
   distanceKm: order.distanceKm?.toNumber() ?? null,
   items: order.items.map((item) => ({

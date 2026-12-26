@@ -1,6 +1,6 @@
 import { applyDecorators } from '@nestjs/common';
 import { Transform } from 'class-transformer';
-import { IsISO8601, IsString, Matches, MaxLength } from 'class-validator';
+import { IsISO8601, IsNumber, IsString, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 
 /** "98765 43210", "098765-43210" and "+91 98765 43210" all become "+919876543210". */
 export function normalizeIndianMobile(value: string): string {
@@ -33,6 +33,10 @@ export const IsPincode = () => Matches(/^[1-9]\d{5}$/, { message: 'Enter a 6-dig
 
 /** Google's identifier of a place. The pattern keeps it safe to put in a URL path. */
 export const IsPlaceId = () => Matches(/^[\w-]{1,300}$/, { message: 'This is not a place identifier.' });
+
+/** One half of a point on the map. Optional, but neither half is any use without the other. */
+export const IsCoordinate = (limit: 90 | 180) =>
+  applyDecorators(ValidateIf(({ latitude, longitude }: { latitude?: unknown; longitude?: unknown }) => latitude !== undefined || longitude !== undefined), IsNumber(), Min(-limit), Max(limit));
 
 export const IsMoney = () => Matches(/^\d{1,8}(\.\d{1,2})?$/, { message: 'Enter an amount in rupees, such as 15 or 15.50.' });
 
