@@ -1,6 +1,6 @@
 import { ConflictException, Inject, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { SignInMethods } from '../auth/sign-in-methods.service.js';
-import { addDays, businessDay } from '../common/business-time.js';
+import { addDays, businessDay, businessInstant } from '../common/business-time.js';
 import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
 import { newReference } from '../common/reference.js';
@@ -14,8 +14,8 @@ import { PlacesService } from '../places/places.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { bookingInclude, canWithdraw, toBooking, toPrice, toSummary, type BookingRow, type PolicySnapshot } from './booking.mapper.js';
-import { isBookingOpen, NEXT_STATUSES, slotStatus, slotWindow, timeStatus, type BookingSettings, type SlotStatus } from './booking-rules.js';
-import type { BookingResponse, BookingSummaryResponse, CheckEventDto, CheckEventResponse, CreateBookingDto, DayResponse, QuoteDto, QuoteResponse } from './bookings.dto.js';
+import { isBookingOpen, NEXT_STATUSES, scheduleProblem, slotStatus, slotWindow, timeStatus, type BookingSettings, type SlotStatus } from './booking-rules.js';
+import type { BookingResponse, BookingSummaryResponse, CheckEventDto, CheckEventResponse, CreateBookingDto, DayResponse, QuoteDto, QuoteResponse, ReachDto, ReachResponse, ScheduleDto } from './bookings.dto.js';
 import { pricedMenuInclude, quoteBooking, type Quote } from './pricing.js';
 
 type Tx = Prisma.TransactionClient;
@@ -45,6 +45,12 @@ const REFUSALS: Record<Exclude<SlotStatus, 'AVAILABLE'>, string> = {
   NOT_OFFERED: 'We do not offer this meal at the moment.',
 };
 const unavailable = (status: Exclude<SlotStatus, 'AVAILABLE'>) => new ConflictException({ code: `SLOT_${status}`, message: REFUSALS[status] });
+
+function assertPossible(settings: BookingSettings, slot: MealSlot, schedule: ScheduleDto): void {
+  const problem = scheduleProblem(settings, slot, schedule);
+  if (problem) throw new UnprocessableEntityException({ code: 'SCHEDULE_IMPOSSIBLE', message: problem });
+}
+type Reach = 'REACHABLE' | 'CHECKED_BY_HAND' | 'OUTSIDE' | 'UNKNOWN';
 
 @Injectable()
 export class BookingsService {
@@ -77,7 +83,7 @@ export class BookingsService {
   }
 
   /** Everything about an event that does not depend on the menu. `create` checks it all again. */
-  async check({ eventDate, slot, guestCount, pincode, placeId }: CheckEventDto): Promise<CheckEventResponse> {
+  async check({ eventDate, slot, guestCount, pincode, placeId, schedule }: CheckEventDto): Promise<CheckEventResponse> {
     const settings = await this.openSettings();
     const { 'catering.minGuests': min, 'catering.maxGuests': max } = settings;
     if (guestCount < min) throw new UnprocessableEntityException({ code: 'TOO_FEW_GUESTS', message: `We cater for at least ${min} guests.` });
@@ -85,18 +91,31 @@ export class BookingsService {
     const ledger = await this.prisma.bookingAvailability.findUnique({ where: { date_slot: { date: new Date(eventDate), slot } } });
     const status = slotStatus(settings, eventDate, slot, guestCount, ledger ?? undefined, new Date());
     if (status !== 'AVAILABLE') throw unavailable(status);
+    if (schedule) assertPossible(settings, slot, schedule);
     return { isDeliveryChecked: await this.assertInReach(settings, pincode, placeId) };
+  }
+
+  /** Whether we cater at an address, as soon as the customer has chosen it. `check` and `create` decide by the same rule. */
+  async getReach({ pincode, placeId }: ReachDto): Promise<ReachResponse> {
+    return this.reach(await this.openSettings(), pincode, placeId);
+  }
+
+  private async reach(settings: BookingSettings, pincode: string, placeId?: string): Promise<ReachResponse & { status: Reach }> {
+    const limit = settings['catering.maxDistanceKm'];
+    if (limit === null) return { status: 'CHECKED_BY_HAND', message: 'We check that we can deliver to this address before we confirm.' };
+    const confirmed = placeId && (await this.places.isIn(placeId, pincode)) ? placeId : null;
+    const km = await this.distances.find(pincode, confirmed);
+    if (!km) return { status: 'UNKNOWN', message: `We could not work out the distance to ${pincode}. Please check the PIN code, or contact us to book.` };
+    if (km.gt(limit)) return { status: 'OUTSIDE', message: `We do not cater in ${pincode} yet: it is ${km.toNumber()} km by road, and we travel up to ${limit} km. Please enter another address, or contact us.` };
+    return { status: 'REACHABLE', message: `We cater in ${pincode}. It is ${km.toNumber()} km by road from our kitchen.` };
   }
 
   /** false: the owner has set no limit, so there is nothing to check against. */
   private async assertInReach(settings: BookingSettings, pincode: string, placeId?: string): Promise<boolean> {
-    const limit = settings['catering.maxDistanceKm'];
-    if (limit === null) return false;
-    const confirmed = placeId && (await this.places.isIn(placeId, pincode)) ? placeId : null;
-    const km = await this.distances.find(pincode, confirmed);
-    if (!km) throw new UnprocessableEntityException({ code: 'DISTANCE_UNKNOWN', message: `We could not work out the distance to ${pincode}. Please check the PIN code, or contact us to book.` });
-    if (km.gt(limit)) throw new UnprocessableEntityException({ code: 'OUTSIDE_SERVICE_AREA', message: `We do not cater in ${pincode} yet: it is ${km.toNumber()} km by road, and we travel up to ${limit} km. Please enter another address, or contact us.` });
-    return true;
+    const { status, message } = await this.reach(settings, pincode, placeId);
+    if (status === 'UNKNOWN') throw new UnprocessableEntityException({ code: 'DISTANCE_UNKNOWN', message });
+    if (status === 'OUTSIDE') throw new UnprocessableEntityException({ code: 'OUTSIDE_SERVICE_AREA', message });
+    return status === 'REACHABLE';
   }
 
   async quote(dto: QuoteDto): Promise<QuoteResponse> {
@@ -133,6 +152,8 @@ export class BookingsService {
       const byTime = timeStatus(settings, dto.eventDate, dto.slot, new Date());
       const window = slotWindow(settings, dto.eventDate, dto.slot);
       if (byTime !== 'AVAILABLE' || !window) throw unavailable(byTime === 'AVAILABLE' ? 'NOT_OFFERED' : byTime);
+      assertPossible(settings, dto.slot, dto.schedule);
+      const at = (time: string) => businessInstant(settings['business.timezone'], dto.eventDate, time);
       const availabilityId = await this.reserve(tx, dto, settings);
 
       const paysNow = canPayOnline(settings, this.env) && !settings['payments.reviewBookingsFirst'];
@@ -151,7 +172,10 @@ export class BookingsService {
           eventStartsAt: window.startsAt,
           eventEndsAt: window.endsAt,
           guestCount: dto.guestCount,
-          eventType: dto.eventType,
+          functionStartsAt: at(dto.schedule.eventStart),
+          deliveryAt: at(dto.schedule.delivery),
+          servingAt: at(dto.schedule.serving),
+          setupAt: dto.schedule.setup ? at(dto.schedule.setup) : null,
           contactName: contact.name,
           contactPhone: contact.phone,
           contactEmail: contact.email,

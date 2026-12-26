@@ -1,6 +1,6 @@
 import { money } from '../common/response.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import type { BookingResponse, BookingSummaryResponse, PriceResponse } from './bookings.dto.js';
+import type { BookingResponse, BookingSummaryResponse, PriceResponse, ScheduleResponse } from './bookings.dto.js';
 import type { Quote } from './pricing.js';
 
 export const bookingInclude = {
@@ -41,10 +41,16 @@ export const toSummary = (booking: Omit<BookingRow, keyof typeof bookingInclude>
   eventDate: booking.eventDate.toISOString().slice(0, 10),
   slot: booking.slot,
   guestCount: booking.guestCount,
-  eventType: booking.eventType,
   menuName: booking.menuName,
   totalAmount: money(booking.totalAmount),
+  advanceAmount: money(booking.advanceAmount),
+  amountPaid: money(booking.amountPaid),
 });
+
+const toSchedule = ({ functionStartsAt, deliveryAt, servingAt, setupAt }: BookingRow): ScheduleResponse | null =>
+  functionStartsAt && deliveryAt && servingAt
+    ? { eventStart: functionStartsAt.toISOString(), delivery: deliveryAt.toISOString(), serving: servingAt.toISOString(), setup: setupAt?.toISOString() ?? null }
+    : null;
 
 export function toBooking(booking: BookingRow): BookingResponse {
   const courses = Map.groupBy(booking.items, (item) => item.categoryName);
@@ -52,6 +58,7 @@ export function toBooking(booking: BookingRow): BookingResponse {
     ...toSummary(booking),
     startsAt: booking.eventStartsAt.toISOString(),
     endsAt: booking.eventEndsAt.toISOString(),
+    schedule: toSchedule(booking),
     contact: { name: booking.contactName, phone: booking.contactPhone, email: booking.contactEmail ?? undefined },
     venue: { addressLine: booking.addressLine, landmark: booking.landmark ?? undefined, city: booking.city, state: booking.state ?? undefined, pincode: booking.pincode, placeId: booking.placeId ?? undefined, latitude: booking.latitude?.toNumber(), longitude: booking.longitude?.toNumber() },
     needs: {
@@ -64,7 +71,6 @@ export function toBooking(booking: BookingRow): BookingResponse {
     },
     courses: [...courses].map(([name, items]) => ({ name, dishes: items.map((item) => item.dishName) })),
     price: toPrice({ ...booking, lines: booking.customizations }),
-    amountPaid: money(booking.amountPaid),
     balanceAmount: money(booking.totalAmount.sub(booking.amountPaid)),
     cancellationPolicy: (booking.policySnapshot as PolicySnapshot).cancellationPolicy,
     cancellationReason: booking.cancellationReason,

@@ -60,7 +60,7 @@ const template = (event: string, channel: string, more: object) => owner.put(`${
 async function book(status = 201): Promise<string> {
   const body = {
     idempotencyKey: randomUUID(), menuSlug: 'festive-veg-spread', guestCount: 50, swapOptionIds: [], addonIds: [],
-    eventDate: addDays(businessDay('Asia/Kolkata'), 10), slot: 'LUNCH', eventType: 'WEDDING',
+    eventDate: addDays(businessDay('Asia/Kolkata'), 10), slot: 'LUNCH', schedule: { eventStart: '11:00', delivery: '12:00', serving: '13:00' },
     contact: { name: 'Asha <b>', phone: '9000000041', email: 'asha@example.com' },
     venue: { addressLine: '1 Test Street', city: 'Hyderabad', pincode: '500050' },
     needs: { lessSpice: false, jainFood: false }, expectedTotal: status === 201 ? '12000.00' : '1.00', acceptedPolicy: true,
