@@ -10,11 +10,12 @@ export class SignInMethods {
     private readonly google: GoogleOAuthService,
   ) {}
 
-  async list(): Promise<{ sms: boolean; google: boolean }> {
-    return { sms: this.otpSender.isAvailable, google: await this.google.isReady() };
+  async list(): Promise<{ sms: boolean; whatsapp: boolean; google: boolean }> {
+    const [ways, google] = await Promise.all([this.otpSender.ways(), this.google.isReady()]);
+    return { ...ways, google };
   }
 
   async isPossible(): Promise<boolean> {
-    return this.otpSender.isAvailable || this.google.isReady();
+    return Object.values(await this.list()).includes(true);
   }
 }

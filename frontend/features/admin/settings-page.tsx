@@ -106,7 +106,7 @@ const LABELS = new Map([
   ["publishedProduct", "At least one published product (see Products)"],
   ["deliveryCharges", "The charge and minimum order of at least one delivery zone (see Delivery)"],
   ["roadDistances", "Road distances: enter PIN codes (see Delivery), or have a maps provider connected"],
-  ["customerSignIn", "A way for customers to sign in: Google, or an SMS provider (connected by your developer)"],
+  ["customerSignIn", "A way for customers to sign in: Google, WhatsApp or an SMS provider (connected by your developer)"],
 ]);
 
 const KEY = ["admin", "settings"];

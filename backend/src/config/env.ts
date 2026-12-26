@@ -29,7 +29,9 @@ const envSchema = z
     OTP_MAX_PER_ADDRESS: z.coerce.number().int().positive().default(20),
     /** Sign-in codes per hour for everyone together. Each costs money, so this limits what an abuser can make you spend. */
     OTP_MAX_PER_HOUR: z.coerce.number().int().positive().default(300),
-    /** console: print codes and messages in the API log, for development. none: customers cannot sign in. */
+    /** How sign-in codes travel. sms: as SMS_PROVIDER says. whatsapp: with Meta, never by SMS instead. */
+    OTP_PROVIDER: z.enum(['sms', 'whatsapp']).default('sms'),
+    /** console: print codes and messages in the API log, for development. none: no text messages. */
     SMS_PROVIDER: z.enum(['msg91', 'console', 'none']).default('none'),
     MSG91_AUTH_KEY: optional,
     MSG91_OTP_TEMPLATE_ID: optional,
@@ -46,6 +48,11 @@ const envSchema = z
     /** Meta retires versions after about two years. */
     WHATSAPP_API_VERSION: z.string().regex(/^v\d+\.\d+$/).default('v25.0'),
     WHATSAPP_TEMPLATE_LANGUAGE: z.string().regex(/^[a-z]{2}(_[A-Z]{2})?$/).default('en'),
+    /** For sign-in codes only: where Meta says whether the template is approved. */
+    WHATSAPP_BUSINESS_ACCOUNT_ID: optional,
+    /** An approved authentication template with a "copy code" button. */
+    WHATSAPP_OTP_TEMPLATE_NAME: optional,
+    WHATSAPP_OTP_TEMPLATE_LANGUAGE: z.string().regex(/^[a-z]{2}(_[A-Z]{2})?$/).default('en'),
     EMAIL_PROVIDER: z.enum(['resend', 'console', 'none']).default('none'),
     RESEND_API_KEY: optional,
     RESEND_WEBHOOK_SECRET: optional,
@@ -77,6 +84,7 @@ const envSchema = z
       if (env.NODE_ENV === 'production' && env[key] === 'console') ctx.addIssue({ code: 'custom', path: [key], message: 'messages must not be logged in production' });
     }
     const needed = {
+      OTP_PROVIDER: ['whatsapp', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_BUSINESS_ACCOUNT_ID', 'WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_OTP_TEMPLATE_NAME'],
       SMS_PROVIDER: ['msg91', 'MSG91_AUTH_KEY', 'MSG91_OTP_TEMPLATE_ID'],
       WHATSAPP_PROVIDER: ['meta', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_APP_SECRET', 'WHATSAPP_VERIFY_TOKEN'],
       EMAIL_PROVIDER: ['resend', 'RESEND_API_KEY', 'RESEND_WEBHOOK_SECRET', 'EMAIL_FROM'],

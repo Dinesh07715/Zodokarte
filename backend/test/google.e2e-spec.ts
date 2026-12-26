@@ -233,7 +233,7 @@ describe('whether booking can open', () => {
 
   it('Google alone is enough, once everything else is filled in too', async () => {
     await withApp(NO_SMS, async (app, admin) => {
-      expect((await app.agent().get(`${V1}/auth/methods`)).body).toEqual({ sms: false, google: true });
+      expect((await app.agent().get(`${V1}/auth/methods`)).body).toEqual({ sms: false, whatsapp: false, google: true });
       expect((await status(admin)).missingForBooking).not.toContain('customerSignIn');
       expect((await status(admin)).missingForOrdering).not.toContain('customerSignIn');
       await save(admin, { 'payments.cancellationPolicy': null, 'catering.onlineBookingEnabled': false }).expect(200);
@@ -246,7 +246,7 @@ describe('whether booking can open', () => {
 
   it('credentials that Google refuses do not count', async () => {
     await withApp({ ...NO_SMS, GOOGLE_CLIENT_SECRET: 'wrong' }, async (app, admin) => {
-      expect((await app.agent().get(`${V1}/auth/methods`)).body).toEqual({ sms: false, google: false });
+      expect((await app.agent().get(`${V1}/auth/methods`)).body).toEqual({ sms: false, whatsapp: false, google: false });
       expect((await status(admin)).missingForBooking).toContain('customerSignIn');
       await save(admin, { ...REST, 'catering.onlineBookingEnabled': true }).expect(400);
       expect(place(await app.agent().get(`${V1}/auth/google/start?next=/checkout`).expect(302))).toBe(refusedAs('unavailable', '/checkout'));
@@ -256,7 +256,7 @@ describe('whether booking can open', () => {
   it('no answer from Google does not count, until it has once accepted them', async () => {
     answerAsGoogle.mockRejectedValue(new Error('down'));
     await withApp(NO_SMS, async (app) => {
-      expect((await app.agent().get(`${V1}/auth/methods`)).body).toEqual({ sms: false, google: false });
+      expect((await app.agent().get(`${V1}/auth/methods`)).body).toEqual({ sms: false, whatsapp: false, google: false });
       vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 2 * 60_000 });
       try {
         answerAsGoogle.mockImplementation(fake);

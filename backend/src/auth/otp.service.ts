@@ -4,6 +4,7 @@ import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
 import type { User } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { CodeNotSent } from './code-not-sent.js';
 import { OTP_MINUTES, OtpSender, type OtpChannel } from './otp-sender.js';
 
 export const OTP_RULES = {
@@ -13,6 +14,7 @@ export const OTP_RULES = {
   maxPerPhonePerHour: 5,
 };
 
+const refused = (code: string, message: string) => new BadRequestException({ code, message });
 const tooMany = (message: string) => new HttpException({ code: 'TOO_MANY_CODES', message }, HttpStatus.TOO_MANY_REQUESTS);
 
 @Injectable()
@@ -26,7 +28,7 @@ export class OtpService {
   ) {}
 
   async request(phone: string, ipAddress?: string): Promise<OtpChannel> {
-    this.sender.assertAvailable();
+    await this.sender.assertAvailable();
     const code = randomInt(1_000_000).toString().padStart(6, '0');
     const id = await this.prisma.$transaction(async (tx) => {
       // One request at a time per number, so that parallel ones cannot slip past the limits.
@@ -54,14 +56,15 @@ export class OtpService {
     try {
       return await this.sender.send(phone, code);
     } catch (error) {
-      await this.prisma.otpVerification.delete({ where: { id } }); // An unsent code must not use up the limit.
+      // An unsent code must not use up the limit, unless the provider says otherwise.
+      if (!(error instanceof CodeNotSent && error.counts)) await this.prisma.otpVerification.delete({ where: { id } });
       throw error;
     }
   }
 
-  /** Checks the newest code for `phone` and returns the customer, creating the account on first sign-in. */
-  async verify(phone: string, code: string): Promise<User> {
-    const invalid = new BadRequestException({ code: 'CODE_INVALID', message: 'That code is wrong or has expired.' });
+  /** Checks the newest code for `phone` and uses it up. Returning means that whoever sent it has the phone. */
+  async prove(phone: string, code: string): Promise<void> {
+    const invalid = refused('CODE_INVALID', 'That code is wrong. Please check it, or ask for a new one.');
     const latest = await this.prisma.otpVerification.findFirst({ where: { phone, purpose: 'LOGIN' }, orderBy: { createdAt: 'desc' } });
     if (!latest) throw invalid;
 
@@ -71,11 +74,20 @@ export class OtpService {
       where: { ...usable, attempts: { lt: OTP_RULES.maxAttempts } },
       data: { attempts: { increment: 1 } },
     });
-    if (count === 0) throw invalid;
+    if (count === 0) {
+      const { consumedAt, expiresAt } = await this.prisma.otpVerification.findUniqueOrThrow({ where: { id: latest.id } }); // As it is now.
+      if (consumedAt) throw invalid;
+      if (expiresAt <= new Date()) throw refused('CODE_EXPIRED', 'That code has expired. Please ask for a new one.');
+      throw refused('TOO_MANY_TRIES', 'Too many wrong tries. Please ask for a new code.');
+    }
     if (!timingSafeEqual(Buffer.from(latest.codeHash, 'hex'), Buffer.from(this.hash(phone, code), 'hex'))) throw invalid;
     const consumed = await this.prisma.otpVerification.updateMany({ where: usable, data: { consumedAt: new Date() } });
     if (consumed.count === 0) throw invalid;
+  }
 
+  /** Signs in with a code. The account is created the first time. */
+  async verify(phone: string, code: string): Promise<User> {
+    await this.prove(phone, code);
     const user = await this.prisma.user.upsert({
       where: { phone },
       create: { phone, phoneVerifiedAt: new Date(), lastLoginAt: new Date(), profile: { create: {} } },

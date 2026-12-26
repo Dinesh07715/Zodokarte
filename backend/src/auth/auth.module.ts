@@ -5,13 +5,15 @@ import { GoogleController } from './google.controller.js';
 import { GoogleOAuthService } from './google-oauth.service.js';
 import { OtpSender } from './otp-sender.js';
 import { OtpService } from './otp.service.js';
+import { PhoneAccountsService } from './phone-accounts.service.js';
 import { SessionService } from './session.service.js';
 import { SignInMethods } from './sign-in-methods.service.js';
 import { StaffLoginService } from './staff-login.service.js';
+import { WhatsAppOtpService } from './whatsapp-otp.service.js';
 
 @Module({
   controllers: [AuthController, GoogleController],
-  providers: [OtpSender, OtpService, SessionService, StaffLoginService, GoogleOAuthService, GoogleAccountsService, SignInMethods],
+  providers: [WhatsAppOtpService, OtpSender, OtpService, PhoneAccountsService, SessionService, StaffLoginService, GoogleOAuthService, GoogleAccountsService, SignInMethods],
   exports: [SignInMethods, SessionService],
 })
 export class AuthModule {}

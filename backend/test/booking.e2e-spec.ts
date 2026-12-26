@@ -287,7 +287,7 @@ describe('pending configuration', () => {
   });
 
   it('stays closed while customers have no way to sign in', async () => {
-    const available = vi.spyOn(t.app.get(OtpSender), 'isAvailable', 'get').mockReturnValue(false);
+    const available = vi.spyOn(t.app.get(OtpSender), 'ways').mockResolvedValue({ sms: false, whatsapp: false });
     expect((await t.agent().get('/api/v1/bookings/window')).body).toMatchObject({ isOpen: false });
     expect(refused(await book({}, 409))).toBe('BOOKING_CLOSED');
     available.mockRestore();
