@@ -89,17 +89,27 @@ export function simplify(input: string): string | null {
 }
 
 const ENOUGH = 3;
+/** How many of the typed words a suggestion contains. */
+const matching = (words: string[], { title, detail }: GeoapifySuggestion) => words.filter((word) => `${title} ${detail}`.toLowerCase().includes(word)).length;
 const SHOWN = 6;
 
 /** All of India. Whether we deliver there is a separate question, which only our API answers. */
 async function search(input: string, signal: AbortSignal): Promise<GeoapifySuggestion[]> {
   const everywhere = { limit: String(SHOWN), filter: "countrycode:in", bias: `proximity:${HYDERABAD.longitude},${HYDERABAD.latitude}` };
   const found = await ask("autocomplete", { text: input, ...everywhere }, signal);
-  if (found.length < ENOUGH && input.length > 5) {
-    // Autocompletion guesses at unfinished words. The full search reads whole addresses, in any order.
+  const words = input.toLowerCase().split(/[\s,]+/).filter((word) => word.length > 2);
+  const hasMatch = found.some((suggestion) => matching(words, suggestion) === words.length);
+  if (input.length > 5 && (found.length < ENOUGH || !hasMatch)) {
+    // Autocompletion guesses at unfinished words. The full search reads whole addresses, in any order,
+    // and "amenity" looks for hostels, shops and offices by name, which streets otherwise crowd out.
     const simpler = simplify(input);
-    const more = await Promise.allSettled([ask("search", { text: input, ...everywhere }, signal), ...(simpler ? [ask("autocomplete", { text: simpler, ...everywhere }, signal)] : [])]);
+    const more = await Promise.allSettled([
+      ask("search", { text: input, ...everywhere }, signal),
+      ask("autocomplete", { text: input, type: "amenity", ...everywhere }, signal),
+      ...(simpler ? [ask("autocomplete", { text: simpler, ...everywhere }, signal)] : []),
+    ]);
     found.push(...more.flatMap((answered) => (answered.status === "fulfilled" ? answered.value : [])));
+    found.sort((a, b) => matching(words, b) - matching(words, a));
   }
   return found.filter(({ title, detail }, i) => found.findIndex((f) => f.title === title && f.detail === detail) === i).slice(0, SHOWN);
 }
