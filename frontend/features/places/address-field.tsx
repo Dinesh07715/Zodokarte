@@ -21,8 +21,11 @@ export function AddressField({ onChoose, ...field }: AddressFieldProps) {
   return hasGeoapify && !data?.isAvailable ? <SuggestingField onChoose={onChoose} {...field} /> : <TextField {...field} />;
 }
 
-/** "Flat 402", "H.No 1-2-3/4", "#12", "12/A" or "3rd floor", but not "Sector 62", "Road No 12", "8th Main" or a PIN code. */
-const HOUSE = /^(?:#|(?:flat|house|door|plot|villa|apartment|apt|unit|shop|room|office|block|tower|wing|floor|no|[hd]\s?\.?\s?no)\b|\d+(?:st|nd|rd|th) floor|\d+(?!\d|st\b|nd\b|rd\b|th\b))/i;
+/**
+ * "Flat 402", "H.No 1-2-3/4", "#12", "12/A" or "3rd floor": nothing but numbers and the words for them.
+ * Not "Sector 62", "8th Main" or a PIN code, and not "3 Star Hostel" or "No 1 Boys Hostel", which are names to look up.
+ */
+const HOUSE = /^(?=.*\d)(?:\s*(?:flat|house|door|plot|villa|apartment|apt|unit|shop|room|office|block|tower|wing|floor|no|[hd]\s?\.?\s?no|\d+(?:st|nd|rd|th)(?=\s+floor)|#?[a-z]?-?\d[\d/-]*[a-z]?|[a-z])\b[.:,-]*)+$/i;
 
 /** "Flat 402, Test Towers": maps know the building and not the flat, so only the rest is looked up. */
 function splitHouse(text: string) {

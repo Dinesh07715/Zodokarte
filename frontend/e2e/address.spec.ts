@@ -264,6 +264,21 @@ test.describe("suggestions from Geoapify, in the address field itself", () => {
     await page.getByRole("button", { name: "Yes, cancel it" }).click();
   });
 
+  test("a hostel is looked up by its whole name, also when streets come first", async ({ page }) => {
+    const { searches } = await simulateGeoapify(page);
+    const hostel = { ...base, place_id: "g6", name: "3 Star Boys Hostel", street: "Test Road", postcode: "500001", result_type: "amenity" };
+    await page.route("https://api.geoapify.com/v1/geocode/**", (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      searches.push(query);
+      return route.fulfill({ json: { results: query.get("type") === "amenity" ? [hostel] : results } });
+    });
+    await page.goto("/catering/book");
+    await field(page).fill("3 Star Boys Hostel, Hyderabad");
+    await expect(page.getByRole("option", { name: /3 Star Boys Hostel/ })).toBeVisible();
+    await expect(page.getByRole("listbox", { name: "Matching addresses" }).getByRole("option").first()).toContainText("3 Star Boys Hostel");
+    expect(searches[0]!.get("text")).toBe("3 star boys hostel, hyderabad");
+  });
+
   test("a PIN code anywhere in India is found, and whether we deliver there is said apart from that", async ({ page }) => {
     await simulateGeoapify(page);
     await page.goto("/catering/book");
