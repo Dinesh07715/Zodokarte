@@ -89,7 +89,7 @@ Next.js keeps earlier pages alive in the background. A page that redirects visit
 
 `src/health/` holds what keeps the system healthy: readiness for the hosting service, `work-monitor.service.ts` (finds work that has waited over 30 minutes, for an uptime monitor) and `housekeeping.service.ts` (hourly, deletes expired codes, sessions and visitors' carts). `ops/` has the backup and restore scripts. Security is described in [security.md](security.md).
 
-The website's Content-Security-Policy is in `frontend/next.config.ts`. A new outside service needs its address there, or the browser blocks it.
+The website's Content-Security-Policy is in `frontend/next.config.ts`. A new outside service needs its address there, or the browser blocks it. Address suggestions at booking and checkout go from the browser straight to Geoapify.
 
 ## Design system
 

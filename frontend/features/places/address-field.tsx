@@ -1,0 +1,104 @@
+"use client";
+
+import { useId, useState, type ChangeEvent, type ComponentProps, type FocusEvent, type KeyboardEvent } from "react";
+import { TextField } from "@/components/form";
+import { MIN_LETTERS, usePlacesStatus, type Place } from "./api";
+import { hasGeoapify, useGeoapify, type GeoapifySuggestion } from "./geoapify";
+import { nextActive, SuggestionList } from "./suggestion-list";
+
+interface AddressFieldProps extends ComponentProps<typeof TextField> {
+  /** `house` is what the customer had typed before the street, such as "Flat 402". */
+  onChoose: (place: Place, house: string) => void;
+}
+
+/**
+ * The address field of a form, which suggests real addresses while typing. Suggestions only help:
+ * without a key, an answer or a match it is the plain field it looks like.
+ */
+export function AddressField({ onChoose, ...field }: AddressFieldProps) {
+  // Where the API has a maps provider, the form has a search box for it above this field.
+  const { data } = usePlacesStatus(false);
+  return hasGeoapify && !data?.isAvailable ? <SuggestingField onChoose={onChoose} {...field} /> : <TextField {...field} />;
+}
+
+/** "Flat 402, Test Towers": maps know the building and not the flat, so only the rest is looked up. */
+function splitHouse(text: string) {
+  const [, house, rest] = /^([^,]*\d[^,]*),\s*(.{3,})$/.exec(text) ?? [];
+  return house && rest ? { house: house.trim(), street: rest } : { house: "", street: text };
+}
+
+function SuggestingField({ onChoose, className = "", hint, onChange, onBlur, ...field }: AddressFieldProps) {
+  const id = useId();
+  const [text, setText] = useState("");
+  const [isOpen, setIsOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const [chosen, setChosen] = useState<Place | null>(null);
+  const { house, street } = splitHouse(text);
+  // Adding a flat number in front of the chosen address is no new search.
+  const isSearching = isOpen && street.trim().length >= MIN_LETTERS && street.trim() !== chosen?.addressLine;
+  const query = useGeoapify(street, isSearching);
+  const options = isSearching ? (query.data ?? []) : [];
+
+  const pick = ({ place }: GeoapifySuggestion) => {
+    setIsOpen(false);
+    setActive(-1);
+    setChosen(place);
+    onChoose(place, place.addressLine.split(", ").includes(house) ? "" : house);
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "Escape") return setIsOpen(false);
+    if (options.length === 0) return;
+    const option = options[active];
+    if (event.key === "Enter" && option) {
+      event.preventDefault();
+      pick(option);
+    }
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    setActive(nextActive(event.key, active, options.length));
+  };
+
+  let message = hint;
+  if (isSearching && query.isFetching) message = "Looking for addresses…";
+  else if (isSearching && query.isError) message = "Address suggestions are not available right now. Please type your address.";
+  else if (options.length > 0) message = `${options.length} ${options.length === 1 ? "address" : "addresses"} found.`;
+  else if (isSearching && query.data) message = "No match. Try fewer words, or type your full address.";
+  else if (!isOpen && chosen?.pincode) message = "Please check the address, and add your house or flat number.";
+
+  return (
+    <div className={`relative ${className}`}>
+      <TextField
+        {...field}
+        hint={<span role="status">{message}</span>}
+        role="combobox"
+        // The browser's own list would cover ours.
+        autoComplete="off"
+        aria-autocomplete="list"
+        aria-expanded={options.length > 0}
+        aria-controls={`${id}-list`}
+        aria-activedescendant={options[active] ? `${id}-${active}` : undefined}
+        onChange={(event: ChangeEvent<HTMLInputElement>) => {
+          setText(event.target.value);
+          setIsOpen(true);
+          setActive(-1);
+          onChange?.(event);
+        }}
+        onBlur={(event: FocusEvent<HTMLInputElement>) => {
+          setIsOpen(false);
+          onBlur?.(event);
+        }}
+        onKeyDown={onKeyDown}
+      />
+      <SuggestionList
+        id={id}
+        options={options.map((option) => ({ key: option.id, title: option.title, detail: option.detail, choose: () => pick(option) }))}
+        active={active}
+        credit={
+          <>
+            Powered by <a href="https://www.geoapify.com/" target="_blank" rel="noreferrer" className="underline">Geoapify</a>, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">OpenStreetMap</a> contributors
+          </>
+        }
+      />
+    </div>
+  );
+}

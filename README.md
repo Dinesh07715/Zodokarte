@@ -59,6 +59,8 @@ Website tests: `npx playwright install chromium` once, then `npm run build && np
 
 The Google sign-in tests also need the API started with a stand-in for Google: `GOOGLE_CLIENT_ID=1-test.apps.googleusercontent.com GOOGLE_CLIENT_SECRET=test-google-secret node --import ./test/fake-google-preload.js dist/main.js` in `backend/`.
 
+The Geoapify tests need the website built and tested with any `NEXT_PUBLIC_GEOAPIFY_API_KEY`, such as `test`.
+
 Backend tests: `npm test` (unit) and `npm run test:e2e` (API and database). The second needs a database whose name ends in `_test`:
 
 ```bash

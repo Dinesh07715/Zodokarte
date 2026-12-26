@@ -116,3 +116,107 @@ test("when suggestions fail, the address can still be typed", async ({ page }) =
   await page.getByRole("button", { name: "Save address" }).click();
   await expect(page.getByRole("heading", { name: "5 Test Street" })).toBeVisible();
 });
+
+test.describe("suggestions from Geoapify, in the address field itself", () => {
+  test.skip(!process.env.NEXT_PUBLIC_GEOAPIFY_API_KEY, "Build and test with any NEXT_PUBLIC_GEOAPIFY_API_KEY; Geoapify is simulated");
+
+  /** In the shape of Geoapify's documentation; the addresses are made up. */
+  const base = { place_id: "g1", lat: 17.4951, lon: 78.3254, country: "India", country_code: "in", state: "Telangana", city: "Hyderabad", result_type: "building" };
+  const results = [
+    { ...base, name: "Test Towers", street: "Test Road", suburb: "Test Nagar", postcode: "500001" },
+    { ...base, place_id: "g2", lat: 17.9689, lon: 79.5941, street: "Test Road", city: "Warangal", postcode: "506002", result_type: "street" },
+    { ...base, place_id: "g3", name: "Test Lane", postcode: undefined, result_type: "street" },
+    { ...base, place_id: "g4", name: "Telangana", city: undefined, result_type: "state" },
+  ];
+  async function simulateGeoapify(page: Page, status = 200) {
+    const searches: URLSearchParams[] = [];
+    await page.route("https://api.geoapify.com/**", (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      searches.push(query);
+      if (status !== 200) return route.fulfill({ status, json: { statusCode: status, error: "Unauthorized", message: "Invalid apiKey" } });
+      return route.fulfill({ json: { results: query.get("text")!.startsWith("test") ? results : [], query: {} } });
+    });
+    return searches;
+  }
+  const field = (page: Page) => page.getByRole("combobox", { name: "Address", exact: true });
+
+  test("a visitor books with a suggested address, and its point on the map is sent", async ({ page, isMobile }) => {
+    const searches = await simulateGeoapify(page);
+    await page.goto("/catering/book?menu=festive-veg-spread");
+    await page.getByLabel("Number of guests").fill("20");
+    await page.getByLabel("Event type").selectOption("Birthday");
+    for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Next month" }).click();
+    const dates = page.getByRole("group", { name: /20\d\d/ }).getByRole("button", { disabled: false });
+    await (isMobile ? dates.first() : dates.last()).click();
+    await field(page).pressSequentially("Flat 402, test tow", { delay: 30 });
+    const found = page.getByRole("listbox", { name: "Matching addresses" }).getByRole("option");
+    await expect(found).toHaveCount(3); // Not the whole state.
+    expect(Object.fromEntries(searches.at(-1)!)).toMatchObject({ text: "test tow", filter: "countrycode:in", format: "json" });
+    await expect(page.getByText("Powered by Geoapify")).toBeVisible();
+    await expectAccessible(page);
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(found).toHaveCount(0);
+    await expect(field(page)).toHaveValue("Flat 402, Test Towers, Test Road, Test Nagar");
+    await expect(page.getByLabel("City")).toHaveValue("Hyderabad");
+    await expect(page.getByLabel("State (optional)")).toHaveValue("Telangana");
+    await expect(page.getByLabel("PIN code")).toHaveValue("500001");
+
+    // Another flat is still the same building.
+    const before = searches.length;
+    await field(page).fill("Flat 7, Test Towers, Test Road, Test Nagar");
+    await page.waitForTimeout(500);
+    expect(searches).toHaveLength(before);
+    await page.getByLabel("Name").fill("Browser Test");
+    await page.getByLabel("Mobile number").fill(newPhone());
+    await page.getByRole("button", { name: "Check availability" }).click();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await enterCode(page, newPhone());
+    await page.getByLabel("I accept the cancellation policy").check();
+    const [sent] = await Promise.all([page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/v1/bookings")), page.getByRole("button", { name: "Confirm booking" }).click()]);
+    expect(sent.postDataJSON()).toMatchObject({ venue: { addressLine: "Flat 7, Test Towers, Test Road, Test Nagar", pincode: "500001", latitude: 17.4951, longitude: 78.3254 } });
+    await expect(page.getByRole("heading", { name: "We have your request" })).toBeVisible();
+    await page.getByRole("button", { name: "Cancel request" }).click();
+    await page.getByRole("button", { name: "Yes, cancel it" }).click();
+  });
+
+  test("at checkout a suggestion moves the delivery, and one without a PIN code does not", async ({ page }) => {
+    await simulateGeoapify(page);
+    await page.goto("/snacks/sample-dry-mixture");
+    await page.getByLabel("Quantity").fill("2");
+    await page.getByRole("button", { name: "Add to cart" }).click();
+    await expect(page.getByText("Added to your cart.")).toBeVisible();
+    await page.goto("/cart");
+    await page.getByLabel("Delivery PIN code").fill("500001");
+    await page.getByRole("button", { name: "Check" }).click();
+    await page.getByRole("link", { name: "Continue to checkout" }).click();
+    await enterCode(page, newPhone());
+    await field(page).fill("test road");
+    await page.getByRole("option", { name: /Test Lane/ }).click();
+    await expect(page.getByText("We do not know the PIN code of that address.")).toBeVisible();
+    await expect(page.getByRole("strong").filter({ hasText: "500001" })).toBeVisible();
+    await field(page).fill("7, test road");
+    await page.getByRole("option", { name: /Warangal/ }).click();
+    await expect(field(page)).toHaveValue("7, Test Road");
+    await expect(page.getByRole("strong").filter({ hasText: "506002" })).toBeVisible();
+    await page.getByLabel("Name").fill("Browser Test");
+    await page.getByLabel("I accept the cancellation policy").check();
+    const [sent] = await Promise.all([page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/v1/orders")), page.getByRole("button", { name: /^Place order for/ }).click()]);
+    expect(sent.postDataJSON()).toMatchObject({ address: { addressLine: "7, Test Road", pincode: "506002", latitude: 17.9689, longitude: 79.5941 } });
+    await expect(page.getByText("7, Test Road, Warangal, Telangana 506002")).toBeVisible();
+  });
+
+  test("without a match or with a refused key, the address is typed as before", async ({ page }) => {
+    await simulateGeoapify(page);
+    await page.goto("/catering/book");
+    await field(page).fill("nowhere");
+    await expect(page.getByText("No match.")).toBeVisible();
+    await page.unroute("https://api.geoapify.com/**");
+    await simulateGeoapify(page, 401);
+    await field(page).fill("5 other street");
+    await expect(page.getByText("Address suggestions are not available right now.")).toBeVisible();
+    await expect(field(page)).toHaveValue("5 other street");
+    await page.getByLabel("City").focus();
+    await expect(page.getByText("House or flat, building, street and area")).toBeVisible();
+  });
+});

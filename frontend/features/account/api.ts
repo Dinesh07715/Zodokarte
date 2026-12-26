@@ -15,6 +15,8 @@ const address = z.object({
   state: z.string().optional(),
   pincode: z.string(),
   placeId: z.string().optional(),
+  latitude: z.number().optional(),
+  longitude: z.number().optional(),
   isDefault: z.boolean(),
 });
 export type Address = z.output<typeof address>;

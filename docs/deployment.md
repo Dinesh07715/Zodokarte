@@ -53,6 +53,8 @@ Do each on staging first. The API names any missing variable and does not start.
 
 The API asks Google whether it accepts the id and secret, at the start and then every hour. `/api/v1/auth/methods` shows the answer; if it is `false`, the log says why. That check cannot see a wrong redirect URI, which Google shows as `redirect_uri_mismatch`. **Sign in once yourself before opening booking.** Vercel previews have other addresses, so Google sign-in works on the main address only.
 
+**Address suggestions (Geoapify, free plan):** set `NEXT_PUBLIC_GEOAPIFY_API_KEY` on the website and redeploy it, because the key is built into the pages. Every visitor can see it, so open the key at Geoapify and enter the website's address under Allowed origins. Without a key, or when Geoapify refuses it, addresses are typed by hand. Deploy the API first: an older one refuses the coordinates that the website now sends. Suggestions do not set delivery distances; those still come from the PIN code.
+
 **Photographs (Cloudinary):** set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET`. Then upload one under Admin, Menus, and check that it appears on the website. Not tried with a real account yet.
 
 Also set `WEBSITE_URL`, which messages link to.

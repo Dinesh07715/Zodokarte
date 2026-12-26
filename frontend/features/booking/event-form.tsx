@@ -9,6 +9,7 @@ import { Button, Checkbox, ErrorNotice, Loading, Select, TextArea, TextField } f
 import { useAddressChoice } from "@/features/account/address-choice";
 import { addressFields, localPhone, useAddresses, type Address } from "@/features/account/api";
 import { useSession } from "@/features/auth/api";
+import { AddressField } from "@/features/places/address-field";
 import { useChosenPlace } from "@/features/places/use-chosen-place";
 import { request } from "@/lib/browser-api";
 import { contactFields, optionalText, pincodeText } from "@/lib/fields";
@@ -60,7 +61,7 @@ type Payload = ReturnType<typeof toPayload>;
 export interface CheckedEvent {
   /** As typed, to fill the form again when the customer comes back to it. */
   typed: Input;
-  payload: Payload & { venue: Payload["venue"] & { placeId?: string } };
+  payload: Payload & { venue: Payload["venue"] & { placeId?: string; latitude?: number; longitude?: number } };
   isDeliveryChecked: boolean;
 }
 
@@ -196,7 +197,7 @@ function Fields({ rules, today, event, onAvailable, user, addresses }: EventForm
         <legend className="mb-3 font-display text-2xl text-green">Where to deliver</legend>
         {choice.picker}
         {user && place.search}
-        <TextField className="sm:col-span-2" label="Address" hint="House or flat, building, street and area" autoComplete="street-address" error={errors.addressLine?.message} {...register("addressLine")} />
+        <AddressField onChoose={place.choose} className="sm:col-span-2" label="Address" hint="House or flat, building, street and area" autoComplete="street-address" error={errors.addressLine?.message} {...register("addressLine")} />
         <TextField label="Landmark (optional)" error={errors.landmark?.message} {...register("landmark")} />
         <TextField label="City" autoComplete="address-level2" error={errors.city?.message} {...register("city")} />
         <TextField label="State (optional)" autoComplete="address-level1" error={errors.state?.message} {...register("state")} />
