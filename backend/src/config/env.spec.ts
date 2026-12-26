@@ -67,6 +67,15 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ ...base, ...razorpay, ...google, NODE_ENV: 'production', CORS_ORIGINS: 'http://example.com' })).toThrow(/https/);
   });
 
+  it('uses the MSG91 widget only when everything for it is there, without turning on other SMS', () => {
+    const widget = { OTP_PROVIDER: 'msg91_widget', MSG91_WIDGET_ID: 'widget', MSG91_WIDGET_TOKEN: 'hidden-token', MSG91_AUTH_KEY: 'key' };
+    expect(parseEnv({ ...base, ...razorpay, ...widget, NODE_ENV: 'production' })).toMatchObject({ OTP_PROVIDER: 'msg91_widget', SMS_PROVIDER: 'none' });
+    for (const key of Object.keys(widget).slice(1)) expect(() => parseEnv({ ...base, ...widget, [key]: '' })).toThrow(new RegExp(`${key}: required when OTP_PROVIDER=msg91_widget`));
+    const copied = () => parseEnv({ ...base, ...widget, MSG91_WIDGET_TOKEN: 'hidden-token\n' });
+    expect(copied).toThrow(/MSG91_WIDGET_TOKEN: must not contain spaces/);
+    expect(copied).not.toThrow(/hidden-token/);
+  });
+
   it('sends codes by WhatsApp only when everything for it is there, without turning on other WhatsApp messages', () => {
     const whatsapp = { OTP_PROVIDER: 'whatsapp', WHATSAPP_PHONE_NUMBER_ID: '1', WHATSAPP_BUSINESS_ACCOUNT_ID: '2', WHATSAPP_ACCESS_TOKEN: 'token', WHATSAPP_OTP_TEMPLATE_NAME: 'login_code' };
     expect(parseEnv(base).OTP_PROVIDER).toBe('sms');

@@ -97,6 +97,8 @@ The website's Content-Security-Policy is in `frontend/next.config.ts`. A new out
 - A customer without a mobile number proves one before their first booking or order (`PHONE_NEEDED`), but only while codes can be sent. Without a provider, the number typed for that booking or order has to do.
 - If that number already has an account and theirs was never used, the two become one: they continue in the older account, with their cart, and Google opens it from then on. Both were proven by then. Two accounts that were both used are never joined automatically.
 
+**Codes from MSG91's widget** (`msg91-widget.service.ts`): the browser sends us the number and later the code, and never MSG91's verdict. The API has MSG91 check the code, then exchanges the access token it returns, with the secret auth key, for the number it was given for. Only the same number signs in, and MSG91 accepts each token once. `otp_verifications` keeps MSG91's request id in place of a hash, so our limits, expiry and count of tries work the same for every provider.
+
 **Address search and pin** (`frontend/features/places`), the same for bookings, checkout and saved addresses:
 - The search covers all of India. No place is preferred until the customer's device has said where it is, and then only in the order of the results.
 - The first results show at once. Where they do not contain every typed word, a full search and one for named places (hostels, shops) follow.

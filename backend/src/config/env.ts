@@ -29,12 +29,15 @@ const envSchema = z
     OTP_MAX_PER_ADDRESS: z.coerce.number().int().positive().default(20),
     /** Sign-in codes per hour for everyone together. Each costs money, so this limits what an abuser can make you spend. */
     OTP_MAX_PER_HOUR: z.coerce.number().int().positive().default(300),
-    /** How sign-in codes travel. sms: as SMS_PROVIDER says. whatsapp: with Meta, never by SMS instead. */
-    OTP_PROVIDER: z.enum(['sms', 'whatsapp']).default('sms'),
+    /** How sign-in codes travel. sms: as SMS_PROVIDER says. msg91_widget: MSG91 makes, sends and checks them. whatsapp: with Meta, never by SMS instead. */
+    OTP_PROVIDER: z.enum(['sms', 'msg91_widget', 'whatsapp']).default('sms'),
     /** console: print codes and messages in the API log, for development. none: no text messages. */
     SMS_PROVIDER: z.enum(['msg91', 'console', 'none']).default('none'),
     MSG91_AUTH_KEY: optional,
     MSG91_OTP_TEMPLATE_ID: optional,
+    MSG91_WIDGET_ID: optional,
+    /** From the widget's Tokens section. Stays on this server, like the auth key. */
+    MSG91_WIDGET_TOKEN: optional,
     /** Both or none. With them customers can sign in with Google; see docs/deployment.md. */
     GOOGLE_CLIENT_ID: optional,
     GOOGLE_CLIENT_SECRET: optional,
@@ -83,15 +86,22 @@ const envSchema = z
     for (const key of ['WHATSAPP_PROVIDER', 'EMAIL_PROVIDER'] as const) {
       if (env.NODE_ENV === 'production' && env[key] === 'console') ctx.addIssue({ code: 'custom', path: [key], message: 'messages must not be logged in production' });
     }
-    const needed = {
-      OTP_PROVIDER: ['whatsapp', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_BUSINESS_ACCOUNT_ID', 'WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_OTP_TEMPLATE_NAME'],
-      SMS_PROVIDER: ['msg91', 'MSG91_AUTH_KEY', 'MSG91_OTP_TEMPLATE_ID'],
-      WHATSAPP_PROVIDER: ['meta', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_APP_SECRET', 'WHATSAPP_VERIFY_TOKEN'],
-      EMAIL_PROVIDER: ['resend', 'RESEND_API_KEY', 'RESEND_WEBHOOK_SECRET', 'EMAIL_FROM'],
-    } as const;
-    for (const [setting, [provider, ...keys]] of Object.entries(needed)) {
-      if (env[setting as keyof typeof needed] !== provider) continue;
+    const needed = [
+      ['OTP_PROVIDER', 'msg91_widget', 'MSG91_WIDGET_ID', 'MSG91_WIDGET_TOKEN', 'MSG91_AUTH_KEY'],
+      ['OTP_PROVIDER', 'whatsapp', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_BUSINESS_ACCOUNT_ID', 'WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_OTP_TEMPLATE_NAME'],
+      ['SMS_PROVIDER', 'msg91', 'MSG91_AUTH_KEY', 'MSG91_OTP_TEMPLATE_ID'],
+      ['WHATSAPP_PROVIDER', 'meta', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_APP_SECRET', 'WHATSAPP_VERIFY_TOKEN'],
+      ['EMAIL_PROVIDER', 'resend', 'RESEND_API_KEY', 'RESEND_WEBHOOK_SECRET', 'EMAIL_FROM'],
+    ] as const;
+    for (const [setting, provider, ...keys] of needed) {
+      if (env[setting] !== provider) continue;
       for (const key of keys) if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: `required when ${setting}=${provider}` });
+    }
+    if (env.OTP_PROVIDER === 'msg91_widget') {
+      // A copied space or line break would make MSG91 refuse everything. The value itself is never shown.
+      for (const key of ['MSG91_WIDGET_ID', 'MSG91_WIDGET_TOKEN', 'MSG91_AUTH_KEY'] as const) {
+        if (/\s/.test(env[key] ?? '')) ctx.addIssue({ code: 'custom', path: [key], message: 'must not contain spaces or line breaks' });
+      }
     }
     if (env.GOOGLE_CLIENT_ID || env.GOOGLE_CLIENT_SECRET) {
       const issue = (key: string, message: string) => ctx.addIssue({ code: 'custom', path: [key], message });

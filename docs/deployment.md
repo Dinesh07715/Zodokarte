@@ -56,6 +56,15 @@ Meta reports later if a message was not delivered. To see that in the log, also 
 
 **SMS (MSG91):** complete DLT registration, have an OTP template approved, then set `SMS_PROVIDER=msg91`, `MSG91_AUTH_KEY` and `MSG91_OTP_TEMPLATE_ID`. Not needed when Google or WhatsApp sign-in works. Codes go by SMS only with `OTP_PROVIDER=sms`. From then on the sign-in page offers the mobile number too, and customers who came with Google verify a number before their first booking or order. Each code costs money; `OTP_MAX_PER_HOUR` limits how many are sent.
 
+**Sign-in codes with an MSG91 OTP Widget:** MSG91 makes, sends and checks the code. The API talks to MSG91; the website never does, so it needs no variable and must not get any of these values.
+
+1. In MSG91, under OTP, open the widget and set: mobile numbers, channel SMS with a DLT-approved template, **OTP length 6**, expiry 5 minutes, **captcha validation off, invisible OTP off** (MSG91 supports neither with its server API), enabled. Our own limits on sending replace the captcha.
+2. Copy the widget's id, and a token from its Tokens section ("Token Auth").
+3. Under Authkey, copy or make an auth key. Its IP security must know every outbound address of the API (Render: Connect, Outbound), or be off for this key; otherwise MSG91 refuses with code 418. Turned off, anybody who gets the key can use it, so keep it on the API only.
+4. On the API set `MSG91_WIDGET_ID`, `MSG91_WIDGET_TOKEN`, `MSG91_AUTH_KEY` and, last, `OTP_PROVIDER=msg91_widget`. `SMS_PROVIDER` may stay `none`. If one is missing, the API does not start and says which.
+
+The API asks MSG91 whether the token, key and widget settings are good, at the start and then every hour, without sending anything. `/api/v1/auth/methods` shows the answer as `sms`; if it is `false`, the log says what to change. To turn it off, set `OTP_PROVIDER=sms`. Then sign in once with a real phone.
+
 **Sign-in with Google (free):** customers need this or SMS before booking or ordering can open. In [Google Cloud](https://console.cloud.google.com):
 
 1. Create a project. Under Google Auth Platform, fill in the branding (name, support email, website, privacy policy) with audience **External**. Only `openid`, `email` and `profile` are asked for, so no scopes need Google's review.
