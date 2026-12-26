@@ -3,16 +3,9 @@
 import { ErrorNotice } from "@/components/form";
 import { useDue } from "@/features/payments/api";
 import { PaymentPanel } from "@/features/payments/payment-panel";
+import { paymentStatus } from "@/features/payments/payment-state";
 import { rupees } from "@/lib/format";
 import type { Booking } from "./api";
-
-function paymentStatus({ status, amountPaid, balanceAmount, price }: Booking): string {
-  const paid = Number(amountPaid);
-  if (paid === 0) return status === "CANCELLED" ? "Nothing to pay" : "Not paid yet";
-  if (status === "CANCELLED") return "Paid before the cancellation";
-  if (Number(balanceAmount) <= 0) return "Paid in full";
-  return paid >= Number(price.advanceAmount) ? "Advance paid" : "Partly paid";
-}
 
 /** All that concerns money, whether or not something is due. Every amount comes from the API. */
 export function BookingPayment({ booking, queryKey }: { booking: Booking; queryKey: unknown[] }) {
@@ -20,7 +13,7 @@ export function BookingPayment({ booking, queryKey }: { booking: Booking; queryK
   const isCancelled = booking.status === "CANCELLED";
   const rows = [
     ["Booking number", booking.bookingNumber],
-    ["Payment status", paymentStatus(booking)],
+    ["Payment status", paymentStatus({ ...booking, advanceAmount: booking.price.advanceAmount, isCancelled })],
     ["Booking total", rupees(booking.totalAmount)],
     ["Advance", rupees(booking.price.advanceAmount)],
     ["Paid so far", rupees(booking.amountPaid)],

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
+import { chooseTimes, fillCheckout } from "./forms";
 import { canSignIn, enterCode, newPhone } from "./sign-in";
 
 /** Needs the API started with its stand-in for Google; see "Checks" in the root README. */
@@ -38,8 +39,8 @@ test("a customer signs in with Google in the middle of a booking, and nothing th
   await page.route("**/api/v1/auth/methods", (route) => route.fulfill({ json: { sms: false, google: true } }));
   await page.goto("/catering/book?menu=festive-veg-spread");
   await page.getByLabel("Number of guests").fill("20");
-  await page.getByLabel("Event type").selectOption("Birthday");
   await page.getByLabel("Meal").selectOption("Dinner");
+  await chooseTimes(page, "Dinner");
   for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Next month" }).click();
   const dates = page.getByRole("group", { name: /20\d\d/ }).getByRole("button", { disabled: false });
   await expect(dates.first()).toBeVisible();
@@ -48,7 +49,7 @@ test("a customer signs in with Google in the middle of a booking, and nothing th
   const phone = newPhone();
   await page.getByLabel("Mobile number").fill(phone);
   await page.getByLabel("Address", { exact: true }).fill("7 Test Street");
-  await page.getByLabel("PIN code").fill("500050");
+  await page.getByLabel("PIN code", { exact: true }).fill("500050");
   await page.getByRole("button", { name: "Check availability" }).click();
   await page.getByRole("button", { name: "Continue" }).click();
 
@@ -61,7 +62,7 @@ test("a customer signs in with Google in the middle of a booking, and nothing th
 
   await expect(page).toHaveURL(/\/catering\/book$/);
   const summary = page.getByRole("region", { name: "Order summary" });
-  for (const text of ["Birthday", "7 Test Street, Hyderabad 500050", "₹4,800"]) await expect(summary.getByText(text).first()).toBeVisible();
+  for (const text of ["7:00 pm", "7 Test Street, Hyderabad 500050", "₹4,800"]) await expect(summary.getByText(text).first()).toBeVisible();
   await page.getByLabel("I accept the cancellation policy").check();
   await page.getByRole("button", { name: "Confirm booking" }).click();
   await expect(page.getByRole("heading", { name: "We have your request" })).toBeVisible();
@@ -77,6 +78,34 @@ test("a customer signs in with Google in the middle of a booking, and nothing th
   // The next booking starts from the beginning.
   await page.goto("/catering/book");
   await expect(page.getByLabel("Number of guests")).toHaveValue("");
+});
+
+test("a visitor fills in the checkout, signs in with Google, and finds everything there again", async ({ page }) => {
+  await standInForGoogle(page, newPerson());
+  await page.route("**/api/v1/auth/methods", (route) => route.fulfill({ json: { sms: false, google: true } }));
+  await page.goto("/snacks/sample-dry-mixture");
+  await page.getByLabel("Quantity").fill("2");
+  await page.getByRole("button", { name: "Add to cart" }).click();
+  await expect(page.getByText("Added to your cart.")).toBeVisible();
+  await page.goto("/cart");
+  await page.getByLabel("Delivery PIN code").fill("500001");
+  await page.getByRole("button", { name: "Check" }).click();
+  await page.getByRole("link", { name: "Continue to checkout" }).click();
+  await fillCheckout(page, newPhone());
+  await page.getByLabel("Delivery instructions (optional)").fill("Ring twice");
+  await page.getByRole("button", { name: /^Place order for/ }).click();
+  await page.getByRole("link", { name: "Continue with Google" }).click();
+  await page.getByRole("link", { name: "Agree" }).click();
+  await expect(page).toHaveURL(/\/checkout$/);
+  await expect(page.getByLabel("Address", { exact: true })).toHaveValue("1 Test Street");
+  await expect(page.getByLabel("PIN code", { exact: true })).toHaveValue("500001");
+  await expect(page.getByLabel("Delivery instructions (optional)")).toHaveValue("Ring twice");
+  await expect(page.getByRole("banner").getByRole("link", { name: "Cart, 2 packs" })).toBeVisible();
+  await page.getByRole("button", { name: "Place order for ₹280" }).click();
+  await expect(page.getByRole("heading", { name: "We have your order" })).toBeVisible();
+  await expect(page.getByText("Ring twice")).toBeVisible();
+  await page.getByRole("button", { name: "Cancel order" }).click();
+  await page.getByRole("button", { name: "Yes, cancel it" }).click();
 });
 
 test("cancelling at Google explains itself, and the page asked for opens afterwards", async ({ page }) => {

@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { Loading } from "@/components/form";
 import { PageHeader } from "@/components/section";
 import { BookingEntry } from "@/features/booking/booking-entry";
-import { getMenus } from "@/features/catering/api";
+import { byCourse, getMenus } from "@/features/catering/api";
 import { ContactButtons } from "@/features/contact/contact-buttons";
 import { getSettings } from "@/features/settings/api";
 import { pageMetadata, UNLISTED } from "@/lib/metadata";
@@ -28,7 +28,7 @@ export default async function BookPage() {
               pricePerPerson,
               minGuests: Math.max(minGuests, settings.minGuests),
               maxGuests,
-              dishes: dishes.map((d) => d.name),
+              courses: byCourse(dishes).map((course) => ({ name: course.name, dishes: course.dishes.map((d) => (d.rotatesDaily ? `${d.name} (changes daily)` : d.name)) })),
             }))}
             rules={{ minGuests: settings.minGuests, maxGuests: settings.maxGuests, noticeHours: settings.noticeHours, policy: settings.cancellationPolicy, windows: settings.deliveryWindows }}
             whatsapp={settings.whatsapp}

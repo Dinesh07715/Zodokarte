@@ -12,6 +12,7 @@ import { SignOutButton } from "@/features/auth/login-page";
 import { useReorder } from "@/features/cart/api";
 import { ContactButtons } from "@/features/contact/contact-buttons";
 import { PaymentPanel } from "@/features/payments/payment-panel";
+import { PaymentState } from "@/features/payments/payment-state";
 import { request, RequestError } from "@/lib/browser-api";
 import { dateTime, rupees } from "@/lib/format";
 import { order, ORDER_STATUS_NAMES, orderSummary, type OrderStatus } from "./api";
@@ -54,6 +55,7 @@ function OrderList() {
           <p className="mt-2">
             {o.itemCount} {o.itemCount === 1 ? "pack" : "packs"}, {rupees(o.totalAmount)}
           </p>
+          <PaymentState {...o} isCancelled={o.status === "CANCELLED"} />
           <p className="text-muted">{dateTime(o.placedAt)}</p>
         </li>
       ))}

@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
-import { canSignIn, enterCode, newPhone, staffSignIn } from "./sign-in";
+import { fillCheckout, signInToOrder } from "./forms";
+import { canSignIn, newPhone, staffSignIn } from "./sign-in";
 
 /** The whole snack ordering workflow in a real browser. Needs the same as booking.spec.ts. */
 test.skip(!canSignIn, "Set API_LOG, STAFF_EMAIL and STAFF_PASSWORD");
@@ -72,21 +73,29 @@ test("a customer orders snacks, and staff deliver them", async ({ page, browser 
   await expect(page.getByText("₹460")).toBeVisible();
   await page.getByRole("link", { name: "Continue to checkout" }).click();
 
-  const phone = newPhone();
-  await enterCode(page, phone);
-  await expect(page.getByLabel("Mobile number")).toHaveValue(phone);
-  await expect(cartLink(page, "2 packs")).toBeVisible();
+  // Nobody has to sign in before the address and the bill are complete.
+  await expect(page.getByText("10 km by road from our kitchen.").filter({ visible: true })).toBeVisible();
   await page.getByRole("button", { name: "Place order for ₹460" }).click();
   await expect(page.getByText("Enter your name.")).toBeVisible();
   await expect(page.getByText("Please accept the cancellation policy.")).toBeVisible();
   await expectAccessible(page);
-  await page.getByLabel("Name").fill("Browser Test");
-  await page.getByLabel("Address", { exact: true }).fill("1 Test Street");
-  await page.getByLabel("City").fill("Hyderabad");
-  await page.getByLabel("I accept the cancellation policy").check();
-  await page.getByRole("button", { name: "Place order for ₹460" }).click();
+  const phone = newPhone();
+  await fillCheckout(page, phone);
+  // Elsewhere we do not deliver online, and the form says so.
+  await page.getByLabel("PIN code", { exact: true }).fill("110001");
+  await expect(page.getByText("We do not know the road distance to 110001 yet")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Place order for/ })).toBeDisabled();
+  await page.getByLabel("PIN code", { exact: true }).fill("500001");
+  await signInToOrder(page, phone);
+  await expect(page.getByLabel("Address", { exact: true })).toHaveValue("1 Test Street");
+  await expect(cartLink(page, "2 packs")).toBeVisible();
+  // Two clicks at once make one order.
+  const sent: string[] = [];
+  page.on("request", (r) => r.method() === "POST" && r.url().endsWith("/api/v1/orders") && sent.push(r.url()));
+  await page.getByRole("button", { name: "Place order for ₹460" }).dblclick();
 
   await expect(page.getByRole("heading", { name: "We have your order" })).toBeVisible();
+  expect(sent).toHaveLength(1);
   await expect(page.getByRole("button", { name: "Pay ₹460" })).toBeVisible();
   await expect(page.getByRole("banner").getByRole("link", { name: "Cart", exact: true })).toBeVisible();
   await expectAccessible(page);
@@ -116,11 +125,9 @@ test("a customer cancels an order and finds it in their account", async ({ page 
   await page.goto("/cart");
   await checkPincode(page, "500001");
   await page.getByRole("link", { name: "Continue to checkout" }).click();
-  await enterCode(page, newPhone());
-  await page.getByLabel("Name").fill("Browser Test");
-  await page.getByLabel("Address", { exact: true }).fill("1 Test Street");
-  await page.getByLabel("City").fill("Hyderabad");
-  await page.getByLabel("I accept the cancellation policy").check();
+  const phone = newPhone();
+  await fillCheckout(page, phone);
+  await signInToOrder(page, phone);
   await page.getByRole("button", { name: "Place order" }).click();
   await page.getByRole("button", { name: "Cancel order" }).click();
   await page.getByRole("button", { name: "Yes, cancel it" }).click();

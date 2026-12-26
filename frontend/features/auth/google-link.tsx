@@ -1,10 +1,10 @@
 import { ButtonLink } from "@/components/button-link";
 
 /** Leaves the website for Google, which leads back to `next`. Google's own colours are part of its rules for this button. */
-export function GoogleLink({ next, connect, onLeave, children = "Continue with Google" }: { next: string; connect?: boolean; onLeave?: () => void; children?: string }) {
+export function GoogleLink({ next, connect, children = "Continue with Google" }: { next: string; connect?: boolean; children?: string }) {
   const query = new URLSearchParams(connect ? { connect: "1" } : { next });
   return (
-    <ButtonLink href={`/api/v1/auth/google/start?${query.toString()}`} variant="secondary" onClick={onLeave}>
+    <ButtonLink href={`/api/v1/auth/google/start?${query.toString()}`} variant="secondary">
       <span className="rounded-full bg-white p-1">
         <svg viewBox="0 0 48 48" className="size-5" aria-hidden="true">
           <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />

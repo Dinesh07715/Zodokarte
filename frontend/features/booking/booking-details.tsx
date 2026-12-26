@@ -1,6 +1,6 @@
 import { DetailBlock as Block, Timeline } from "@/components/details";
 import { clockTime, longDate, phoneNumber, rupees } from "@/lib/format";
-import { EVENT_TYPE_NAMES, SLOT_NAMES, STATUS_NAMES, type Booking } from "./api";
+import { SLOT_NAMES, STATUS_NAMES, type Booking } from "./api";
 import { PriceSummary } from "./price-summary";
 
 export const venueText = ({ addressLine, landmark, city, state, pincode }: Booking["venue"]) => `${addressLine}${landmark ? `, near ${landmark}` : ""}, ${city}${state ? `, ${state}` : ""} ${pincode}`;
@@ -17,7 +17,7 @@ export const needsList = (needs: Booking["needs"]): string[] =>
 
 /** Shown to the customer and, with more around it, to staff. */
 export function BookingDetails({ booking }: { booking: Booking }) {
-  const { contact, venue, needs } = booking;
+  const { contact, venue, needs, schedule } = booking;
   const requests = needsList(needs);
   return (
     <div className="grid gap-8 lg:grid-cols-2">
@@ -27,9 +27,21 @@ export function BookingDetails({ booking }: { booking: Booking }) {
       <Block title="Event">
         <p className="text-lg font-medium">{longDate(booking.eventDate)}</p>
         <p>
-          {SLOT_NAMES[booking.slot]}, delivered between {clockTime(booking.startsAt)} and {clockTime(booking.endsAt)}, for {booking.guestCount} guests
+          {SLOT_NAMES[booking.slot]}{!schedule && `, delivered between ${clockTime(booking.startsAt)} and ${clockTime(booking.endsAt)}`}, for {booking.guestCount} guests
         </p>
-        {booking.eventType && <p>{EVENT_TYPE_NAMES[booking.eventType]}</p>}
+        {schedule && (
+          <dl className="mt-2 grid grid-cols-[8rem_1fr] gap-x-4 gap-y-1">
+            {([["Event starts", schedule.eventStart], ["Food arrives", schedule.delivery], ["Setting up", schedule.setup], ["Food is served", schedule.serving]] as const).map(
+              ([name, at]) =>
+                at && (
+                  <div key={name} className="contents">
+                    <dt className="text-muted">{name}</dt>
+                    <dd>{clockTime(at)}</dd>
+                  </div>
+                ),
+            )}
+          </dl>
+        )}
         <address className="mt-3 not-italic">{venueText(venue)}</address>
         <p className="mt-3">
           {contact.name}, {phoneNumber(contact.phone)}
@@ -55,6 +67,7 @@ export function BookingDetails({ booking }: { booking: Booking }) {
       </Block>
       <Block title="Price">
         <PriceSummary price={booking.price} guestCount={booking.guestCount} />
+        <p className="mt-3 text-muted">Taxes are included in the price. Delivery is arranged after booking.</p>
         <p className="mt-3">
           Paid so far: {rupees(booking.amountPaid)}. Left to pay: {rupees(booking.balanceAmount)}.
         </p>

@@ -25,6 +25,7 @@ DLT, WhatsApp wording and Razorpay activation need outside approval and can take
 
 ## 3. On staging, with real providers in test mode
 
+- [ ] On a phone, search a real address, move the pin on the map, and check that the driver's map link opens at the pin
 - [ ] Sign in with Google, and with a code sent to a real phone if WhatsApp or MSG91 is used
 - [ ] Book an event, pay the advance with a Razorpay test card, see it confirmed, refund it
 - [ ] Order snacks, let a payment fail, pay again, move the order to delivered

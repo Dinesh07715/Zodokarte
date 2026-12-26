@@ -4,9 +4,13 @@ export const SLOTS = ["LUNCH", "DINNER"] as const;
 export type Slot = (typeof SLOTS)[number];
 export const SLOT_NAMES: Record<Slot, string> = { LUNCH: "Lunch", DINNER: "Dinner" };
 
-export const EVENT_TYPES = ["WEDDING", "HOUSE_WARMING", "BIRTHDAY", "OFFICE", "FESTIVAL", "OTHER"] as const;
-export type EventType = (typeof EVENT_TYPES)[number];
-export const EVENT_TYPE_NAMES: Record<EventType, string> = { WEDDING: "Wedding", HOUSE_WARMING: "House-warming", BIRTHDAY: "Birthday", OFFICE: "Office event", FESTIVAL: "Festival or puja", OTHER: "Other event" };
+/** Times on the day of the event, as HH:MM on the kitchen's clock. */
+export interface ScheduleInput {
+  eventStart: string;
+  delivery: string;
+  serving: string;
+  setup?: string;
+}
 
 export const STATUSES = ["PENDING", "AWAITING_PAYMENT", "CONFIRMED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"] as const;
 const status = z.enum(STATUSES);
@@ -25,6 +29,9 @@ export const bookingWindow = z.object({ isOpen: z.boolean(), today: z.iso.date()
 
 /** `isDeliveryChecked: false`: the owner set no distance limit, so staff look at the address. */
 export const eventCheck = z.object({ isDeliveryChecked: z.boolean() });
+
+/** Whether we cater at an address, said for the customer. */
+export const reach = z.object({ status: z.enum(["REACHABLE", "CHECKED_BY_HAND", "OUTSIDE", "UNKNOWN"]), message: z.string() });
 
 const slotStatus = z.enum(["AVAILABLE", "FULL", "CLOSED", "TOO_SOON", "TOO_FAR", "NOT_OFFERED"]);
 export type SlotStatus = z.output<typeof slotStatus>;
@@ -64,18 +71,20 @@ export const bookingSummary = z.object({
   eventDate: z.iso.date(),
   slot: z.enum(SLOTS),
   guestCount: z.number(),
-  /** null: booked before this was asked. */
-  eventType: z.enum(EVENT_TYPES).nullable().default(null),
   menuName: z.string(),
   totalAmount: z.string(),
+  advanceAmount: z.string().optional(),
+  amountPaid: z.string().optional(),
 });
 export type BookingSummary = z.output<typeof bookingSummary>;
 
 export const booking = bookingSummary.extend({
   startsAt: z.string(),
   endsAt: z.string(),
+  /** Instants. null: booked before these were asked. */
+  schedule: z.object({ eventStart: z.string(), delivery: z.string(), serving: z.string(), setup: z.string().nullable() }).nullable().default(null),
   contact: z.object({ name: z.string(), phone: z.string(), email: z.string().optional() }),
-  venue: z.object({ addressLine: z.string(), landmark: z.string().optional(), city: z.string(), state: z.string().optional(), pincode: z.string(), placeId: z.string().optional() }),
+  venue: z.object({ addressLine: z.string(), landmark: z.string().optional(), city: z.string(), state: z.string().optional(), pincode: z.string(), placeId: z.string().optional(), latitude: z.number().optional(), longitude: z.number().optional() }),
   needs: z.object({
     lessSpice: z.boolean(),
     jainFood: z.boolean(),

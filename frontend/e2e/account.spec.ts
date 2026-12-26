@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
+import { fillCheckout, signInToOrder } from "./forms";
 import { canSignIn, enterCode, newPhone, staffSignIn } from "./sign-in";
 
 /** What customers keep in their account, and tracking. Needs the same as booking.spec.ts. */
@@ -37,11 +38,11 @@ test("a customer keeps their details and addresses, and booking starts from them
     await form.getByLabel("Mobile number").fill("9000000001");
     await form.getByLabel("Address", { exact: true }).fill(street);
     await form.getByLabel("City").fill("Hyderabad");
-    await form.getByLabel("PIN code").fill("12");
+    await form.getByLabel("PIN code", { exact: true }).fill("12");
     await form.getByRole("button", { name: "Save address" }).click();
     await expect(form.getByText("Enter a 6-digit PIN code.")).toBeVisible();
     await expectAccessible(page);
-    await form.getByLabel("PIN code").fill("500050");
+    await form.getByLabel("PIN code", { exact: true }).fill("500050");
     await form.getByRole("button", { name: "Save address" }).click();
     await expect(page.getByRole("heading", { name: label })).toBeVisible();
   };
@@ -77,12 +78,9 @@ test("an order is tracked by its own customer only, and ordered again", async ({
   test.setTimeout(60_000);
   await fillCart(page, "500001");
   const phone = newPhone();
-  await enterCode(page, phone);
-  await page.getByLabel("Name").fill("Browser Test");
-  await page.getByLabel("Address", { exact: true }).fill("1 Test Street");
-  await page.getByLabel("City").fill("Hyderabad");
+  await fillCheckout(page, phone);
+  await signInToOrder(page, phone);
   await page.getByLabel("Save this address in my account").check();
-  await page.getByLabel("I accept the cancellation policy").check();
   await page.getByRole("button", { name: "Place order" }).click();
   await expect(page.getByRole("heading", { name: "We have your order" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Order again" })).toBeHidden();
@@ -130,7 +128,7 @@ test("choosing an address elsewhere at checkout works the order out again", asyn
   await form.getByLabel("Mobile number").fill("9000000001");
   await form.getByLabel("Address", { exact: true }).fill("9 Far Street");
   await form.getByLabel("City").fill("Warangal");
-  await form.getByLabel("PIN code").fill("506002");
+  await form.getByLabel("PIN code", { exact: true }).fill("506002");
   await form.getByRole("button", { name: "Save address" }).click();
   await expect(page.getByRole("heading", { name: "9 Far Street" })).toBeVisible();
 
@@ -143,13 +141,13 @@ test("choosing an address elsewhere at checkout works the order out again", asyn
   await page.getByLabel("Saved address").selectOption("9 Far Street, 506002");
   await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
   await expect(page.getByLabel("Address", { exact: true })).toHaveValue("");
-  await expect(page.getByRole("strong").filter({ hasText: "500001" })).toBeVisible();
+  await expect(page.getByLabel("PIN code", { exact: true })).toHaveValue("500001");
   await page.getByLabel("Saved address").selectOption("Another address");
   await page.getByLabel("Saved address").selectOption("9 Far Street, 506002");
   await expect(button).not.toHaveText(before!);
   await expect(page.getByLabel("City")).toHaveValue("Warangal");
   await expect(page.getByLabel("Address", { exact: true })).toHaveValue("9 Far Street");
-  await expect(page.getByRole("strong").filter({ hasText: "506002" })).toBeVisible();
+  await expect(page.getByLabel("PIN code", { exact: true })).toHaveValue("506002");
   await expectAccessible(page);
 });
 

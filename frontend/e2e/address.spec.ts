@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
+import { chooseTimes, fillCheckout, signInToOrder } from "./forms";
 import { canSignIn, enterCode, newPhone } from "./sign-in";
 
 /**
@@ -55,7 +56,7 @@ test("a saved address starts from a suggestion, by keyboard or by touch", async 
   await expect(address(page)).toHaveValue("Test Towers, Test Road, Test Nagar");
   await expect(page.getByLabel("City")).toHaveValue("Hyderabad");
   await expect(page.getByLabel("State (optional)")).toHaveValue("Telangana");
-  await expect(page.getByLabel("PIN code")).toHaveValue("500001");
+  await expect(page.getByLabel("PIN code", { exact: true })).toHaveValue("500001");
   expect(sessions).toEqual([searches[0]!.session]);
 
   await page.getByLabel("House or flat number").fill("Flat 402");
@@ -67,7 +68,7 @@ test("a saved address starts from a suggestion, by keyboard or by touch", async 
 
   // Another PIN code typed by hand is another place.
   await page.getByRole("button", { name: /^Edit Flat 402/ }).click();
-  await page.getByLabel("PIN code").fill("500002");
+  await page.getByLabel("PIN code", { exact: true }).fill("500002");
   const [edited] = await Promise.all([page.waitForRequest((r) => r.method() === "PUT"), page.getByRole("button", { name: "Save address" }).click()]);
   expect(edited.postDataJSON()).toMatchObject({ pincode: "500002" });
   expect(edited.postDataJSON()).not.toHaveProperty("placeId");
@@ -82,14 +83,15 @@ test("a suggestion at checkout moves the delivery there and changes the price", 
   await page.goto("/cart");
   await page.getByLabel("Delivery PIN code").fill("500001");
   await page.getByRole("button", { name: "Check" }).click();
-  await page.getByRole("link", { name: "Continue to checkout" }).click();
+  // The search through our API is for customers who are signed in.
+  await page.goto("/login?next=/checkout");
   await enterCode(page, newPhone());
   const button = page.getByRole("button", { name: /^Place order for/ });
   const before = (await button.textContent())!;
   await search(page).fill("test road");
   await page.getByRole("option", { name: /Warangal/ }).click();
   await expect(address(page)).toHaveValue("Test Road");
-  await expect(page.getByRole("strong").filter({ hasText: "506002" })).toBeVisible();
+  await expect(page.getByLabel("PIN code", { exact: true })).toHaveValue("506002");
   await expect(button).not.toHaveText(before);
   await page.getByLabel("House or flat number").fill("7");
   await page.getByLabel("Name").fill("Browser Test");
@@ -112,7 +114,7 @@ test("when suggestions fail, the address can still be typed", async ({ page }) =
   await page.getByLabel("Mobile number").fill("9000000001");
   await address(page).fill("5 Test Street");
   await page.getByLabel("City").fill("Hyderabad");
-  await page.getByLabel("PIN code").fill("500001");
+  await page.getByLabel("PIN code", { exact: true }).fill("500001");
   await page.getByRole("button", { name: "Save address" }).click();
   await expect(page.getByRole("heading", { name: "5 Test Street" })).toBeVisible();
 });
@@ -128,26 +130,35 @@ test.describe("suggestions from Geoapify, in the address field itself", () => {
     { ...base, place_id: "g3", name: "Test Lane", postcode: undefined, result_type: "street" },
     { ...base, place_id: "g4", name: "Telangana", city: undefined, result_type: "state" },
   ];
+  const area = { ...base, place_id: "g5", lat: 26.9124, lon: 75.7873, city: "Jaipur", state: "Rajasthan", postcode: "302001", result_type: "postcode" };
+  /** One grey pixel for every piece of the map. */
+  const TILE = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mM8c+bMfwAGgAL+3b7dAAAAAABJRU5ErkJggg==", "base64");
   async function simulateGeoapify(page: Page, status = 200) {
     const searches: URLSearchParams[] = [];
+    const pins: URLSearchParams[] = [];
+    await page.route("https://maps.geoapify.com/**", (route) => route.fulfill({ contentType: "image/png", body: TILE }));
     await page.route("https://api.geoapify.com/**", (route) => {
-      const query = new URL(route.request().url()).searchParams;
-      searches.push(query);
+      const { searchParams: query, pathname } = new URL(route.request().url());
+      const isPin = pathname.endsWith("/reverse");
+      (isPin ? pins : searches).push(query);
       if (status !== 200) return route.fulfill({ status, json: { statusCode: status, error: "Unauthorized", message: "Invalid apiKey" } });
-      return route.fulfill({ json: { results: query.get("text")!.startsWith("test") ? results : [], query: {} } });
+      if (isPin) return route.fulfill({ json: { results: [{ ...base, name: undefined, housenumber: "9", street: "Pin Street", suburb: "Pin Nagar", postcode: "500001" }] } });
+      const text = query.get("text")!;
+      return route.fulfill({ json: { results: text.startsWith("test") ? results : text === "302001" ? [area] : [], query: {} } });
     });
-    return searches;
+    return { searches, pins };
   }
+  const map = (page: Page) => page.getByRole("application", { name: /^Map/ });
   const field = (page: Page) => page.getByRole("combobox", { name: "Address", exact: true });
 
   test("a visitor books with a suggested address, and its point on the map is sent", async ({ page, isMobile }) => {
-    const searches = await simulateGeoapify(page);
+    const { searches } = await simulateGeoapify(page);
     await page.goto("/catering/book?menu=festive-veg-spread");
     await page.getByLabel("Number of guests").fill("20");
-    await page.getByLabel("Event type").selectOption("Birthday");
     for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Next month" }).click();
     const dates = page.getByRole("group", { name: /20\d\d/ }).getByRole("button", { disabled: false });
     await (isMobile ? dates.first() : dates.last()).click();
+    await chooseTimes(page);
     await field(page).pressSequentially("Flat 402, test tow", { delay: 30 });
     const found = page.getByRole("listbox", { name: "Matching addresses" }).getByRole("option");
     await expect(found).toHaveCount(3); // Not the whole state.
@@ -160,7 +171,7 @@ test.describe("suggestions from Geoapify, in the address field itself", () => {
     await expect(field(page)).toHaveValue("Flat 402, Test Towers, Test Road, Test Nagar");
     await expect(page.getByLabel("City")).toHaveValue("Hyderabad");
     await expect(page.getByLabel("State (optional)")).toHaveValue("Telangana");
-    await expect(page.getByLabel("PIN code")).toHaveValue("500001");
+    await expect(page.getByLabel("PIN code", { exact: true })).toHaveValue("500001");
 
     // Another flat is still the same building.
     const before = searches.length;
@@ -190,20 +201,110 @@ test.describe("suggestions from Geoapify, in the address field itself", () => {
     await page.getByLabel("Delivery PIN code").fill("500001");
     await page.getByRole("button", { name: "Check" }).click();
     await page.getByRole("link", { name: "Continue to checkout" }).click();
-    await enterCode(page, newPhone());
     await field(page).fill("test road");
     await page.getByRole("option", { name: /Test Lane/ }).click();
     await expect(page.getByText("We do not know the PIN code of that address.")).toBeVisible();
-    await expect(page.getByRole("strong").filter({ hasText: "500001" })).toBeVisible();
+    await expect(page.getByLabel("PIN code", { exact: true })).toHaveValue("");
     await field(page).fill("7, test road");
     await page.getByRole("option", { name: /Warangal/ }).click();
     await expect(field(page)).toHaveValue("7, Test Road");
-    await expect(page.getByRole("strong").filter({ hasText: "506002" })).toBeVisible();
+    await expect(page.getByLabel("PIN code", { exact: true })).toHaveValue("506002");
+    const phone = newPhone();
     await page.getByLabel("Name").fill("Browser Test");
+    await page.getByLabel("Mobile number").fill(phone);
     await page.getByLabel("I accept the cancellation policy").check();
+    await signInToOrder(page, phone);
     const [sent] = await Promise.all([page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/v1/orders")), page.getByRole("button", { name: /^Place order for/ }).click()]);
     expect(sent.postDataJSON()).toMatchObject({ address: { addressLine: "7, Test Road", pincode: "506002", latitude: 17.9689, longitude: 79.5941 } });
     await expect(page.getByText("7, Test Road, Warangal, Telangana 506002")).toBeVisible();
+  });
+
+  test("the pin is moved on the map, and its place is what we are sent", async ({ page }) => {
+    const { pins } = await simulateGeoapify(page);
+    await page.goto("/snacks/sample-dry-mixture");
+    await page.getByLabel("Quantity").fill("2");
+    await page.getByRole("button", { name: "Add to cart" }).click();
+    await expect(page.getByText("Added to your cart.")).toBeVisible();
+    await page.goto("/cart");
+    await page.getByLabel("Delivery PIN code").fill("500001");
+    await page.getByRole("button", { name: "Check" }).click();
+    await page.getByRole("link", { name: "Continue to checkout" }).click();
+    const phone = newPhone();
+    await fillCheckout(page, phone);
+    await address(page).fill("");
+    await page.getByRole("button", { name: "Choose on the map" }).click();
+    await expect(map(page).locator("img.leaflet-tile-loaded").first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "OpenStreetMap" })).toBeVisible();
+    await expectAccessible(page);
+    await map(page).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(address(page)).toHaveValue("9, Pin Street, Pin Nagar");
+    expect(pins).toHaveLength(1);
+    const first = pins[0]!;
+    expect(Number(first.get("lon"))).toBeGreaterThan(78.4867);
+
+    // The customer's own words stay when the pin moves again.
+    await address(page).fill("Flat 3, Blue Gate House");
+    const box = (await map(page).boundingBox())!;
+    await page.mouse.move(box.x + 150, box.y + 100);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 90, box.y + 60, { steps: 5 });
+    await page.mouse.up();
+    await expect(page.getByText("The map says: 9, Pin Street, Pin Nagar.")).toBeVisible();
+    await expect(address(page)).toHaveValue("Flat 3, Blue Gate House");
+    const last = pins.at(-1)!;
+    expect(last.get("lat")).not.toBe(first.get("lat"));
+
+    await signInToOrder(page, phone);
+    await expect(map(page)).toBeVisible();
+    const [sent] = await Promise.all([page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/v1/orders")), page.getByRole("button", { name: /^Place order for/ }).click()]);
+    expect(sent.postDataJSON()).toMatchObject({ address: { addressLine: "Flat 3, Blue Gate House", pincode: "500001", latitude: Number(last.get("lat")), longitude: Number(last.get("lon")) } });
+    await expect(page.getByRole("heading", { name: "We have your order" })).toBeVisible();
+    await page.getByRole("button", { name: "Cancel order" }).click();
+    await page.getByRole("button", { name: "Yes, cancel it" }).click();
+  });
+
+  test("a PIN code anywhere in India is found, and whether we deliver there is said apart from that", async ({ page }) => {
+    await simulateGeoapify(page);
+    await page.goto("/catering/book");
+    await field(page).fill("302001");
+    await page.getByRole("option", { name: /302001/ }).click();
+    await expect(page.getByLabel("City")).toHaveValue("Jaipur");
+    await expect(page.getByLabel("PIN code", { exact: true })).toHaveValue("302001");
+    await expect(address(page)).toHaveValue("");
+    await expect(page.getByText("That is the area only.")).toBeVisible();
+    await expect(map(page)).toBeVisible();
+    await expect(page.getByText("We check that we can deliver to this address before we confirm.")).toBeVisible();
+    // The answer is the API's own, whatever it is.
+    await page.route("**/api/v1/bookings/reach", (route) => route.fulfill({ json: { status: "OUTSIDE", message: "We do not cater that far." } }));
+    await page.getByLabel("PIN code", { exact: true }).fill("302002");
+    await expect(page.getByText("We do not cater that far.")).toBeVisible();
+  });
+
+  test("the customer's own position sets the pin, and a refusal is explained", async ({ page, context }) => {
+    const { pins } = await simulateGeoapify(page);
+    await page.goto("/catering/book");
+    await page.getByRole("button", { name: "Use my current location" }).click();
+    await expect(page.getByText("Your device did not tell us where you are.")).toBeVisible();
+    await context.grantPermissions(["geolocation"]);
+    await context.setGeolocation({ latitude: 17.41, longitude: 78.45 });
+    await page.getByRole("button", { name: "Use my current location" }).click();
+    await expect(address(page)).toHaveValue("9, Pin Street, Pin Nagar");
+    expect(Object.fromEntries(pins.at(-1)!)).toMatchObject({ lat: "17.41", lon: "78.45" });
+  });
+
+  test("a map or limit that fails leaves the typed address", async ({ page }) => {
+    await simulateGeoapify(page, 429);
+    await page.route("https://maps.geoapify.com/**", (route) => route.fulfill({ status: 429 }));
+    await page.goto("/catering/book");
+    await field(page).fill("test road");
+    await expect(page.getByText("Address search is very busy.")).toBeVisible();
+    await page.getByRole("button", { name: "Choose on the map" }).click();
+    await expect(page.getByText("The map cannot be shown right now.")).toBeVisible();
+    await map(page).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByText("we could not look up its address")).toBeVisible();
+    await expect(field(page)).toHaveValue("test road");
   });
 
   test("without a match or with a refused key, the address is typed as before", async ({ page }) => {

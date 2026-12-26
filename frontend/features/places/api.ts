@@ -15,7 +15,8 @@ const place = z.object({
   latitude: z.number().optional(),
   longitude: z.number().optional(),
 });
-export type Place = z.output<typeof place>;
+/** `zoom`: how much of the map to show around it. */
+export type Place = z.output<typeof place> & { zoom?: number };
 
 /** The shortest text worth a paid lookup. */
 export const MIN_LETTERS = 3;

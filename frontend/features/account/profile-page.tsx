@@ -15,6 +15,7 @@ import { GoogleLink } from "@/features/auth/google-link";
 import { SignOutButton } from "@/features/auth/login-page";
 import { OtpForm } from "@/features/auth/otp-form";
 import { PAYMENT_STATUS_NAMES, PURPOSE_NAMES } from "@/features/payments/api";
+import { AddressField } from "@/features/places/address-field";
 import { useChosenPlace } from "@/features/places/use-chosen-place";
 import { request } from "@/lib/browser-api";
 import { contactFields, optionalText, pincodeText } from "@/lib/fields";
@@ -189,17 +190,20 @@ const addressSchema = z.object({ label: optionalText(50), name, phone, addressLi
 
 function AddressForm({ address, onClose }: { address?: Address; onClose: () => void }) {
   const change = useAddressChange();
-  const { register, handleSubmit, formState, setValue } = useForm({
+  const { register, handleSubmit, formState, setValue, getValues } = useForm({
     resolver: zodResolver(addressSchema),
     defaultValues: address
       ? { ...addressFields(address), label: address.label ?? "", phone: localPhone(address.phone), pincode: address.pincode }
       : { label: "", name: "", phone: "", addressLine: "", landmark: "", city: "", state: "", pincode: "" },
   });
   const { errors } = formState;
-  const place = useChosenPlace(address, ({ addressLine, city, state, pincode }) => {
-    for (const [field, value] of Object.entries({ addressLine, city: city ?? "", state: state ?? "", pincode: pincode ?? "" })) {
-      setValue(field as "addressLine", value, { shouldValidate: formState.isSubmitted });
-    }
+  const place = useChosenPlace(address, {
+    getAddressLine: () => getValues("addressLine"),
+    onChoose: ({ addressLine, city, state, pincode }) => {
+      for (const [field, value] of Object.entries({ addressLine, city: city ?? "", state: state ?? "", pincode: pincode ?? "" })) {
+        setValue(field as "addressLine", value, { shouldValidate: formState.isSubmitted });
+      }
+    },
   });
   const save = (values: z.output<typeof addressSchema>) => {
     const body = place.complete(values);
@@ -211,7 +215,8 @@ function AddressForm({ address, onClose }: { address?: Address; onClose: () => v
       <TextField label="Who receives the food" autoComplete="name" error={errors.name?.message} {...register("name")} />
       <TextField label="Mobile number" type="tel" autoComplete="tel-national" error={errors.phone?.message} {...register("phone")} />
       {place.search}
-      <TextField className="sm:col-span-2" label="Address" hint="House or flat, building, street and area" autoComplete="street-address" error={errors.addressLine?.message} {...register("addressLine")} />
+      <AddressField onChoose={place.choose} className="sm:col-span-2" label="Address" hint="House or flat, building, street and area" autoComplete="street-address" error={errors.addressLine?.message} {...register("addressLine")} />
+      {place.map}
       <TextField label="Landmark (optional)" error={errors.landmark?.message} {...register("landmark")} />
       <TextField label="City" autoComplete="address-level2" error={errors.city?.message} {...register("city")} />
       <TextField label="State (optional)" autoComplete="address-level1" error={errors.state?.message} {...register("state")} />
@@ -220,7 +225,7 @@ function AddressForm({ address, onClose }: { address?: Address; onClose: () => v
         <ErrorNotice error={change.error} />
       </div>
       <div className="flex flex-wrap gap-3 sm:col-span-2">
-        <Button type="submit" busy={change.isPending}>
+        <Button type="submit" busy={change.isPending || place.isPending}>
           Save address
         </Button>
         <Button variant="secondary" onClick={onClose}>
