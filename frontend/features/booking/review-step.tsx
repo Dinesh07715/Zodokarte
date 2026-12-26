@@ -6,10 +6,10 @@ import { useSession } from "@/features/auth/api";
 import { CustomerSignIn } from "@/features/auth/customer-sign-in";
 import { plainTime } from "@/features/contact/hours";
 import { usePaymentStatus } from "@/features/payments/api";
-import { longDate, rupees } from "@/lib/format";
-import { EVENT_TYPE_NAMES, SLOT_NAMES, type Quote } from "./api";
+import { longDate, phoneNumber, rupees } from "@/lib/format";
+import { SLOT_NAMES, type Quote } from "./api";
 import { needsList, venueText } from "./booking-details";
-import type { BookableMenu, BookingRules } from "./booking-wizard";
+import type { BookableMenu } from "./booking-wizard";
 import type { CheckedEvent } from "./event-form";
 import { PriceSummary } from "./price-summary";
 
@@ -18,10 +18,7 @@ interface ReviewProps {
   menu: BookableMenu;
   price: Quote;
   policy: string | null;
-  windows: BookingRules["windows"];
   busy: boolean;
-  /** Before the browser leaves for Google. */
-  onLeave: () => void;
   onEditEvent: () => void;
   onEditMenu: () => void;
   onConfirm: () => void;
@@ -29,23 +26,26 @@ interface ReviewProps {
 }
 
 /** Everything once more before it is sent. */
-export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price, policy, windows, busy, onLeave, onEditEvent, onEditMenu, onConfirm, children }: ReviewProps) {
+export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price, policy, busy, onEditEvent, onEditMenu, onConfirm, children }: ReviewProps) {
   const session = useSession();
   const payment = usePaymentStatus();
   const [isAccepted, setIsAccepted] = useState(false);
   const [isAsked, setIsAsked] = useState(false);
-  const { contact, venue, needs, guestCount } = payload;
+  const { contact, venue, needs, guestCount, schedule } = payload;
   const requests = needsList(needs);
   const user = session.data?.user;
-  const window = windows[payload.slot];
   const paysNext = payment.data?.isAvailable && !payment.data.reviewBookingsFirst;
   const rows = [
-    ["Event", EVENT_TYPE_NAMES[payload.eventType]],
     ["Event date", longDate(payload.eventDate)],
-    ["Delivery", [SLOT_NAMES[payload.slot], window && `${plainTime(window.start)} to ${plainTime(window.end)}`].filter(Boolean).join(", ")],
+    ["Meal", SLOT_NAMES[payload.slot]],
+    ["Event starts", plainTime(schedule.eventStart)],
+    ["Food arrives", plainTime(schedule.delivery)],
+    ...(schedule.setup ? [["Setting up", plainTime(schedule.setup)]] : []),
+    ["Food is served", plainTime(schedule.serving)],
     ["Guests", String(guestCount)],
     ["Deliver to", venueText(venue)],
-    ["Contact", [contact.name, contact.email].filter(Boolean).join(", ")],
+    ...(venue.latitude !== undefined ? [["Map", "Your pin goes to the driver"]] : []),
+    ["Contact", [contact.name, phoneNumber(contact.phone), contact.email].filter(Boolean).join(", ")],
     ...(requests.length > 0 ? [["Requests", requests.join(". ")]] : []),
   ];
   return (
@@ -109,7 +109,7 @@ export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price,
           (!user ? (
             <>
               <p>Sign in to confirm, so that you can follow your booking.</p>
-              <CustomerSignIn next="/catering/book" onLeave={onLeave} initialPhone={contact.phone} />
+              <CustomerSignIn next="/catering/book" initialPhone={contact.phone} />
             </>
           ) : user.role !== "CUSTOMER" ? (
             <p>You are signed in as staff. Sign out of the admin area to book as a customer.</p>

@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Button, ErrorNotice, TextField } from "@/components/form";
 import { send } from "@/lib/browser-api";
+import { forgetDrafts } from "@/lib/draft";
 import { googleProblem, safeNext, useRefreshSession } from "./api";
 import { CustomerSignIn } from "./customer-sign-in";
 
@@ -56,7 +57,10 @@ export function SignOutButton({ to }: { to: "/" | "/admin/login" }) {
   const logout = useMutation({
     mutationFn: () => send("POST", "/auth/logout"),
     // A full page load, so that nothing personal stays in memory on a shared phone.
-    onSuccess: () => window.location.replace(to),
+    onSuccess: () => {
+      forgetDrafts();
+      window.location.replace(to);
+    },
   });
   return (
     <>

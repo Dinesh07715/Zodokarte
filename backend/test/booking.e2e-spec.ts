@@ -30,6 +30,7 @@ afterAll(async () => {
   await t.app.close();
 });
 
+const LUNCH = { eventStart: '11:00', delivery: '12:00', serving: '13:00' };
 const request = (overrides: object = {}) => ({
   idempotencyKey: randomUUID(),
   menuSlug: 'festive-veg-spread',
@@ -38,7 +39,7 @@ const request = (overrides: object = {}) => ({
   addonIds: [] as string[],
   eventDate: DATE,
   slot: 'LUNCH',
-  eventType: 'WEDDING',
+  schedule: LUNCH,
   contact: { name: 'Test Customer', phone: '9000000001', email: '' },
   venue: { addressLine: '1 Test Street', city: 'Hyderabad', pincode: '500050' },
   needs: { lessSpice: true, jainFood: false, hasLiftAccess: true, floorNumber: '3' },
@@ -64,7 +65,10 @@ describe('the complete journey', () => {
     expect(quote.dishes).not.toContain('Veg Curry');
 
     const booking = await book({ ...choice, expectedTotal: quote.totalAmount });
-    expect(booking).toMatchObject({ status: 'PENDING', eventType: 'WEDDING', canCancel: true, amountPaid: '0.00', needs: { lessSpice: true, floorNumber: '3' } });
+    expect(booking).toMatchObject({ status: 'PENDING', canCancel: true, amountPaid: '0.00', needs: { lessSpice: true, floorNumber: '3' } });
+    // 11:00, 12:00 and 13:00 in Hyderabad.
+    expect(booking.schedule).toEqual({ eventStart: `${DATE}T05:30:00.000Z`, delivery: `${DATE}T06:30:00.000Z`, serving: `${DATE}T07:30:00.000Z`, setup: null });
+    expect(booking).not.toHaveProperty('eventType');
     expect(booking.bookingNumber).toMatch(/^ZB-[2-9A-HJ-NP-Z]{8}$/);
     const dishes = booking.courses.flatMap((c) => c.dishes);
     expect(dishes).toContain('Guthuvankaya Curry');
@@ -123,7 +127,7 @@ describe('capacity', () => {
     const limits = { isBlocked: true, isHoliday: false, maxBookings: null, maxGuests: null };
     await admin.put(`/api/v1/admin/availability/${DATE}/LUNCH`).send(limits).expect(200);
     expect(refused(await book({}, 409))).toBe('SLOT_CLOSED');
-    await book({ slot: 'DINNER' });
+    await book({ slot: 'DINNER', schedule: { eventStart: '18:30', delivery: '19:00', serving: '20:00', setup: '19:15' } });
     await admin.put(`/api/v1/admin/availability/${DATE}/LUNCH`).send({ ...limits, isBlocked: false, maxGuests: 40 }).expect(200);
     expect(refused(await book({}, 409))).toBe('SLOT_FULL');
   });
@@ -139,7 +143,7 @@ describe('checking an event before choosing a menu', () => {
   const check = (overrides: object = {}) => t.agent().post('/api/v1/bookings/check').send(event(overrides));
 
   it('says yes to an event that can be booked, without reserving anything', async () => {
-    expect((await check().expect(200)).body).toEqual({ isDeliveryChecked: false });
+    expect((await check({ schedule: LUNCH }).expect(200)).body).toEqual({ isDeliveryChecked: false });
     expect(await ledger()).toBeNull();
   });
 
@@ -149,6 +153,7 @@ describe('checking an event before choosing a menu', () => {
     ['too little notice', { eventDate: addDays(businessDay('Asia/Kolkata'), 1) }, 409, 'SLOT_TOO_SOON'],
     ['a date beyond the calendar', { eventDate: addDays(DATE, 400) }, 409, 'SLOT_TOO_FAR'],
     ['an invalid PIN code', { pincode: '012345' }, 400, 'VALIDATION_FAILED'],
+    ['impossible times', { schedule: { ...LUNCH, serving: '11:30' } }, 422, 'SCHEDULE_IMPOSSIBLE'],
   ])('explains %s', async (_name, overrides, status, code) => {
     expect(refused((await check(overrides).expect(status)).body)).toBe(code);
   });
@@ -165,9 +170,16 @@ describe('checking an event before choosing a menu', () => {
 
   it('keeps to the distance the owner has set, also when booking', async () => {
     const admin = await t.signInStaff('ADMIN');
+    const reach = async (pincode: string) => ((await t.agent().post('/api/v1/bookings/reach').send({ pincode }).expect(200)).body as { status: string; message: string });
+    // Without a limit there is nothing to promise.
+    expect(await reach(demoPincodes.local)).toMatchObject({ status: 'CHECKED_BY_HAND' });
     const limit = (km: number | null) => admin.patch('/api/v1/admin/settings').send({ values: { 'catering.maxDistanceKm': km } });
     await limit(-1).expect(400);
     await limit(30).expect(200);
+    expect(await reach(demoPincodes.local)).toMatchObject({ status: 'REACHABLE' });
+    expect(await reach(demoPincodes.regional)).toMatchObject({ status: 'OUTSIDE', message: expect.stringContaining('150 km by road') as string });
+    expect(await reach('110001')).toMatchObject({ status: 'UNKNOWN' });
+    await t.agent().post('/api/v1/bookings/reach').send({ pincode: '0' }).expect(400);
     const at = (pincode: string) => ({ venue: { addressLine: '1 Test Street', city: 'Test', pincode } });
     expect((await check().expect(200)).body).toEqual({ isDeliveryChecked: true });
     const far = await check({ pincode: demoPincodes.regional }).expect(422);
@@ -201,8 +213,18 @@ describe('rules checked on the server', () => {
     ['a date beyond the calendar', { eventDate: addDays(DATE, 400) }, 409, 'SLOT_TOO_FAR'],
     ['a date that does not exist', { eventDate: '2027-02-30' }, 400, 'VALIDATION_FAILED'],
     ['an unknown menu', { menuSlug: 'nope' }, 422, 'MENU_UNAVAILABLE'],
-    ['no event type', { eventType: undefined }, 400, 'VALIDATION_FAILED'],
-    ['an unknown event type', { eventType: 'PARTY' }, 400, 'VALIDATION_FAILED'],
+    ['no times', { schedule: undefined }, 400, 'VALIDATION_FAILED'],
+    ['a time that does not exist', { schedule: { ...LUNCH, serving: '25:00' } }, 400, 'VALIDATION_FAILED'],
+    ['a missing time', { schedule: { ...LUNCH, delivery: undefined } }, 400, 'VALIDATION_FAILED'],
+    ['delivery before the delivery times', { schedule: { ...LUNCH, delivery: '10:59' } }, 422, 'SCHEDULE_IMPOSSIBLE'],
+    ['delivery after them', { schedule: { ...LUNCH, delivery: '14:01', serving: '15:00' } }, 422, 'SCHEDULE_IMPOSSIBLE'],
+    ['the times of another meal', { slot: 'DINNER' }, 422, 'SCHEDULE_IMPOSSIBLE'],
+    ['serving before the food arrives', { schedule: { ...LUNCH, serving: '11:59' } }, 422, 'SCHEDULE_IMPOSSIBLE'],
+    ['serving before the event starts', { schedule: { ...LUNCH, eventStart: '13:30' } }, 422, 'SCHEDULE_IMPOSSIBLE'],
+    ['setting up after serving', { schedule: { ...LUNCH, setup: '13:30' } }, 422, 'SCHEDULE_IMPOSSIBLE'],
+    ['no guests', { guestCount: 0 }, 400, 'VALIDATION_FAILED'],
+    ['part of a guest', { guestCount: 10.5 }, 400, 'VALIDATION_FAILED'],
+    ['half a point on the map', { venue: { addressLine: 'x', city: 'y', pincode: '500050', latitude: 17 } }, 400, 'VALIDATION_FAILED'],
     ['the policy not accepted', { acceptedPolicy: false }, 400, 'VALIDATION_FAILED'],
     ['a price sent by the browser', { totalAmount: '1.00' }, 400, 'VALIDATION_FAILED'],
     ['a missing address', { venue: undefined }, 400, 'VALIDATION_FAILED'],
@@ -211,6 +233,23 @@ describe('rules checked on the server', () => {
     expect(refused(await book(overrides, status))).toBe(code);
     expect(await t.prisma.booking.count()).toBe(0);
     expect((await ledger())?.bookedCount ?? 0).toBe(0);
+  });
+
+  it('no longer needs an event type, ignores one from an older page, and still shows bookings made before the times were asked', async () => {
+    const { bookingNumber } = await book({ eventType: 'WEDDING' });
+    expect(await t.prisma.booking.findUnique({ where: { bookingNumber } })).toMatchObject({ eventType: null });
+    const none = { functionStartsAt: null, deliveryAt: null, servingAt: null, setupAt: null };
+    await t.prisma.booking.update({ where: { bookingNumber }, data: { ...none, eventType: 'WEDDING' } });
+    expect((await customer.get(`/api/v1/bookings/${bookingNumber}`).expect(200)).body).toMatchObject({ bookingNumber, schedule: null });
+    const staff = await t.signInStaff('STAFF');
+    expect((await staff.get(`/api/v1/admin/bookings/${bookingNumber}`).expect(200)).body).toMatchObject({ schedule: null });
+    await staff.patch(`/api/v1/admin/bookings/${bookingNumber}/status`).send({ status: 'CONFIRMED' }).expect(200);
+    expect(await t.prisma.booking.findUnique({ where: { bookingNumber } })).toMatchObject({ eventType: 'WEDDING' });
+  });
+
+  it('keeps the point on the map with the address', async () => {
+    const venue = { addressLine: '1 Test Street', city: 'Hyderabad', state: 'Telangana', pincode: '500050', latitude: 17.495123, longitude: 78.325456 };
+    expect((await book({ venue })).venue).toEqual(venue);
   });
 
   it('refuses changes below the guest threshold, and options from another menu', async () => {

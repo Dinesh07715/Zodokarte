@@ -400,8 +400,15 @@ model Booking {
   eventStartsAt  DateTime   @map("event_starts_at") @db.Timestamptz(3)
   eventEndsAt    DateTime   @map("event_ends_at") @db.Timestamptz(3)
   guestCount     Int        @map("guest_count")
-  /// null: booked before this was asked.
+  /// Deprecated: no longer asked for, written or shown. Kept so that earlier bookings lose nothing.
   eventType      EventType? @map("event_type")
+
+  /// The customer's own times on that day. null: booked before these were asked.
+  functionStartsAt DateTime? @map("function_starts_at") @db.Timestamptz(3)
+  deliveryAt       DateTime? @map("delivery_at") @db.Timestamptz(3)
+  servingAt        DateTime? @map("serving_at") @db.Timestamptz(3)
+  /// null: nothing to set up, or not asked.
+  setupAt          DateTime? @map("setup_at") @db.Timestamptz(3)
 
   contactName  String   @map("contact_name")
   contactPhone String   @map("contact_phone")

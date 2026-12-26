@@ -10,6 +10,7 @@ import { PageHeader, TextLink } from "@/components/section";
 import { AccountNav, CancelButton, CustomerOnly, OtherNumberHint } from "@/features/auth/customer-only";
 import { SignOutButton } from "@/features/auth/login-page";
 import { ContactButtons } from "@/features/contact/contact-buttons";
+import { PaymentState } from "@/features/payments/payment-state";
 import { request, RequestError } from "@/lib/browser-api";
 import { longDate, rupees } from "@/lib/format";
 import { booking, bookingSummary, SLOT_NAMES, STATUS_NAMES, type BookingStatus } from "./api";
@@ -53,6 +54,7 @@ function BookingList() {
           <p className="mt-2">
             {SLOT_NAMES[b.slot]}, {b.menuName}, {b.guestCount} guests, {rupees(b.totalAmount)}
           </p>
+          <PaymentState {...b} isCancelled={b.status === "CANCELLED"} />
           <p className="text-muted">{b.bookingNumber}</p>
         </li>
       ))}

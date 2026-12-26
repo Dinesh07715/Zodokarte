@@ -3,7 +3,7 @@
 import { useId, useState, type ChangeEvent, type ComponentProps, type FocusEvent, type KeyboardEvent } from "react";
 import { TextField } from "@/components/form";
 import { MIN_LETTERS, usePlacesStatus, type Place } from "./api";
-import { hasGeoapify, useGeoapify, type GeoapifySuggestion } from "./geoapify";
+import { GeoapifyError, hasGeoapify, useGeoapify, type GeoapifySuggestion } from "./geoapify";
 import { nextActive, SuggestionList } from "./suggestion-list";
 
 interface AddressFieldProps extends ComponentProps<typeof TextField> {
@@ -21,10 +21,13 @@ export function AddressField({ onChoose, ...field }: AddressFieldProps) {
   return hasGeoapify && !data?.isAvailable ? <SuggestingField onChoose={onChoose} {...field} /> : <TextField {...field} />;
 }
 
+/** "Flat 402", "H.No 1-2-3/4", "#12", "12/A" or "3rd floor", but not "Sector 62", "Road No 12", "8th Main" or a PIN code. */
+const HOUSE = /^(?:#|(?:flat|house|door|plot|villa|apartment|apt|unit|shop|room|office|block|tower|wing|floor|no|[hd]\s?\.?\s?no)\b|\d+(?:st|nd|rd|th) floor|\d+(?!\d|st\b|nd\b|rd\b|th\b))/i;
+
 /** "Flat 402, Test Towers": maps know the building and not the flat, so only the rest is looked up. */
 function splitHouse(text: string) {
   const [, house, rest] = /^([^,]*\d[^,]*),\s*(.{3,})$/.exec(text) ?? [];
-  return house && rest ? { house: house.trim(), street: rest } : { house: "", street: text };
+  return house && rest && HOUSE.test(house) && !/^[1-9]\d{5}$/.test(house.trim()) ? { house: house.trim(), street: rest } : { house: "", street: text };
 }
 
 function SuggestingField({ onChoose, className = "", hint, onChange, onBlur, ...field }: AddressFieldProps) {
@@ -60,9 +63,10 @@ function SuggestingField({ onChoose, className = "", hint, onChange, onBlur, ...
 
   let message = hint;
   if (isSearching && query.isFetching) message = "Looking for addresses…";
-  else if (isSearching && query.isError) message = "Address suggestions are not available right now. Please type your address.";
+  else if (isSearching && query.isError) message = query.error instanceof GeoapifyError && query.error.status === 429 ? "Address search is very busy. Please type your address, or try again in a minute." : "Address suggestions are not available right now. Please type your address.";
   else if (options.length > 0) message = `${options.length} ${options.length === 1 ? "address" : "addresses"} found.`;
-  else if (isSearching && query.data) message = "No match. Try fewer words, or type your full address.";
+  else if (isSearching && query.data) message = "No match. Try the street, area or PIN code, or choose the place on the map.";
+  else if (!isOpen && chosen && !chosen.addressLine) message = "That is the area only. Please add your house, building and street, and move the pin to your entrance.";
   else if (!isOpen && chosen?.pincode) message = "Please check the address, and add your house or flat number.";
 
   return (

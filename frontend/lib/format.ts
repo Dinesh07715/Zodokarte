@@ -22,9 +22,20 @@ export function whatsappLink(number: string, message: string): string {
   return `https://wa.me/${number.replace(/\D/g, "")}?text=${encodeURIComponent(message)}`;
 }
 
-/** Opens an address in Google Maps, at the exact place if the customer chose one. */
-export function mapLink({ addressLine, city, state, pincode, placeId }: { addressLine: string; city: string; state?: string; pincode: string; placeId?: string }): string {
-  const query = new URLSearchParams({ api: "1", query: [addressLine, city, state, pincode].filter(Boolean).join(", "), ...(placeId && { query_place_id: placeId }) });
+interface MapAddress {
+  addressLine: string;
+  city: string;
+  state?: string;
+  pincode: string;
+  placeId?: string;
+  latitude?: number;
+  longitude?: number;
+}
+
+/** Opens an address in Google Maps, at the exact place or pin if the customer chose one. */
+export function mapLink({ addressLine, city, state, pincode, placeId, latitude, longitude }: MapAddress): string {
+  const place = latitude !== undefined && longitude !== undefined ? `${latitude},${longitude}` : [addressLine, city, state, pincode].filter(Boolean).join(", ");
+  const query = new URLSearchParams({ api: "1", query: place, ...(placeId && { query_place_id: placeId }) });
   return `https://www.google.com/maps/search/?${query}`;
 }
 

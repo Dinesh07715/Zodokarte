@@ -100,7 +100,7 @@ function Item({ item, pincode, isOpen }: { item: CartItem; pincode?: string; isO
   );
 }
 
-function deliveryText(delivery: NonNullable<Cart["delivery"]>): string {
+export function deliveryText(delivery: NonNullable<Cart["delivery"]>): string {
   if (delivery.status === "DISTANCE_UNKNOWN") return `We do not know the road distance to ${delivery.pincode} yet, so we cannot take this order online. Please check the PIN code, or ask us.`;
   if (delivery.status !== "READY") return `Online delivery to ${delivery.pincode} is not available yet. Please ask us.`;
   return `${delivery.distanceKm} km by road from our kitchen.${delivery.freeAbove ? ` Delivery is free from ${rupees(delivery.freeAbove)}.` : ""}`;
@@ -136,6 +136,8 @@ export function OrderTotal({ subtotal, charge, total }: { subtotal: string; char
       <dd className="text-right">{rupees(subtotal)}</dd>
       <dt>Delivery</dt>
       <dd className="text-right">{charge === null ? "Not known yet" : Number(charge) === 0 ? "Free" : rupees(charge)}</dd>
+      <dt>Taxes</dt>
+      <dd className="text-right">Included in the price</dd>
       <dt className="border-t border-line pt-3 text-xl font-semibold">Total</dt>
       <dd className="border-t border-line pt-3 text-right text-xl font-semibold text-terracotta">{rupees(total)}</dd>
     </dl>

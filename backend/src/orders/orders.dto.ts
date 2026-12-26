@@ -22,6 +22,7 @@ export class OrderSummaryResponse {
   @ApiProperty() placedAt!: string;
   @ApiProperty() itemCount!: number;
   @ApiProperty() totalAmount!: string;
+  @ApiProperty({ description: 'Net of refunds. Only payments the server has verified, or staff have recorded.' }) amountPaid!: string;
 }
 export class OrderItemResponse {
   @ApiProperty() name!: string;
@@ -44,7 +45,6 @@ export class OrderResponse extends OrderSummaryResponse {
   @ApiProperty({ type: [OrderItemResponse] }) items!: OrderItemResponse[];
   @ApiProperty() subtotal!: string;
   @ApiProperty() deliveryCharge!: string;
-  @ApiProperty() amountPaid!: string;
   @ApiProperty() balanceAmount!: string;
   @ApiProperty() cancellationPolicy!: string;
   @ApiProperty({ type: String, nullable: true }) cancellationReason!: string | null;

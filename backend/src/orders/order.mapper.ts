@@ -15,6 +15,7 @@ export const toOrderSummary = (order: Omit<OrderRow, 'statusUpdates'>): OrderSum
   placedAt: order.createdAt.toISOString(),
   itemCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
   totalAmount: money(order.totalAmount),
+  amountPaid: money(order.amountPaid),
 });
 
 export const toOrder = (order: OrderRow): OrderResponse => ({
@@ -33,7 +34,6 @@ export const toOrder = (order: OrderRow): OrderResponse => ({
   })),
   subtotal: money(order.subtotal),
   deliveryCharge: money(order.deliveryCharge),
-  amountPaid: money(order.amountPaid),
   balanceAmount: money(order.totalAmount.sub(order.amountPaid)),
   cancellationPolicy: (order.policySnapshot as PolicySnapshot).cancellationPolicy,
   cancellationReason: order.cancellationReason,

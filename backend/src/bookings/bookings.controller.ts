@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/com
 import { ApiConflictResponse, ApiCreatedResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, Public, Roles, type AuthUser } from '../auth/access.js';
 import { ErrorResponse } from '../common/error-response.js';
-import { AvailabilityQuery, BookingResponse, BookingSummaryResponse, BookingWindowResponse, CheckEventDto, CheckEventResponse, CreateBookingDto, DayResponse, QuoteDto, QuoteResponse } from './bookings.dto.js';
+import { AvailabilityQuery, BookingResponse, BookingSummaryResponse, BookingWindowResponse, CheckEventDto, CheckEventResponse, CreateBookingDto, DayResponse, QuoteDto, QuoteResponse, ReachDto, ReachResponse } from './bookings.dto.js';
 import { BookingsService } from './bookings.service.js';
 
 @Roles('CUSTOMER')
@@ -35,6 +35,15 @@ export class BookingsController {
   @ApiConflictResponse({ type: ErrorResponse })
   check(@Body() dto: CheckEventDto): Promise<CheckEventResponse> {
     return this.bookings.check(dto);
+  }
+
+  @Public()
+  @Post('reach')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Whether we cater at an address, by its road distance. POST, so that where people live stays out of logs.' })
+  @ApiOkResponse({ type: ReachResponse })
+  reach(@Body() dto: ReachDto): Promise<ReachResponse> {
+    return this.bookings.getReach(dto);
   }
 
   @Public()

@@ -45,6 +45,25 @@ export function slotWindow(settings: AllSettings, day: string, slot: MealSlot): 
   return { startsAt: businessInstant(zone, day, window.start), endsAt: businessInstant(zone, day, window.end) };
 }
 
+export interface Schedule {
+  eventStart: string;
+  delivery: string;
+  serving: string;
+  setup?: string;
+}
+
+/** What is impossible about these times (HH:MM, one day), or null. They say when; `timeStatus` says whether the day can be booked. */
+export function scheduleProblem(settings: AllSettings, slot: MealSlot, { eventStart, delivery, serving, setup }: Schedule): string | null {
+  const window = settings[slot === 'LUNCH' ? 'catering.lunchWindow' : 'catering.dinnerWindow'];
+  if (window && (delivery < window.start || delivery > window.end)) {
+    return `We deliver ${slot === 'LUNCH' ? 'lunch' : 'dinner'} between ${window.start} and ${window.end}. Please choose a delivery time in between.`;
+  }
+  if (serving < delivery) return 'The food cannot be served before it is delivered. Please change one of the times.';
+  if (serving < eventStart) return 'The food cannot be served before the event starts. Please change one of the times.';
+  if (setup && setup > serving) return 'Setting up has to come before the food is served. Please change one of the times.';
+  return null;
+}
+
 /** Time rules only: these cannot change between two requests in the way that capacity can. */
 export function timeStatus(settings: AllSettings, day: string, slot: MealSlot, now: Date): SlotStatus {
   const window = slotWindow(settings, day, slot);

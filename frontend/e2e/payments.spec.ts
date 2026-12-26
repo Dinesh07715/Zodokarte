@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
-import { canSignIn, enterCode, newPhone, staffSignIn } from "./sign-in";
+import { fillCheckout, signInToOrder } from "./forms";
+import { canSignIn, newPhone, staffSignIn } from "./sign-in";
 
 /** The API runs with PAYMENT_PROVIDER=mock. The Razorpay test replaces its window and the API's answers about it. */
 test.skip(!canSignIn, "Set API_LOG, STAFF_EMAIL and STAFF_PASSWORD");
@@ -14,12 +15,10 @@ async function placeOrder(page: Page): Promise<string> {
   await page.getByLabel("Delivery PIN code").fill("500001");
   await page.getByRole("button", { name: "Check" }).click();
   await page.getByRole("link", { name: "Continue to checkout" }).click();
-  await enterCode(page, newPhone());
   await expect(page.getByText("We keep your snacks for 30 minutes until then.")).toBeVisible();
-  await page.getByLabel("Name").fill("Browser Test");
-  await page.getByLabel("Address", { exact: true }).fill("1 Test Street");
-  await page.getByLabel("City").fill("Hyderabad");
-  await page.getByLabel("I accept the cancellation policy").check();
+  const phone = newPhone();
+  await fillCheckout(page, phone);
+  await signInToOrder(page, phone);
   await page.getByRole("button", { name: /^Place order for/ }).click();
   await expect(page.getByRole("heading", { name: "Pay for your order" })).toBeVisible();
   return new URL(page.url()).pathname.split("/").pop()!;
@@ -131,11 +130,9 @@ test("without online payment, the customer is told that we will be in touch", as
   await page.getByLabel("Delivery PIN code").fill("500001");
   await page.getByRole("button", { name: "Check" }).click();
   await page.getByRole("link", { name: "Continue to checkout" }).click();
-  await enterCode(page, newPhone());
-  await page.getByLabel("Name").fill("Browser Test");
-  await page.getByLabel("Address", { exact: true }).fill("1 Test Street");
-  await page.getByLabel("City").fill("Hyderabad");
-  await page.getByLabel("I accept the cancellation policy").check();
+  const phone = newPhone();
+  await fillCheckout(page, phone);
+  await signInToOrder(page, phone);
   await page.getByRole("button", { name: /^Place order for/ }).click();
   await expect(page.getByText("Nothing has been paid yet. We will contact you about the payment.")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Pay / })).toBeHidden();

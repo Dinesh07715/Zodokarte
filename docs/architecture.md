@@ -89,7 +89,13 @@ Next.js keeps earlier pages alive in the background. A page that redirects visit
 
 `src/health/` holds what keeps the system healthy: readiness for the hosting service, `work-monitor.service.ts` (finds work that has waited over 30 minutes, for an uptime monitor) and `housekeeping.service.ts` (hourly, deletes expired codes, sessions and visitors' carts). `ops/` has the backup and restore scripts. Security is described in [security.md](security.md).
 
-The website's Content-Security-Policy is in `frontend/next.config.ts`. A new outside service needs its address there, or the browser blocks it. Address suggestions at booking and checkout go from the browser straight to Geoapify.
+The website's Content-Security-Policy is in `frontend/next.config.ts`. A new outside service needs its address there, or the browser blocks it. Address suggestions, the map's pictures and the address at a pin go from the browser straight to Geoapify.
+
+**Finding an address and delivering there are separate questions.** The search and the map cover all of India. Whether we cater at a PIN code is answered by `POST /bookings/reach`, and for snacks by the cart; both are checked again when the booking or order is saved.
+
+**Event times** (`function_starts_at`, `delivery_at`, `serving_at`, `setup_at`) are empty for bookings made before they were asked. `bookings.event_type` is no longer asked, returned or required; the column only keeps what older bookings hold.
+
+**Unfinished forms** (`frontend/lib/draft.ts`) stay in `sessionStorage` for 30 minutes, so that signing in or reloading loses nothing. Signing out clears them.
 
 ## Design system
 

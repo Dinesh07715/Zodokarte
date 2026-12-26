@@ -6,6 +6,7 @@ import { use, useState } from "react";
 import { Button, ErrorNotice, Loading, TextArea, TextField } from "@/components/form";
 import { TextLink } from "@/components/section";
 import { ORDER_STATUS_NAMES, type Order, type OrderStatus } from "@/features/orders/api";
+import { PaymentState } from "@/features/payments/payment-state";
 import { OrderDetails } from "@/features/orders/order-details";
 import { request } from "@/lib/browser-api";
 import { dateTime, mapLink, phoneNumber, rupees } from "@/lib/format";
@@ -43,6 +44,7 @@ export function OrdersPage() {
             </div>
             <div>
               <p className="font-semibold text-terracotta">{ORDER_STATUS_NAMES[o.status]}</p>
+              <PaymentState {...o} isCancelled={o.status === "CANCELLED"} />
               <p className="text-muted">{dateTime(o.placedAt)}</p>
             </div>
           </li>

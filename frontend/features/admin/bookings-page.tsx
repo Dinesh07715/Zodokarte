@@ -5,7 +5,8 @@ import Link from "next/link";
 import { use, useState } from "react";
 import { ErrorNotice, Loading } from "@/components/form";
 import { TextLink } from "@/components/section";
-import { EVENT_TYPE_NAMES, STATUS_NAMES, SLOT_NAMES, type BookingStatus } from "@/features/booking/api";
+import { STATUS_NAMES, SLOT_NAMES, type BookingStatus } from "@/features/booking/api";
+import { PaymentState } from "@/features/payments/payment-state";
 import { BookingDetails } from "@/features/booking/booking-details";
 import { request } from "@/lib/browser-api";
 import { longDate, mapLink, phoneNumber, rupees } from "@/lib/format";
@@ -32,7 +33,7 @@ export function BookingsPage() {
                 {longDate(b.eventDate)}
               </Link>
               <p>
-                {b.eventType && `${EVENT_TYPE_NAMES[b.eventType]}, `}{SLOT_NAMES[b.slot]}, {b.guestCount} guests
+                {SLOT_NAMES[b.slot]}, {b.guestCount} guests
               </p>
             </div>
             <div>
@@ -45,6 +46,7 @@ export function BookingsPage() {
             </div>
             <div>
               <p className="font-semibold text-terracotta">{STATUS_NAMES[b.status]}</p>
+              <PaymentState {...b} isCancelled={b.status === "CANCELLED"} />
               <p className="text-muted">{b.bookingNumber}</p>
             </div>
           </li>

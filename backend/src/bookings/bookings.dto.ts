@@ -5,7 +5,7 @@ import {
 } from 'class-validator';
 import { ContactDto, VenueDto } from '../common/contact.dto.js';
 import { IsDay, IsPincode, IsPlaceId, OptionalText } from '../common/validators.js';
-import { BookingStatus, ChargeType, CustomizationType, EventType, MealSlot } from '../generated/prisma/client.js';
+import { BookingStatus, ChargeType, CustomizationType, MealSlot } from '../generated/prisma/client.js';
 
 export class AvailabilityQuery {
   @ApiProperty({ example: '2026-12-28' }) @IsDay() from!: string;
@@ -20,12 +20,28 @@ export class QuoteDto {
   @ApiProperty({ type: [String] }) @IsArray() @ArrayMaxSize(50) @ArrayUnique() @IsUUID(undefined, { each: true }) addonIds!: string[];
 }
 
+const IsClock = () => Matches(/^([01]\d|2[0-3]):[0-5]\d$/, { message: '$property must be a time such as 12:30.' });
+
+/** Times on the day of the event, on the kitchen's clock. */
+export class ScheduleDto {
+  @ApiProperty({ example: '11:30', description: 'When the event itself begins' }) @IsClock() eventStart!: string;
+  @ApiProperty({ example: '12:00', description: 'When the food should arrive. Lies in the delivery times of the meal.' }) @IsClock() delivery!: string;
+  @ApiProperty({ example: '13:00', description: 'When the guests eat' }) @IsClock() serving!: string;
+  @ApiPropertyOptional({ example: '12:15', description: 'When the food can be set up, if anything needs setting up' }) @OptionalText() @IsOptional() @IsClock() setup?: string;
+}
+
+export class ReachDto {
+  @ApiProperty({ example: '500050' }) @IsPincode() pincode!: string;
+  @ApiPropertyOptional({ description: 'The suggestion the customer chose; see /places' }) @IsOptional() @IsPlaceId() placeId?: string;
+}
+
 export class CheckEventDto {
   @ApiProperty({ example: '2026-12-28' }) @IsDay() eventDate!: string;
   @ApiProperty({ enum: MealSlot }) @IsEnum(MealSlot) slot!: MealSlot;
   @ApiProperty() @IsInt() @Min(1) @Max(100_000) guestCount!: number;
   @ApiProperty({ example: '500050' }) @IsPincode() pincode!: string;
   @ApiPropertyOptional({ description: 'The suggestion the customer chose; see /places' }) @IsOptional() @IsPlaceId() placeId?: string;
+  @ApiPropertyOptional({ type: ScheduleDto }) @IsOptional() @ValidateNested() @Type(() => ScheduleDto) schedule?: ScheduleDto;
 }
 
 export class NeedsDto {
@@ -41,7 +57,8 @@ export class CreateBookingDto extends QuoteDto {
   @ApiProperty({ description: 'New for each booking attempt; repeating it returns the same booking' }) @IsUUID() idempotencyKey!: string;
   @ApiProperty({ example: '2026-12-28' }) @IsDay() eventDate!: string;
   @ApiProperty({ enum: MealSlot }) @IsEnum(MealSlot) slot!: MealSlot;
-  @ApiProperty({ enum: EventType }) @IsEnum(EventType) eventType!: EventType;
+  @ApiProperty({ type: ScheduleDto }) @ValidateNested() @Type(() => ScheduleDto) @IsNotEmpty() schedule!: ScheduleDto;
+  @ApiPropertyOptional({ deprecated: true, description: 'No longer used. Accepted from pages opened before it was removed, and ignored.' }) @IsOptional() eventType?: unknown;
   @ApiProperty({ type: ContactDto }) @ValidateNested() @Type(() => ContactDto) @IsNotEmpty() contact!: ContactDto;
   @ApiProperty({ type: VenueDto }) @ValidateNested() @Type(() => VenueDto) @IsNotEmpty() venue!: VenueDto;
   @ApiProperty({ type: NeedsDto }) @ValidateNested() @Type(() => NeedsDto) @IsNotEmpty() needs!: NeedsDto;
@@ -66,6 +83,11 @@ export class BookingWindowResponse {
 
 export class CheckEventResponse {
   @ApiProperty({ description: 'false: the owner has set no distance limit, so staff check the address before confirming' }) isDeliveryChecked!: boolean;
+}
+
+export class ReachResponse {
+  @ApiProperty({ enum: ['REACHABLE', 'CHECKED_BY_HAND', 'OUTSIDE', 'UNKNOWN'], description: 'CHECKED_BY_HAND: the owner has set no distance limit, so staff look at each address' }) status!: string;
+  @ApiProperty({ description: 'For the customer' }) message!: string;
 }
 
 export class QuoteLineResponse {
@@ -100,9 +122,16 @@ export class BookingSummaryResponse {
   @ApiProperty() eventDate!: string;
   @ApiProperty({ enum: MealSlot }) slot!: MealSlot;
   @ApiProperty() guestCount!: number;
-  @ApiProperty({ enum: EventType, nullable: true, description: 'null: booked before this was asked' }) eventType!: EventType | null;
   @ApiProperty() menuName!: string;
   @ApiProperty() totalAmount!: string;
+  @ApiProperty() advanceAmount!: string;
+  @ApiProperty({ description: 'Net of refunds. Only payments the server has verified, or staff have recorded.' }) amountPaid!: string;
+}
+export class ScheduleResponse {
+  @ApiProperty() eventStart!: string;
+  @ApiProperty() delivery!: string;
+  @ApiProperty() serving!: string;
+  @ApiProperty({ type: String, nullable: true }) setup!: string | null;
 }
 export class BookedCourseResponse {
   @ApiProperty() name!: string;
@@ -111,12 +140,12 @@ export class BookedCourseResponse {
 export class BookingResponse extends BookingSummaryResponse {
   @ApiProperty() startsAt!: string;
   @ApiProperty() endsAt!: string;
+  @ApiProperty({ type: ScheduleResponse, nullable: true, description: 'Instants. null: booked before these times were asked' }) schedule!: ScheduleResponse | null;
   @ApiProperty({ type: ContactDto }) contact!: ContactDto;
   @ApiProperty({ type: VenueDto }) venue!: VenueDto;
   @ApiProperty({ type: NeedsDto }) needs!: NeedsDto;
   @ApiProperty({ type: [BookedCourseResponse] }) courses!: BookedCourseResponse[];
   @ApiProperty({ type: PriceResponse }) price!: PriceResponse;
-  @ApiProperty() amountPaid!: string;
   @ApiProperty() balanceAmount!: string;
   @ApiProperty() cancellationPolicy!: string;
   @ApiProperty({ type: String, nullable: true }) cancellationReason!: string | null;
