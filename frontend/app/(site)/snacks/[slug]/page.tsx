@@ -24,7 +24,7 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/snacks/[slug]">): Promise<Metadata> {
   const product = await getProduct((await params).slug);
   if (!product) return { title: "Snack not found", robots: { index: false } };
-  return pageMetadata(`/snacks/${product.slug}`, product.name, `${product.description ?? product.name} From ${rupees(product.fromPrice)}.`, product.image?.url);
+  return pageMetadata(`/snacks/${product.slug}`, `${product.name}, Andhra snack`, `${product.description ?? product.name} From ${rupees(product.fromPrice)}.`, product.image);
 }
 
 export default async function ProductPage({ params }: PageProps<"/snacks/[slug]">) {
@@ -41,7 +41,7 @@ export default async function ProductPage({ params }: PageProps<"/snacks/[slug]"
           name,
           description: product.description ?? undefined,
           brand: { "@type": "Brand", name: settings.name },
-          image: images.map((i) => i.url),
+          ...(images.length > 0 && { image: images.map((i) => i.url) }),
           url: `${env.NEXT_PUBLIC_SITE_URL}/snacks/${product.slug}`,
           offers: variants.map((v) => ({ "@type": "Offer", name: v.label, price: v.price, priceCurrency: "INR", availability: `https://schema.org/${v.inStock ? "InStock" : "OutOfStock"}` })),
         }}

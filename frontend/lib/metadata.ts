@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
+import type { Image } from "./image";
+
+/** Search engines may follow the links of a page, but do not list it. */
+export const UNLISTED = { index: false, follow: true };
 
 /** Title, description, canonical address and social preview for one page. */
-export function pageMetadata(path: `/${string}`, title: string, description: string, image?: string): Metadata {
-  const images = [image ?? { url: "/share.png", width: 1200, height: 630, alt: "Andhra dishes served on a banana leaf" }];
+export function pageMetadata(path: `/${string}`, title: string, description: string, image?: Image | null): Metadata {
+  const images = [image ?? { url: "/share.png", width: 1200, height: 630, alt: "Drawing of Andhra dishes served on a banana leaf" }];
   return {
     title,
     description,

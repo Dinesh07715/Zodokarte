@@ -13,7 +13,7 @@ import { getSettings, type Settings } from "@/features/settings/api";
 import { getDeliveryZones, getProducts } from "@/features/snacks/api";
 import { DeliveryBands } from "@/features/snacks/delivery-bands";
 import { ProductGrid } from "@/features/snacks/product-grid";
-import { env } from "@/lib/env";
+import { businessData, websiteData } from "@/lib/business-data";
 import { rupees } from "@/lib/format";
 import { pageMetadata } from "@/lib/metadata";
 
@@ -35,7 +35,8 @@ export default async function HomePage() {
   ]);
   return (
     <>
-      <JsonLd data={businessSchema(settings)} />
+      <JsonLd data={businessData(settings)} />
+      <JsonLd data={websiteData(settings)} />
       <Hero settings={settings} menu={menus.at(-1)} />
 
       {menus.length > 0 && (
@@ -237,17 +238,3 @@ function TalkToUs({ settings: { instagramUrl, whatsapp, phone, callbacks } }: { 
     </Section>
   );
 }
-
-/** Only details the owner has supplied; search engines penalise invented ones. */
-const businessSchema = (s: Settings) => ({
-  "@type": "FoodEstablishment",
-  name: s.name,
-  url: env.NEXT_PUBLIC_SITE_URL,
-  hasMenu: `${env.NEXT_PUBLIC_SITE_URL}/catering`,
-  servesCuisine: ["Andhra", "South Indian", "Vegetarian"],
-  ...(s.phone && { telephone: s.phone }),
-  ...(s.email && { email: s.email }),
-  ...(s.address && { address: s.address }),
-  ...(s.instagramUrl && { sameAs: [s.instagramUrl] }),
-  ...(s.heroImage && { image: s.heroImage.url }),
-});

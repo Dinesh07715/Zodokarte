@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/section";
 import { getSettings } from "@/features/settings/api";
 import { pageMetadata } from "@/lib/metadata";
 
-export const metadata = pageMetadata("/about", "About us", "Zodokarte is a home-style Andhra vegetarian kitchen in Hyderabad that caters events and makes traditional snacks.");
+export const metadata = pageMetadata("/about", "About our Andhra vegetarian kitchen in Hyderabad", "Zodokarte is a home-style Andhra vegetarian kitchen in Hyderabad that caters events and makes traditional snacks.");
 
 export default async function AboutPage() {
   const { minGuests, maxGuests, address } = await getSettings();

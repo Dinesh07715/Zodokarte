@@ -73,7 +73,7 @@ Also set `WEBSITE_URL`, which messages link to.
 
 ## Website (Vercel)
 
-Root directory `frontend`. `vercel.json` places it in Mumbai (`bom1`). Set the variables from `frontend/.env.example`. `API_URL` is read at build time, so changing it needs a redeploy. Deploy the API first: a website build fails if the API is unreachable, and the previous version stays live. Keep `ALLOW_INDEXING=false` until launch.
+Root directory `frontend`. `vercel.json` places it in Mumbai (`bom1`). Set the variables from `frontend/.env.example`. `API_URL` is read at build time, so changing it needs a redeploy. Deploy the API first: a website build fails if the API is unreachable, and the previous version stays live. Search engines may list the main site as soon as `ALLOW_INDEXING` is `true` or not set; `false` keeps them away. It is built into the pages, so redeploy after changing it. Vercel previews are never listed, whatever is set.
 
 Add the custom domain in Vercel, and set `NEXT_PUBLIC_SITE_URL` here and `CORS_ORIGINS` and `WEBSITE_URL` on the API to it. HTTPS comes with both hosting services. Redirect the bare domain to `www`, or the other way round, so that there is one address.
 

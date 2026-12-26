@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/section";
 import { TodaysMenu } from "@/features/catering/todays-menu";
 import { pageMetadata } from "@/lib/metadata";
 
-export const metadata = pageMetadata("/today-menu", "Today's kitchen menu", "What Zodokarte's Andhra vegetarian kitchen is cooking today.");
+export const metadata = pageMetadata("/today-menu", "Today's kitchen menu", "What Zodokarte's Andhra vegetarian kitchen in Hyderabad is cooking today. The dal, curry and sambar change every day.");
 
 export default function TodayMenuPage() {
   return (

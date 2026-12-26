@@ -1,14 +1,16 @@
 import { ButtonLink } from "@/components/button-link";
+import { BreadcrumbData, JsonLd } from "@/components/json-ld";
 import { PageHeader, Section } from "@/components/section";
 import { getMenus } from "@/features/catering/api";
 import { MenuGrid } from "@/features/catering/menu-card";
 import { ContactButtons } from "@/features/contact/contact-buttons";
 import { getSettings } from "@/features/settings/api";
+import { menuListData } from "@/lib/business-data";
 import { pageMetadata } from "@/lib/metadata";
 
 export const metadata = pageMetadata(
   "/catering",
-  "Vegetarian catering menus in Hyderabad",
+  "Andhra vegetarian catering menus in Hyderabad",
   "Compare Zodokarte's Andhra vegetarian catering menus, with the dishes, price per person and minimum guests for each.",
 );
 
@@ -16,6 +18,8 @@ export default async function CateringPage() {
   const [menus, settings] = await Promise.all([getMenus(), getSettings()]);
   return (
     <>
+      <BreadcrumbData trail={[["Catering", "/catering"]]} />
+      {menus.length > 0 && <JsonLd data={menuListData(menus)} />}
       <PageHeader title="Catering menus">
         <p>
           All vegetarian, for {settings.minGuests} to {settings.maxGuests} guests. Please book at least {settings.noticeHours} hours ahead.

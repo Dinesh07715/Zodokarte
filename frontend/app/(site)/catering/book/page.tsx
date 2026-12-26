@@ -5,9 +5,10 @@ import { BookingEntry } from "@/features/booking/booking-entry";
 import { getMenus } from "@/features/catering/api";
 import { ContactButtons } from "@/features/contact/contact-buttons";
 import { getSettings } from "@/features/settings/api";
-import { pageMetadata } from "@/lib/metadata";
+import { pageMetadata, UNLISTED } from "@/lib/metadata";
 
-export const metadata = pageMetadata("/catering/book", "Book an event", "Book Andhra vegetarian catering for your event in Hyderabad.");
+/** A form, with one address for each menu. Searches should lead to the menus themselves. */
+export const metadata = { ...pageMetadata("/catering/book", "Book an event", "Book Andhra vegetarian catering for your event in Hyderabad."), robots: UNLISTED };
 
 export default async function BookPage() {
   const [settings, menus] = await Promise.all([getSettings(), getMenus()]);
