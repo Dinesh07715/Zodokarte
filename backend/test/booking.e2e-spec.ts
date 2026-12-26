@@ -349,3 +349,11 @@ it('has time for a database that is far away', { timeout: 15_000 }, async () => 
   });
   await expect(slow).resolves.toBe(0);
 });
+
+it('keeps the point on the map of a chosen address, and refuses half of one', async () => {
+  const venue = { addressLine: '1 Test Street', city: 'Hyderabad', pincode: '500050', latitude: 17.495123, longitude: 78.325456 };
+  expect((await book({ venue })).venue).toMatchObject(venue);
+  await book({ venue: { ...venue, longitude: undefined } }, 400);
+  await book({ venue: { ...venue, latitude: 91 } }, 400);
+  await book({ venue: { ...venue, latitude: '17.4' } }, 400);
+});

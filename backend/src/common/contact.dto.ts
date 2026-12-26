@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEmail, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
-import { IsIndianMobile, IsPincode, IsPlaceId, OptionalText, Text } from './validators.js';
+import { IsCoordinate, IsIndianMobile, IsPincode, IsPlaceId, OptionalText, Text } from './validators.js';
 
 export class ContactDto {
   @ApiProperty() @Text() @IsNotEmpty() @MaxLength(100) name!: string;
@@ -15,4 +15,6 @@ export class VenueDto {
   @ApiPropertyOptional() @OptionalText() @IsOptional() @IsString() @MaxLength(100) state?: string;
   @ApiProperty({ example: '500050' }) @IsPincode() pincode!: string;
   @ApiPropertyOptional({ description: 'The suggestion the customer chose; see /places' }) @IsOptional() @IsPlaceId() placeId?: string;
+  @ApiPropertyOptional({ description: 'Where the chosen suggestion is, for the driver. Sent by the browser, so never used for prices or distances.' }) @IsCoordinate(90) latitude?: number;
+  @ApiPropertyOptional() @IsCoordinate(180) longitude?: number;
 }

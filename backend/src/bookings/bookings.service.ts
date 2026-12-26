@@ -161,6 +161,8 @@ export class BookingsService {
           state: venue.state,
           pincode: venue.pincode,
           placeId: venue.placeId,
+          latitude: venue.latitude,
+          longitude: venue.longitude,
           lessSpice: needs.lessSpice,
           jainFood: needs.jainFood,
           hasLiftAccess: needs.hasLiftAccess,

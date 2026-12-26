@@ -65,7 +65,7 @@ it('prices delivery to the chosen place, and orders only to that place', async (
   const cart = (await guest.get(`${V1}/cart`).expect(200)).body as CartResponse;
   expect(cart.delivery).toMatchObject({ placeId: 'near' });
 
-  const address = { addressLine: 'Flat 2, Test Towers', city: 'Hyderabad', state: 'Telangana', pincode: demoPincodes.local, placeId: 'near' };
+  const address = { addressLine: 'Flat 2, Test Towers', city: 'Hyderabad', state: 'Telangana', pincode: demoPincodes.local, placeId: 'near', latitude: 17.495123, longitude: 78.325456 };
   const order = (body: object) => guest.post(`${V1}/orders`).send({ idempotencyKey: randomUUID(), contact: { name: 'Test', phone: PHONE }, address, expectedTotal: cart.total, acceptedPolicy: true, ...body });
   expect(code(await order({ address: { ...address, placeId: undefined } }).expect(409))).toBe('PINCODE_CHANGED');
   const placed = (await order({}).expect(201)).body as OrderResponse;
@@ -73,7 +73,7 @@ it('prices delivery to the chosen place, and orders only to that place', async (
 });
 
 it('keeps the place with a saved address', async () => {
-  const body = { name: 'Test', phone: PHONE, addressLine: 'Flat 2', city: 'Hyderabad', state: 'Telangana', pincode: '500050', placeId: 'place-1' };
+  const body = { name: 'Test', phone: PHONE, addressLine: 'Flat 2', city: 'Hyderabad', state: 'Telangana', pincode: '500050', placeId: 'place-1', latitude: 17.495123, longitude: 78.325456 };
   expect((await customer.post(`${V1}/account/addresses`).send(body).expect(201)).body).toMatchObject([body]);
   await customer.post(`${V1}/account/addresses`).send({ ...body, placeId: 'https://evil.example/' }).expect(400);
 });
