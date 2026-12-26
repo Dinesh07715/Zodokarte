@@ -75,8 +75,9 @@ export class OtpService {
       data: { attempts: { increment: 1 } },
     });
     if (count === 0) {
-      if (latest.consumedAt) throw invalid;
-      if (latest.expiresAt <= new Date()) throw refused('CODE_EXPIRED', 'That code has expired. Please ask for a new one.');
+      const { consumedAt, expiresAt } = await this.prisma.otpVerification.findUniqueOrThrow({ where: { id: latest.id } }); // As it is now.
+      if (consumedAt) throw invalid;
+      if (expiresAt <= new Date()) throw refused('CODE_EXPIRED', 'That code has expired. Please ask for a new one.');
       throw refused('TOO_MANY_TRIES', 'Too many wrong tries. Please ask for a new code.');
     }
     if (!timingSafeEqual(Buffer.from(latest.codeHash, 'hex'), Buffer.from(this.hash(phone, code), 'hex'))) throw invalid;

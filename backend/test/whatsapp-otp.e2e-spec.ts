@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PhoneAccountsService } from '../src/auth/phone-accounts.service.js';
 import { createFakeGoogle, FAKE_CLIENT, fakeCode } from './fake-google.js';
 import { startApp, type Agent } from './helpers.js';
 
@@ -309,6 +310,18 @@ describe('adding a number to a Google account', () => {
     expect(problem(await connect(browser, '9000000056'))).toBe('PHONE_SET');
     await t.prisma.user.create({ data: { role: 'ADMIN', email: 'owner@example.com', passwordHash: 'x', phone: '+919000000057' } });
     expect(problem(await connect(second, '9000000057'))).toBe('PHONE_IN_USE');
+  });
+
+  it('gives the number to one account when two ask at once', async () => {
+    await ask().expect(200);
+    await enter(lastCode()).expect(204); // An unused account that both would replace.
+    const phones = t.app.get(PhoneAccountsService);
+    await Promise.all([withGoogle('google-1'), withGoogle('google-2')]);
+    const both = await t.prisma.user.findMany({ where: { googleSubject: { not: null } } });
+    const results = await Promise.allSettled(both.map(({ id }) => phones.connect(id, PHONE)));
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(results.find((r) => r.status === 'rejected')?.reason).toMatchObject({ status: 409 });
+    expect(await t.prisma.user.count({ where: { phone: PHONE } })).toBe(1);
   });
 
   it('never joins accounts because their email addresses are equal', async () => {

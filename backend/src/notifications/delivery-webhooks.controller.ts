@@ -86,6 +86,8 @@ export class DeliveryWebhooksController {
   }
   private async failed(providerMessageId: string, error: string): Promise<void> {
     const { count } = await this.prisma.notification.updateMany({ where: { providerMessageId, status: 'SENT' }, data: { status: 'FAILED', error: error.slice(0, 500) } });
-    if (count === 0) this.logger.warn(`Not delivered, and not among our messages, so probably a sign-in code: ${error.slice(0, 200).replace(/\d{6,}/g, '…')}`);
+    if (count > 0 || (await this.prisma.notification.count({ where: { providerMessageId } })) > 0) return;
+    // Sign-in codes are not in the list of messages.
+    this.logger.warn(`Not delivered, and not in the list of messages: ${error.slice(0, 200).replace(/\d{6,}/g, '…')}`);
   }
 }

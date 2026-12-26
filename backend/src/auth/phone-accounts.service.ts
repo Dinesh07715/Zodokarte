@@ -26,8 +26,8 @@ export class PhoneAccountsService {
         if (count === 0) throw new ConflictException({ code: 'PHONE_SET', message: 'Your account already has a mobile number. Please contact us to change it.' });
       });
     } catch (error) {
-      // Somebody used the number, or booked with it, at the same moment.
-      if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2002', 'P2003'].includes(error.code)) throw inUse();
+      // Somebody used the number, booked with it, or removed its account at the same moment.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2002', 'P2003', 'P2025'].includes(error.code)) throw inUse();
       throw error;
     }
   }
