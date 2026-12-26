@@ -30,9 +30,9 @@ Do each on staging first. The API names any missing variable and does not start.
 
 **Razorpay**
 1. Set `PAYMENT_PROVIDER=razorpay` and the three `RAZORPAY_*` variables, with **test** keys.
-2. In Razorpay, add the webhook `https://<api>/api/v1/webhooks/razorpay` with the same secret and the events `payment.captured`, `payment.failed`, `refund.processed` and `refund.failed`.
+2. In Razorpay, add the webhook `https://<api>/api/v1/webhooks/razorpay` with the same secret and the events `payment.captured`, `payment.failed`, `order.paid`, `payment.authorized`, `refund.processed` and `refund.failed`.
 3. Turn on "Let customers pay online" under Admin, Settings. Try a payment, a failed payment, a refund, and closing the window half-way.
-4. Only then use live keys, with their own webhook, and make one small real payment and refund.
+4. Only then use live keys, with their own webhook, and make one small real payment and refund. Payments opened with the test keys are closed by themselves; cancel test bookings and orders before, because what was "paid" with test keys counts as paid.
 
 **Email (Resend):** verify the domain; set `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, `EMAIL_FROM` and `RESEND_WEBHOOK_SECRET`; add the webhook `https://<api>/api/v1/webhooks/resend` for `email.delivered` and `email.bounced`.
 

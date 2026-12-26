@@ -85,6 +85,7 @@ test("Razorpay's window opens with our order, and only the API decides whether i
   const number = await placeOrder(page);
   const bodies: unknown[] = [];
   let isPaid = false;
+  let isClosed = false;
   await page.route("https://checkout.razorpay.com/**", (route) =>
     route.fulfill({
       contentType: "text/javascript",
@@ -97,7 +98,7 @@ test("Razorpay's window opens with our order, and only the API decides whether i
   await page.route("**/api/v1/payments/due*", (route) => route.fulfill({ json: { isAvailable: true, mode: "TEST", holdMinutes: 30, reviewBookingsFirst: true, purpose: isPaid ? null : "ORDER_FULL", amount: isPaid ? null : "260.00", deadline: null } }));
   await page.route("**/api/v1/payments/p1/*", (route) => {
     bodies.push([new URL(route.request().url()).pathname.split("/").pop(), route.request().postDataJSON()]);
-    return route.fulfill(isPaid ? { json: { isPaid } } : { status: 503, json: { error: { code: "PAYMENT_UNCLEAR", message: "We cannot see your payment yet." } } });
+    return route.fulfill(isPaid || isClosed ? { json: { isPaid } } : { status: 503, json: { error: { code: "PAYMENT_UNCLEAR", message: "We cannot see your payment yet." } } });
   });
   await page.reload();
   await expect(page.getByText("Test mode: no real money is taken")).toBeVisible();
@@ -109,6 +110,14 @@ test("Razorpay's window opens with our order, and only the API decides whether i
   // Closing the window asks the API too, and leaves the button in place.
   await page.evaluate("closeIt()");
   await expect(page.getByText("We cannot see your payment yet.")).toBeVisible();
+  // Razorpay knows of no payment: the customer is told, and can try again.
+  isClosed = true;
+  await page.evaluate("window.opened = null");
+  await pay.click();
+  await expect.poll(() => page.evaluate("!!window.opened")).toBe(true);
+  await page.evaluate("closeIt()");
+  await expect(page.getByText("The payment was not completed, and your booking or order is still here.")).toBeVisible();
+  isClosed = false;
   await page.evaluate("window.opened = null");
   await pay.click();
   await expect.poll(() => page.evaluate("!!window.opened")).toBe(true);
@@ -118,7 +127,7 @@ test("Razorpay's window opens with our order, and only the API decides whether i
   await expect(page.getByRole("heading", { name: "We have your order" })).toBeVisible();
   isPaid = true;
   await expect(page.getByRole("heading", { name: "Pay for your order" })).toBeHidden({ timeout: 10_000 });
-  expect(bodies).toEqual([["check", null], ["confirm", { razorpay_payment_id: "pay_1", razorpay_order_id: "order_1", razorpay_signature: "f".repeat(64) }]]);
+  expect(bodies).toEqual([["check", null], ["check", null], ["confirm", { razorpay_payment_id: "pay_1", razorpay_order_id: "order_1", razorpay_signature: "f".repeat(64) }]]);
 });
 
 test("without online payment, the customer is told that we will be in touch", async ({ page }) => {

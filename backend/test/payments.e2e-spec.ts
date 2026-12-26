@@ -18,7 +18,7 @@ let admin: Agent;
 
 /** Razorpay at the network: orders, payments and refunds as its API would answer. */
 type Paid = { id: string; order_id: string; amount: number; currency: string; status: string; method: string; error_description?: string; card?: object };
-const razorpay = { payments: new Map<string, Paid>(), refunds: new Map<string, object>(), calls: [] as string[], isDown: false, refuses: false, refundStatus: 'processed' };
+const razorpay = { payments: new Map<string, Paid>(), refunds: new Map<string, object>(), calls: [] as string[], isDown: false, refuses: false, refundStatus: 'processed', otherKeys: false, captured: '' };
 const fakeFetch = (url: string, init: RequestInit): Promise<Response> => {
   const { pathname } = new URL(url);
   razorpay.calls.push(`${init.method} ${pathname}`);
@@ -27,8 +27,13 @@ const fakeFetch = (url: string, init: RequestInit): Promise<Response> => {
   const body = (init.body ? JSON.parse(init.body as string) : {}) as { amount: number; receipt: string; notes: { transactionId: string } };
   const [, , kind, id = '', action] = pathname.split('/');
   if (kind === 'orders' && init.method === 'POST') return json({ id: `order_${body.receipt}`, amount: body.amount });
+  if (kind === 'orders' && razorpay.otherKeys) return json({ error: { description: 'The id provided does not exist' } }, 400);
   if (kind === 'orders') return json({ items: [...razorpay.payments.values()].filter((p) => p.order_id === id) });
   if (kind === 'refunds') return json([...razorpay.refunds.values()].find((r) => (r as { id: string }).id === id));
+  if (action === 'capture' && razorpay.captured) {
+    razorpay.payments.get(razorpay.captured)!.status = 'captured';
+    return json({ error: { description: 'This payment has already been captured' } }, 400);
+  }
   if (action === 'capture') return json(Object.assign(razorpay.payments.get(id)!, { status: 'captured' }));
   if (razorpay.refuses) return json({ error: { description: 'Not enough balance' } }, 400);
   const key = new Headers(init.headers).get('x-refund-idempotency')!;
@@ -49,7 +54,7 @@ beforeEach(async () => {
   await setting('payments.advanceDeadlineHours', 24);
   razorpay.payments.clear();
   razorpay.refunds.clear();
-  Object.assign(razorpay, { calls: [], isDown: false, refuses: false, refundStatus: 'processed' });
+  Object.assign(razorpay, { calls: [], isDown: false, refuses: false, refundStatus: 'processed', otherKeys: false, captured: '' });
   customer = await t.signInCustomer('+919000000031');
   staff = await t.signInStaff('STAFF');
   admin = await t.signInStaff('ADMIN');
@@ -181,6 +186,53 @@ describe('paying for snacks', () => {
   });
 });
 
+describe('paying again', () => {
+  it('looks for the first payment before asking for money a second time', async () => {
+    const { orderNumber, totalAmount } = await placeOrder();
+    pay(await start(orderNumber)); // Its webhook was lost, and the customer has closed the page.
+    expect(codeOf((await customer.post(`${V1}/payments`).send({ reference: orderNumber }).expect(409)).body)).toBe('NOTHING_DUE');
+    expect(await orderNow(orderNumber)).toMatchObject({ status: 'PAYMENT_CONFIRMED', amountPaid: totalAmount });
+  });
+
+  it('opens one request, however many windows ask at once', async () => {
+    const { orderNumber } = await placeOrder();
+    const requests = await Promise.all([start(orderNumber), start(orderNumber), start(orderNumber)]);
+    expect(new Set(requests.map((r) => r.razorpay!.orderId)).size).toBe(1);
+    expect(await t.prisma.payment.count()).toBe(1);
+  });
+
+  it('accepts a payment that Razorpay collects while we try to', async () => {
+    const { orderNumber } = await placeOrder();
+    const request = await start(orderNumber);
+    const paid = pay(request, 'authorized');
+    razorpay.captured = paid.id;
+    expect((await confirm(request, paid).expect(200)).body).toEqual({ isPaid: true });
+    expect(await orderNow(orderNumber)).toMatchObject({ status: 'PAYMENT_CONFIRMED' });
+  });
+
+  it('is not held up by a second approval beside a payment that arrived', async () => {
+    const { orderNumber } = await placeOrder();
+    const request = await start(orderNumber);
+    const second = pay(request, 'authorized');
+    const paid = pay(request);
+    expect((await confirm(request, paid).expect(200)).body).toEqual({ isPaid: true });
+    expect(second.status).toBe('authorized');
+    expect(razorpay.refunds.size).toBe(0);
+  });
+
+  it('starts afresh after changing from test to live keys, and still gives back what nobody paid for', async () => {
+    const first = await placeOrder();
+    const old = await start(first.orderNumber);
+    razorpay.otherKeys = true;
+    const renewed = await start(first.orderNumber);
+    expect(renewed.razorpay!.orderId).not.toBe(old.razorpay!.orderId);
+    expect((await paymentsOf(first.orderNumber)).map((p) => p.status).sort()).toEqual(['FAILED', 'PENDING']);
+    await expire();
+    await sweep();
+    expect(await orderNow(first.orderNumber)).toMatchObject({ status: 'CANCELLED' });
+  });
+});
+
 describe('webhooks', () => {
   it('counts one payment once, however often and in whatever order it is reported', async () => {
     const { orderNumber, totalAmount } = await placeOrder();
@@ -222,6 +274,20 @@ describe('webhooks', () => {
     expect(await t.prisma.webhookEvent.findFirst()).toMatchObject({ processedAt: null, error: expect.stringContaining('asked for') as string });
     await paymentEvent('payment.captured', paid, { id }).expect(200);
     expect(await orderNow(orderNumber)).toMatchObject({ status: 'PAYMENT_CONFIRMED' });
+  });
+
+  it('collects a payment that the bank has only approved', async () => {
+    const { orderNumber } = await placeOrder();
+    const paid = pay(await start(orderNumber), 'authorized');
+    await paymentEvent('payment.authorized', paid).expect(200);
+    expect(paid.status).toBe('captured');
+    expect(await orderNow(orderNumber)).toMatchObject({ status: 'PAYMENT_CONFIRMED' });
+  });
+
+  it('refuses the right number in another currency', async () => {
+    const { orderNumber } = await placeOrder();
+    await paymentEvent('payment.captured', { ...pay(await start(orderNumber)), currency: 'USD' }).expect(500);
+    expect(await orderNow(orderNumber)).toMatchObject({ status: 'PLACED', amountPaid: '0.00' });
   });
 
   it('accepts and ignores events about other payments', async () => {

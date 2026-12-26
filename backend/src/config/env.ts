@@ -111,6 +111,11 @@ const envSchema = z
     if (env.PAYMENT_PROVIDER === 'razorpay') {
       for (const key of ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET'] as const) {
         if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'required when PAYMENT_PROVIDER=razorpay' });
+        // A copied space or line break would make every signature wrong. The value itself is never shown.
+        else if (/\s/.test(env[key])) ctx.addIssue({ code: 'custom', path: [key], message: 'must not contain spaces or line breaks' });
+      }
+      if (env.RAZORPAY_KEY_ID && !/^rzp_(test|live)_/.test(env.RAZORPAY_KEY_ID)) {
+        ctx.addIssue({ code: 'custom', path: ['RAZORPAY_KEY_ID'], message: 'starts with rzp_test_ or rzp_live_' });
       }
     }
   })

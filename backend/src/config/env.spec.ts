@@ -4,7 +4,7 @@ import { parseEnv } from './env.js';
 const base = { DATABASE_URL: 'postgresql://u:p@localhost:5432/db', PAYMENT_PROVIDER: 'mock', OTP_HASH_SECRET: 'x'.repeat(32) };
 const razorpay = {
   PAYMENT_PROVIDER: 'razorpay',
-  RAZORPAY_KEY_ID: 'id',
+  RAZORPAY_KEY_ID: 'rzp_test_id',
   RAZORPAY_KEY_SECRET: 'secret',
   RAZORPAY_WEBHOOK_SECRET: 'hook',
 };
@@ -30,6 +30,13 @@ describe('parseEnv', () => {
 
   it('requires every Razorpay secret, treating blanks as missing', () => {
     expect(() => parseEnv({ ...base, ...razorpay, RAZORPAY_WEBHOOK_SECRET: '' })).toThrow(/RAZORPAY_WEBHOOK_SECRET/);
+  });
+
+  it('refuses Razorpay values that were copied wrongly, without showing them', () => {
+    expect(() => parseEnv({ ...base, ...razorpay, RAZORPAY_KEY_ID: 'secret' })).toThrow(/RAZORPAY_KEY_ID: starts with/);
+    const copied = () => parseEnv({ ...base, ...razorpay, RAZORPAY_KEY_SECRET: 'hidden-value\n' });
+    expect(copied).toThrow(/RAZORPAY_KEY_SECRET: must not contain spaces/);
+    expect(copied).not.toThrow(/hidden-value/);
   });
 
   it('rejects wildcard and malformed origins', () => {
