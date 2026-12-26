@@ -16,6 +16,7 @@ import { CustomerSignIn } from "@/features/auth/customer-sign-in";
 import { useCart, useCartChange, type Cart } from "@/features/cart/api";
 import { OrderTotal } from "@/features/cart/cart-page";
 import { usePaymentStatus } from "@/features/payments/api";
+import { AddressField } from "@/features/places/address-field";
 import { useChosenPlace } from "@/features/places/use-chosen-place";
 import { request } from "@/lib/browser-api";
 import { contactFields, optionalText } from "@/lib/fields";
@@ -94,8 +95,8 @@ function CheckoutForm({ cart, destination, user, policy, addresses }: CheckoutFo
   /** The same answers keep their key, so sending them twice cannot order twice. */
   const attempt = useRef({ body: "", key: "" });
   const placing = useMutation({
-    mutationFn: ({ name, phone, email, addressLine, landmark, city, state, ...rest }: z.output<typeof schema>) => {
-      const body = { contact: { name, phone, email }, address: { addressLine, landmark, city, state, pincode, placeId: placeId ?? undefined }, ...rest, expectedTotal: cart.total };
+    mutationFn: ({ name, phone, email, addressLine, landmark, city, state, latitude, longitude, ...rest }: z.output<typeof schema> & { latitude?: number; longitude?: number }) => {
+      const body = { contact: { name, phone, email }, address: { addressLine, landmark, city, state, pincode, placeId: placeId ?? undefined, latitude, longitude }, ...rest, expectedTotal: cart.total };
       const text = JSON.stringify(body);
       if (attempt.current.body !== text) attempt.current = { body: text, key: crypto.randomUUID() };
       return request(order, "POST", "/orders", { ...body, idempotencyKey: attempt.current.key });
@@ -152,8 +153,8 @@ function CheckoutForm({ cart, destination, user, policy, addresses }: CheckoutFo
   }, []);
   const submit = async (values: z.output<typeof schema>) => {
     const { name, phone, landmark, city, state } = values;
-    const { addressLine } = place.complete({ addressLine: values.addressLine, pincode });
-    if (await choice.keep({ name, phone, addressLine, landmark, city, state, pincode, placeId: placeId ?? undefined })) placing.mutate({ ...values, addressLine });
+    const { addressLine, latitude, longitude } = place.complete({ addressLine: values.addressLine, pincode });
+    if (await choice.keep({ name, phone, addressLine, landmark, city, state, pincode, placeId: placeId ?? undefined, latitude, longitude })) placing.mutate({ ...values, addressLine, latitude, longitude });
   };
   return (
     <form noValidate className="space-y-8" onSubmit={(event) => void handleSubmit(submit)(event)}>
@@ -169,10 +170,10 @@ function CheckoutForm({ cart, destination, user, policy, addresses }: CheckoutFo
         {place.search}
         {isVague && (
           <p role="alert" className="font-medium text-terracotta sm:col-span-2">
-            That area has more than one PIN code. Please choose a more exact address, or type yours below.
+            We do not know the PIN code of that address. Please choose a more exact one, or type yours below.
           </p>
         )}
-        <TextField className="sm:col-span-2" label="Address" hint="House or flat, building, street and area" autoComplete="street-address" error={errors.addressLine?.message} {...register("addressLine")} />
+        <AddressField onChoose={place.choose} className="sm:col-span-2" label="Address" hint="House or flat, building, street and area" autoComplete="street-address" error={errors.addressLine?.message} {...register("addressLine")} />
         <TextField label="Landmark (optional)" error={errors.landmark?.message} {...register("landmark")} />
         <TextField label="City" autoComplete="address-level2" error={errors.city?.message} {...register("city")} />
         <TextField label="State (optional)" autoComplete="address-level1" error={errors.state?.message} {...register("state")} />

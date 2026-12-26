@@ -1,11 +1,11 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import { MapPin } from "lucide-react";
 import { useId, useState, type KeyboardEvent } from "react";
 import { inputClass } from "@/components/form";
 import { errorText } from "@/lib/browser-api";
 import { choosePlace, MIN_LETTERS, usePlacesStatus, useSuggestions, type Place, type Suggestion } from "./api";
+import { nextActive, SuggestionList } from "./suggestion-list";
 
 /**
  * Real addresses while typing. It only fills in the form: every field below it can be typed
@@ -52,7 +52,7 @@ function SearchBox({ onChoose }: { onChoose: (place: Place) => void }) {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     event.preventDefault();
     setIsOpen(true);
-    if (options.length > 0) setActive((active + (event.key === "ArrowDown" ? 1 : active < 0 ? 0 : -1) + options.length) % options.length);
+    if (options.length > 0) setActive(nextActive(event.key, active, options.length));
   };
 
   let message = "";
@@ -88,29 +88,7 @@ function SearchBox({ onChoose }: { onChoose: (place: Place) => void }) {
         onKeyDown={onKeyDown}
         onBlur={() => setIsOpen(false)}
       />
-      <div hidden={options.length === 0} className="absolute inset-x-0 top-20 z-10 overflow-hidden rounded-md border border-muted bg-white shadow-lg">
-        <ul id={`${id}-list`} role="listbox" aria-label="Matching addresses">
-          {options.map((option, i) => (
-            <li
-              key={option.placeId}
-              id={`${id}-${i}`}
-              role="option"
-              aria-selected={i === active}
-              // Keeps the focus in the field, so that a tap is not lost to closing the list.
-              onPointerDown={(event) => event.preventDefault()}
-              onClick={() => pick(option)}
-              className="flex min-h-12 cursor-pointer items-start gap-3 px-3 py-2.5 hover:bg-sand aria-selected:bg-sand"
-            >
-              <MapPin aria-hidden size={20} className="mt-0.5 shrink-0 text-terracotta" />
-              <span className="min-w-0">
-                <span className="block font-medium">{option.title}</span>
-                <span className="block text-muted">{option.detail}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-        <p className="border-t border-line px-3 py-1.5 text-right text-sm text-muted">Google Maps</p>
-      </div>
+      <SuggestionList id={id} options={options.map((o) => ({ key: o.placeId, title: o.title, detail: o.detail, choose: () => pick(o) }))} active={active} credit="Google Maps" />
       <p id={`${id}-status`} role="status" className="mt-1 text-muted">
         {message}
       </p>

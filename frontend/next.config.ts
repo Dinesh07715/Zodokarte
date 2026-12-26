@@ -10,7 +10,7 @@ const contentSecurityPolicy = Object.entries({
   "script-src": `'self' 'unsafe-inline' https://*.razorpay.com${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
   "style-src": "'self' 'unsafe-inline'",
   "img-src": "'self' data: blob: https://res.cloudinary.com https://*.razorpay.com",
-  "connect-src": "'self' https://api.cloudinary.com https://*.razorpay.com",
+  "connect-src": "'self' https://api.cloudinary.com https://api.geoapify.com https://*.razorpay.com",
   "frame-src": "https://*.razorpay.com",
   "form-action": "'self' https://*.razorpay.com",
   "object-src": "'none'",

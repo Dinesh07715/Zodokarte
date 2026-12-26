@@ -88,7 +88,7 @@ Everything below is covered by tests against **simulated** providers. None has r
 |---|---|---|
 | WhatsApp and call buttons | Yes. Numbers come from Admin, Settings; without a number the button is not shown | Confirm the numbers |
 | Callback requests | Yes: form, spam limits, Admin, Callbacks | Business hours and callback settings under Admin, Settings |
-| Address suggestions | Typing the address by hand | Google Maps key with Places API (New) |
+| Address suggestions | Typing the address by hand | Geoapify key on the website (booking and checkout), or a Google Maps key with Places API (New) |
 | Distance from the chosen address | Your own figures for PIN codes | The same key with Routes API, and the kitchen location |
 | Online payment | Staff record payments and refunds under Admin, Payments | Razorpay test keys, then live keys; "Let customers pay online" under Admin, Settings |
 | Email updates | Off | Resend account and a verified domain |

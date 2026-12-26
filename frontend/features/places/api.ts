@@ -7,11 +7,13 @@ const suggestion = z.object({ placeId: z.string(), title: z.string(), detail: z.
 export type Suggestion = z.output<typeof suggestion>;
 
 const place = z.object({
-  placeId: z.string(),
+  placeId: z.string().optional(),
   addressLine: z.string(),
   city: z.string().nullable(),
   state: z.string().nullable(),
   pincode: z.string().nullable(),
+  latitude: z.number().optional(),
+  longitude: z.number().optional(),
 });
 export type Place = z.output<typeof place>;
 
@@ -19,20 +21,26 @@ export type Place = z.output<typeof place>;
 export const MIN_LETTERS = 3;
 const PAUSE_MS = 300;
 
-/** Whether a maps provider is connected. Without one, forms show only the fields to type in. */
-export const usePlacesStatus = () =>
-  useQuery({ queryKey: ["places-status"], queryFn: () => request(z.object({ isAvailable: z.boolean() }), "GET", "/places/status"), staleTime: Infinity, retry: false });
+/** Whether the API has a maps provider. Not `enabled`: tells only what is already known. */
+export const usePlacesStatus = (enabled = true) =>
+  useQuery({ enabled, queryKey: ["places-status"], queryFn: () => request(z.object({ isAvailable: z.boolean() }), "GET", "/places/status"), staleTime: Infinity, retry: false });
 
-/** Asks once the customer pauses, and never twice for the same letters. */
-export function useSuggestions(text: string, session: string, enabled: boolean) {
+/** What has been typed, once the customer pauses, and whether it is worth a lookup. */
+export function usePausedInput(text: string) {
   const typed = text.trim().replace(/\s+/g, " ").toLowerCase();
   const [input, setInput] = useState(typed);
   useEffect(() => {
     const timer = setTimeout(() => setInput(typed), PAUSE_MS);
     return () => clearTimeout(timer);
   }, [typed]);
+  return { input, isReady: input.length >= MIN_LETTERS && input === typed };
+}
+
+/** Never asks twice for the same letters. */
+export function useSuggestions(text: string, session: string, enabled: boolean) {
+  const { input, isReady } = usePausedInput(text);
   return useQuery({
-    enabled: enabled && input.length >= MIN_LETTERS && input === typed,
+    enabled: enabled && isReady,
     queryKey: ["place-suggestions", input],
     queryFn: () => request(z.array(suggestion), "POST", "/places/suggestions", { input, session }),
     staleTime: 5 * 60_000,
