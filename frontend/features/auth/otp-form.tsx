@@ -1,23 +1,23 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Button, ErrorNotice, TextField } from "@/components/form";
 import { request, send } from "@/lib/browser-api";
-import { otpSent, useRefreshSession } from "./api";
+import { otpSent, useRefreshSession, useSignInMethods } from "./api";
 
 interface OtpFormProps {
   onSignedIn?: () => void;
   initialPhone?: string;
-  /** Codes come by WhatsApp, not as text messages. */
-  onWhatsApp?: boolean;
   /** Adds the number to the account that is signed in, instead of signing in with it. */
   connect?: boolean;
 }
 
 /** Mobile number, then code. */
-export function OtpForm({ onSignedIn, initialPhone = "", onWhatsApp, connect }: OtpFormProps) {
+export function OtpForm({ onSignedIn, initialPhone = "", connect }: OtpFormProps) {
   const refreshSession = useRefreshSession();
+  const queryClient = useQueryClient();
+  const { data: methods } = useSignInMethods();
   const [phone, setPhone] = useState(initialPhone);
   const [code, setCode] = useState("");
   const [wait, setWait] = useState(0);
@@ -34,6 +34,8 @@ export function OtpForm({ onSignedIn, initialPhone = "", onWhatsApp, connect }: 
     mutationFn: () => send("POST", connect ? "/auth/otp/connect" : "/auth/otp/verify", { phone, code }),
     onSuccess: async () => {
       await refreshSession();
+      // The number may have opened an earlier account, with its own addresses, bookings and orders.
+      if (connect) void queryClient.invalidateQueries();
       onSignedIn?.();
     },
   });
@@ -53,10 +55,11 @@ export function OtpForm({ onSignedIn, initialPhone = "", onWhatsApp, connect }: 
           ask.mutate();
         }}
       >
-        <TextField label="Mobile number" hint={`10 digits. We send a code to this number${onWhatsApp ? " on WhatsApp" : ""}.`} type="tel" autoComplete="tel-national" inputMode="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} />
+        {connect && <p className="text-muted">If this number already has an account with us, you continue in that one and your Google account is connected to it.</p>}
+        <TextField label="Mobile number" hint={`10 digits. We send a 6-digit code to this number ${methods?.whatsapp ? "on WhatsApp" : "by SMS"}.`} type="tel" autoComplete="tel-national" inputMode="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} />
         <ErrorNotice error={ask.error} />
         <Button type="submit" busy={ask.isPending}>
-          Send code
+          {connect ? "Send code" : "Continue with mobile number"}
         </Button>
       </form>
     );
@@ -85,7 +88,7 @@ export function OtpForm({ onSignedIn, initialPhone = "", onWhatsApp, connect }: 
       <ErrorNotice error={verify.error ?? ask.error} />
       <div className="flex flex-wrap gap-3">
         <Button type="submit" busy={verify.isPending} disabled={code.length !== 6}>
-          {connect ? "Add number" : "Sign in"}
+          {connect ? "Verify number" : "Sign in"}
         </Button>
         <Button variant="secondary" disabled={wait > 0} busy={ask.isPending} onClick={() => ask.mutate()}>
           {wait > 0 ? `New code in ${wait}s` : "Send a new code"}

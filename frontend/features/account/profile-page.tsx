@@ -9,7 +9,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { Button, ErrorNotice, Loading, TextField } from "@/components/form";
 import { PageHeader } from "@/components/section";
-import { googleProblem, useSignInMethods } from "@/features/auth/api";
+import { googleProblem, useNeedsPhone, useSignInMethods } from "@/features/auth/api";
 import { AccountNav, CustomerOnly } from "@/features/auth/customer-only";
 import { GoogleLink } from "@/features/auth/google-link";
 import { SignOutButton } from "@/features/auth/login-page";
@@ -42,15 +42,15 @@ export const ProfilePage = () => (
 const PROFILE_KEY = ["profile"];
 function Profile() {
   const query = useQuery({ queryKey: PROFILE_KEY, queryFn: () => request(profile, "GET", "/account/profile") });
-  const { data: methods } = useSignInMethods();
+  const needsPhone = useNeedsPhone(query.data);
   return (
     <section>
       <h2 className="mb-5 text-2xl text-green">Your details</h2>
       {query.isPending ? <Loading /> : query.data ? <ProfileForm saved={query.data} /> : <ErrorNotice error={query.error} />}
-      {query.data && !query.data.phone && (methods?.sms || methods?.whatsapp) && (
+      {query.data && needsPhone && (
         <div className="mt-8 space-y-3">
           <p>Add your mobile number to sign in with a code as well, and find the same bookings and orders.</p>
-          <OtpForm connect onWhatsApp={methods.whatsapp} onSignedIn={() => void query.refetch()} />
+          <OtpForm connect onSignedIn={() => void query.refetch()} />
         </div>
       )}
     </section>

@@ -14,6 +14,6 @@ import { WhatsAppOtpService } from './whatsapp-otp.service.js';
 @Module({
   controllers: [AuthController, GoogleController],
   providers: [WhatsAppOtpService, OtpSender, OtpService, PhoneAccountsService, SessionService, StaffLoginService, GoogleOAuthService, GoogleAccountsService, SignInMethods],
-  exports: [SignInMethods, SessionService],
+  exports: [SignInMethods, SessionService, PhoneAccountsService],
 })
 export class AuthModule {}

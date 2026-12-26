@@ -54,7 +54,7 @@ The API asks Meta whether the token, number and template are good, at the start 
 
 Meta reports later if a message was not delivered. To see that in the log, also set `WHATSAPP_APP_SECRET` and `WHATSAPP_VERIFY_TOKEN` and add the webhook described above.
 
-**SMS (MSG91):** complete DLT registration, have an OTP template approved, then set `SMS_PROVIDER=msg91`, `MSG91_AUTH_KEY` and `MSG91_OTP_TEMPLATE_ID`. Not needed when Google or WhatsApp sign-in works. Codes go by SMS only with `OTP_PROVIDER=sms`.
+**SMS (MSG91):** complete DLT registration, have an OTP template approved, then set `SMS_PROVIDER=msg91`, `MSG91_AUTH_KEY` and `MSG91_OTP_TEMPLATE_ID`. Not needed when Google or WhatsApp sign-in works. Codes go by SMS only with `OTP_PROVIDER=sms`. From then on the sign-in page offers the mobile number too, and customers who came with Google verify a number before their first booking or order. Each code costs money; `OTP_MAX_PER_HOUR` limits how many are sent.
 
 **Sign-in with Google (free):** customers need this or SMS before booking or ordering can open. In [Google Cloud](https://console.cloud.google.com):
 

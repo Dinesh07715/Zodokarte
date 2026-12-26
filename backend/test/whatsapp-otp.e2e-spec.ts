@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { loadDemoData } from '../prisma/demo-data.js';
 import { PhoneAccountsService } from '../src/auth/phone-accounts.service.js';
 import { createFakeGoogle, FAKE_CLIENT, fakeCode } from './fake-google.js';
 import { startApp, type Agent } from './helpers.js';
@@ -289,7 +290,33 @@ describe('adding a number to a Google account', () => {
     expect(await t.prisma.user.findMany()).toMatchObject([{ phone: null }]);
   });
 
-  it('takes the number from an account that was never used, and from no other', async () => {
+  it('continues in the account the number already has, and takes the cart along', async () => {
+    await loadDemoData(t.prisma);
+    const [one, two] = await t.prisma.productVariant.findMany({ where: { sku: { in: ['sample-dry-mixture-250 g', 'sample-dry-mixture-500 g'] } } });
+    const add = (browser: Agent, variantId: string, quantity: number) => browser.post(`${V1}/cart/items`).send({ variantId, quantity }).expect(200);
+    await ask().expect(200);
+    const before = t.agent();
+    await before.post(`${V1}/auth/otp/verify`).send({ phone: PHONE, code: lastCode() }).expect(204);
+    await before.post(`${V1}/account/addresses`).send(address).expect(201);
+    await add(before, one!.id, 1);
+    const { id } = await t.prisma.user.findUniqueOrThrow({ where: { phone: PHONE } });
+    await age(61);
+
+    const browser = await withGoogle('google-1');
+    await add(browser, one!.id, 2);
+    await add(browser, two!.id, 1);
+    expect((await connect(browser)).status).toBe(204);
+    expect(await t.prisma.user.findMany()).toMatchObject([{ id, phone: PHONE, googleSubject: 'google-1', googleEmail: 'google-1@example.com' }]);
+    // The same browser is still signed in, now to the account with the history.
+    expect((await browser.get(`${V1}/account/addresses`).expect(200)).body).toHaveLength(1);
+    const { items } = (await browser.get(`${V1}/cart`).expect(200)).body as { items: { variantId: string; quantity: number }[] };
+    expect(Object.fromEntries(items.map((i) => [i.variantId, i.quantity]))).toEqual({ [one!.id]: 3, [two!.id]: 1 });
+    // And Google opens it from now on.
+    expect((await (await withGoogle('google-1')).get(`${V1}/account/addresses`).expect(200)).body).toHaveLength(1);
+    expect(await t.prisma.user.count()).toBe(1);
+  });
+
+  it('takes the number from an account that was never used, and joins no two that were', async () => {
     await ask().expect(200);
     await enter(lastCode()).expect(204);
     await age(61);
@@ -303,9 +330,17 @@ describe('adding a number to a Google account', () => {
     await used.post(`${V1}/account/addresses`).send(address).expect(201);
     await age(61);
     const second = await withGoogle('google-2');
+    await second.post(`${V1}/account/addresses`).send(address).expect(201);
     const refused = await connect(second, '9000000055');
     expect([refused.status, problem(refused)]).toEqual([409, 'PHONE_IN_USE']);
     expect((await used.get(`${V1}/account/addresses`)).body).toHaveLength(1);
+    // Nor one with a Google account of its own, nor a suspended one.
+    const third = await withGoogle('google-3');
+    await age(61);
+    expect(problem(await connect(third))).toBe('PHONE_IN_USE');
+    await t.prisma.user.update({ where: { phone: '+919000000055' }, data: { status: 'SUSPENDED' } });
+    await age(61);
+    expect(problem(await connect(third, '9000000055'))).toBe('PHONE_IN_USE');
     // Nor a second number for the same account, nor one of staff.
     expect(problem(await connect(browser, '9000000056'))).toBe('PHONE_SET');
     await t.prisma.user.create({ data: { role: 'ADMIN', email: 'owner@example.com', passwordHash: 'x', phone: '+919000000057' } });

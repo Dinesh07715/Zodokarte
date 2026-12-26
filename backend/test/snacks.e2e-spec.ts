@@ -4,6 +4,7 @@ import { demoPincodes, demoProducts, DEMO_STOCK, loadDemoData } from '../prisma/
 import type { AdminDeliveryResponse } from '../src/admin/admin-delivery.controller.js';
 import type { AdminProductResponse } from '../src/admin/products.dto.js';
 import { OtpSender } from '../src/auth/otp-sender.js';
+import { PhoneAccountsService } from '../src/auth/phone-accounts.service.js';
 import type { CartResponse } from '../src/cart/cart.dto.js';
 import type { OrderResponse } from '../src/orders/orders.dto.js';
 import type { ProductResponse, ProductSummaryResponse } from '../src/snacks/snacks.responses.js';
@@ -59,6 +60,30 @@ async function order(agent: Agent, variantId = pack.dry, quantity = 2, pincode =
   const { total } = await sendTo(agent, pincode);
   return (await agent.post(`${V1}/orders`).send(orderRequest(total, pincode)).expect(201)).body as OrderResponse;
 }
+
+describe('a customer without a mobile number', () => {
+  it('proves one before the order, wherever a code can be sent', async () => {
+    const { id } = await t.prisma.user.findUniqueOrThrow({ where: { phone: PHONE } });
+    await t.prisma.user.update({ where: { id }, data: { phone: null, phoneVerifiedAt: null, googleSubject: 'google-1', googleEmail: 'test@example.com' } });
+    await add(customer, pack.dry, 2);
+    const { total } = await sendTo(customer, demoPincodes.local);
+    const body = orderRequest(total);
+    expect(codeOf((await customer.post(`${V1}/orders`).send(body).expect(409)).body)).toBe('PHONE_NEEDED');
+    expect(await t.prisma.snackOrder.count()).toBe(0);
+
+    const phones = t.app.get(PhoneAccountsService);
+    const ways = vi.spyOn(t.app.get(OtpSender), 'ways').mockResolvedValueOnce({ sms: false, whatsapp: false });
+    await expect(phones.assertProven(id)).resolves.toBeUndefined(); // Nobody could prove one, so the typed number has to do.
+    ways.mockRestore();
+    await expect(phones.assertProven(id)).rejects.toMatchObject({ status: 409 });
+
+    await t.prisma.user.update({ where: { id }, data: { phone: PHONE, phoneVerifiedAt: new Date() } });
+    await customer.post(`${V1}/orders`).send(body).expect(201);
+    await t.prisma.user.update({ where: { id }, data: { phone: null, phoneVerifiedAt: null } });
+    await customer.post(`${V1}/orders`).send(body).expect(201); // A repeat gets the same answer.
+    expect(await t.prisma.snackOrder.count()).toBe(1);
+  });
+});
 
 describe('catalogue', () => {
   const slugs = async (query = '') => ((await t.agent().get(`${V1}/snacks/products${query}`).expect(200)).body as ProductSummaryResponse[]).map((p) => p.slug.replace('sample-', ''));
