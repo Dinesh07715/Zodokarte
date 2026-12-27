@@ -17,7 +17,7 @@ interface Setup {
 }
 function service({ entered, location = kitchen, provider = 'google' }: Setup = {}) {
   const prisma = { deliveryPincode: { findUnique: () => Promise.resolve(entered ? { distanceKm: new Prisma.Decimal(entered) } : null), count: () => Promise.resolve(entered ? 1 : 0) } };
-  return new RoadDistanceService(prisma as unknown as PrismaService, { get: () => Promise.resolve(location) } as unknown as SettingsService, { MAPS_PROVIDER: provider, GOOGLE_MAPS_API_KEY: 'secret-key', GEOAPIFY_API_KEY: 'other-key' } as Env);
+  return new RoadDistanceService(prisma as unknown as PrismaService, { get: () => Promise.resolve(location) } as unknown as SettingsService, { MAPS_PROVIDER: provider, GOOGLE_MAPS_API_KEY: 'secret-key' } as Env);
 }
 
 beforeEach(() => vi.stubGlobal('fetch', fetchMock));
@@ -75,34 +75,6 @@ describe('RoadDistanceService', () => {
     expect(await service({ provider: 'none' }).isAvailable()).toBe(false);
     expect(await service({ provider: 'none', entered: '3' }).isAvailable()).toBe(true);
     expect(await service().isAvailable()).toBe(true);
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-});
-
-describe('with Geoapify', () => {
-  const place = (postcode: string, result_type = 'postcode') => ({ results: [{ lat: 17.49, lon: 78.41, postcode, result_type }] });
-  const answers = (...bodies: object[]) => bodies.forEach((body) => fetchMock.mockResolvedValueOnce(Response.json(body)));
-  const urls = () => fetchMock.mock.calls.map(([url]) => new URL(url));
-
-  it('finds the PIN code, then the way there by road, once', async () => {
-    answers(place('500 072'), { features: [{ properties: { distance: 12_345 } }] });
-    const distances = service({ provider: 'geoapify' });
-    expect((await distances.find('500072'))?.toString()).toBe('12.35');
-    expect((await distances.find('500072'))?.toString()).toBe('12.35');
-    expect(urls().map((u) => u.pathname)).toEqual(['/v1/geocode/search', '/v1/routing']);
-    expect(urls()[0]!.searchParams.get('text')).toBe('500072, India');
-    expect(urls()[1]!.searchParams.get('waypoints')).toBe('17,78|17.49,78.41');
-  });
-
-  it('never guesses, and asks nobody when the owner knows', async () => {
-    answers(place('500001'));
-    expect(await service({ provider: 'geoapify' }).find('500072')).toBeNull();
-    answers(place('500072', 'suburb'));
-    expect(await service({ provider: 'geoapify' }).find('500072')).toBeNull();
-    answers(place('500072'), { features: [] });
-    expect(await service({ provider: 'geoapify' }).find('500072')).toBeNull();
-    fetchMock.mockClear();
-    expect((await service({ provider: 'geoapify', entered: '9' }).find('500072', 'place-1'))?.toString()).toBe('9');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

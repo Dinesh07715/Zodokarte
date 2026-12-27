@@ -39,13 +39,6 @@ export const EVENTS = {
     subject: 'Your booking {{reference}} is confirmed',
     body: 'Hello {{name}},\n\nBooking {{reference}} is confirmed: {{menu}} for {{guests}} guests, {{meal}} on {{date}}.\n\nTotal {{total}}, paid {{paid}}, left to pay {{balance}}.\n\n{{note}}\n\nYour menu: {{link}}',
   },
-  'booking.preparing': {
-    title: 'Catering being prepared',
-    audience: 'CUSTOMER',
-    variables: BOOKING,
-    subject: 'We are cooking for your booking {{reference}}',
-    body: 'Hello {{name}},\n\nWe have started on the food for booking {{reference}}, {{meal}} on {{date}}.\n\n{{note}}\n\nFollow it here: {{link}}',
-  },
   'booking.dispatched': {
     title: 'Catering on its way',
     audience: 'CUSTOMER',
@@ -57,7 +50,7 @@ export const EVENTS = {
     title: 'Catering delivered',
     audience: 'CUSTOMER',
     variables: BOOKING,
-    subject: 'Delivered: your booking {{reference}} and its invoice',
+    subject: 'Your food has been delivered',
     body: 'Hello {{name}},\n\nThe food for booking {{reference}} has been delivered. Thank you for choosing {{business}}.\n\n{{note}}',
   },
   'booking.cancelled': {
@@ -81,20 +74,6 @@ export const EVENTS = {
     subject: 'Your order {{reference}} is accepted',
     body: 'Hello {{name}},\n\nWe have accepted order {{reference}} and will start on it soon.\n\n{{note}}\n\nFollow it here: {{link}}',
   },
-  'order.preparing': {
-    title: 'Snack order being prepared',
-    audience: 'CUSTOMER',
-    variables: ORDER,
-    subject: 'We are preparing your order {{reference}}',
-    body: 'Hello {{name}},\n\nWe are preparing order {{reference}} now.\n\n{{note}}\n\nFollow it here: {{link}}',
-  },
-  'order.ready': {
-    title: 'Snack order packed',
-    audience: 'CUSTOMER',
-    variables: ORDER,
-    subject: 'Your order {{reference}} is packed',
-    body: 'Hello {{name}},\n\nOrder {{reference}} is packed and will leave our kitchen soon.\n\n{{note}}\n\nFollow it here: {{link}}',
-  },
   'order.dispatched': {
     title: 'Snack order on its way',
     audience: 'CUSTOMER',
@@ -106,7 +85,7 @@ export const EVENTS = {
     title: 'Snack order delivered',
     audience: 'CUSTOMER',
     variables: ORDER,
-    subject: 'Delivered: your order {{reference}} and its invoice',
+    subject: 'Your order {{reference}} has been delivered',
     body: 'Hello {{name}},\n\nOrder {{reference}} has been delivered. Thank you for ordering from {{business}}.\n\n{{note}}',
   },
   'order.cancelled': {

@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { Equals, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, MaxLength, ValidateNested } from 'class-validator';
-import { ContactDto, ContactResponse, VenueDto } from '../common/contact.dto.js';
+import { ContactDto, VenueDto } from '../common/contact.dto.js';
 import { OptionalText } from '../common/validators.js';
 import { OrderStatus, PackagingType } from '../generated/prisma/client.js';
 
@@ -38,7 +38,7 @@ export class OrderTimelineEntryResponse {
   @ApiProperty() at!: string;
 }
 export class OrderResponse extends OrderSummaryResponse {
-  @ApiProperty({ type: ContactResponse }) contact!: ContactResponse;
+  @ApiProperty({ type: ContactDto }) contact!: ContactDto;
   @ApiProperty({ type: VenueDto }) address!: VenueDto;
   @ApiProperty({ type: String, nullable: true }) instructions!: string | null;
   @ApiProperty({ type: Number, nullable: true, description: 'By road' }) distanceKm!: number | null;

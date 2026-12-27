@@ -4,9 +4,7 @@ import { z } from 'zod';
 import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
 import type { NotificationChannel } from '../generated/prisma/client.js';
-import { escape } from './escape.js';
 import { variablesIn, type Variables } from './events.js';
-import { invoiceHtml, invoiceText, type Invoice } from './invoice.js';
 import { sendMsg91Flow } from './msg91.js';
 import { ProviderRefusal } from './provider-refusal.js';
 
@@ -19,8 +17,6 @@ export interface Message {
   /** Name of the wording approved by WhatsApp or, for SMS, MSG91's flow id. */
   providerTemplateId: string | null;
   variables: Variables;
-  /** Set out below the text of an email. */
-  invoice?: Invoice;
 }
 export type ChannelMode = 'LIVE' | 'LOG' | 'OFF';
 
@@ -53,8 +49,8 @@ export class Channels {
     return this.whatsapp(recipient, message, message.providerTemplateId);
   }
 
-  private async email(id: string, to: string, { subject, text, invoice }: Message): Promise<string> {
-    const body = { from: this.env.EMAIL_FROM, to: [to], subject, text: invoice ? `${text}\n\n${invoiceText(invoice)}` : text, html: toHtml(text) + (invoice ? invoiceHtml(invoice) : '') };
+  private async email(id: string, to: string, { subject, text }: Message): Promise<string> {
+    const body = { from: this.env.EMAIL_FROM, to: [to], subject, text, html: toHtml(text) };
     const answer = await this.post('Resend', 'https://api.resend.com/emails', this.env.RESEND_API_KEY, body, { 'Idempotency-Key': id });
     return z.object({ id: z.string() }).parse(answer).id;
   }
@@ -95,6 +91,7 @@ export class Channels {
 const pick = ({ template, variables }: Message): Variables =>
   Object.fromEntries(variablesIn(template).map((name) => [name, variables[name]?.replace(/\s+/g, ' ').trim() || '-']));
 
+const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const toHtml = (text: string) =>
   text
     .split('\n\n')

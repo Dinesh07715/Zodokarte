@@ -1,6 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { ArrayMaxSize, ArrayNotEmpty, ArrayUnique, IsArray, IsBoolean, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateIf } from 'class-validator';
-import { MealSlot } from '../generated/prisma/client.js';
+import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import { IsPhotoUrl, IsPrice, OptionalText, Text } from '../common/validators.js';
 
 export class SaveMenuDto {
@@ -10,8 +9,6 @@ export class SaveMenuDto {
   @ApiProperty({ example: '149.00' }) @IsPrice() pricePerPerson!: string;
   @ApiProperty() @IsInt() @Min(1) @Max(100_000) minGuests!: number;
   @ApiProperty({ type: Number, nullable: true, description: 'null: the general limit' }) @ValidateIf((o: SaveMenuDto) => o.maxGuests !== null) @IsInt() @Min(1) @Max(100_000) maxGuests!: number | null;
-  @ApiPropertyOptional({ enum: MealSlot, isArray: true, description: 'When it can be booked for. Left out: as before; for a new menu, lunch and dinner' })
-  @IsOptional() @IsArray() @ArrayNotEmpty({ message: 'Choose at least one meal for this menu.' }) @ArrayUnique() @IsEnum(MealSlot, { each: true }) meals?: MealSlot[];
   @ApiProperty() @IsBoolean() isFeatured!: boolean;
   @ApiProperty() @IsInt() @Min(0) @Max(10_000) sortOrder!: number;
   @ApiProperty({ type: String, nullable: true }) @ValidateIf((o: SaveMenuDto) => o.imageUrl !== null) @IsPhotoUrl() imageUrl!: string | null;

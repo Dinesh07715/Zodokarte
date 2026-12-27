@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { addDays, businessDay, businessInstant } from '../common/business-time.js';
 import { money } from '../common/response.js';
-import { Prisma, type BookingStatus, type OrderStatus, type MealSlot } from '../generated/prisma/client.js';
+import { Prisma, type BookingStatus, type OrderStatus } from '../generated/prisma/client.js';
 import { WAITING_FOR_STAFF } from '../orders/order-rules.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
@@ -177,7 +177,7 @@ const owing = (timeZone: string) => Prisma.sql`
   SELECT order_number, contact_name, contact_phone, (created_at AT TIME ZONE ${timeZone})::date, total_amount, total_amount - amount_paid
   FROM snack_orders WHERE status::text IN (${Prisma.join(AGREED_ORDERS)}) AND amount_paid < total_amount`;
 
-const toEvent = (b: { bookingNumber: string; eventDate: Date; slot: MealSlot; guestCount: number; menuName: string; contactName: string; city: string }): EventResponse => ({
+const toEvent = (b: { bookingNumber: string; eventDate: Date; slot: 'LUNCH' | 'DINNER'; guestCount: number; menuName: string; contactName: string; city: string }): EventResponse => ({
   bookingNumber: b.bookingNumber,
   date: b.eventDate.toISOString().slice(0, 10),
   slot: b.slot,
