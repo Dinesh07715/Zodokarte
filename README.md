@@ -1,6 +1,6 @@
 # Zodokarte
 
-Andhra vegetarian catering bookings and snacks ordering, on one website.
+South Indian vegetarian catering bookings and snacks ordering, on one website.
 
 | Folder | What it is | Runs on |
 |---|---|---|

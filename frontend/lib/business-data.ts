@@ -1,5 +1,6 @@
 import type { Menu } from "@/features/catering/api";
 import type { Settings } from "@/features/settings/api";
+import { KITCHEN, KITCHEN_LOGO, SITE_NAME } from "./brand";
 import { env } from "./env";
 
 /**
@@ -13,20 +14,21 @@ export const businessData = (s: Settings) => ({
   "@type": "FoodEstablishment",
   ...BUSINESS,
   name: s.name,
+  alternateName: KITCHEN,
   description: s.tagline,
   url: site,
   hasMenu: `${site}/catering`,
-  servesCuisine: ["Andhra", "South Indian", "Vegetarian"],
+  servesCuisine: ["South Indian", "Vegetarian"],
   ...(s.phone && { telephone: s.phone }),
   ...(s.email && { email: s.email }),
   ...(s.address && { address: postalAddress(s.address) }),
   ...(s.instagramUrl && { sameAs: [s.instagramUrl] }),
-  ...(s.logoUrl && { logo: s.logoUrl }),
+  logo: s.logoUrl ?? `${site}${KITCHEN_LOGO}`,
   ...(s.heroImage && { image: s.heroImage.url }),
 });
 
 /** Tells search engines what to call the website. */
-export const websiteData = (s: Settings) => ({ "@type": "WebSite", "@id": `${site}/#website`, name: s.name, url: `${site}/`, inLanguage: "en-IN", publisher: BUSINESS });
+export const websiteData = (s: Settings) => ({ "@type": "WebSite", "@id": `${site}/#website`, name: s.name, alternateName: SITE_NAME, url: `${site}/`, inLanguage: "en-IN", publisher: BUSINESS });
 
 /** The address is one line of text. City, state and PIN code are taken from it only if they are in it. */
 function postalAddress(address: string) {

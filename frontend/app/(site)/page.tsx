@@ -13,17 +13,20 @@ import { getSettings, type Settings } from "@/features/settings/api";
 import { getDeliveryZones, getProducts } from "@/features/snacks/api";
 import { DeliveryBands } from "@/features/snacks/delivery-bands";
 import { ProductGrid } from "@/features/snacks/product-grid";
+import { KITCHEN, SITE_NAME } from "@/lib/brand";
 import { businessData, websiteData } from "@/lib/business-data";
 import { rupees } from "@/lib/format";
 import { pageMetadata } from "@/lib/metadata";
 
+const TITLE = `${SITE_NAME} | South Indian catering in Hyderabad`;
+
 export const metadata = {
   ...pageMetadata(
     "/",
-    "Zodokarte | Andhra vegetarian catering and snacks in Hyderabad",
-    "Home-style Andhra vegetarian catering in Hyderabad for weddings, house-warmings and office lunches, plus traditional snacks.",
+    TITLE,
+    "Home-style South Indian vegetarian catering in Hyderabad for weddings, house-warmings and office lunches, plus traditional snacks.",
   ),
-  title: { absolute: "Zodokarte | Andhra vegetarian catering and snacks in Hyderabad" },
+  title: { absolute: TITLE },
 };
 
 export default async function HomePage() {
@@ -86,7 +89,8 @@ function Hero({ settings, menu }: { settings: Settings; menu?: Menu }) {
     <section className="overflow-hidden">
       <div className="container-page grid items-center gap-12 py-12 sm:py-16 lg:grid-cols-[1fr_1.05fr] lg:py-24">
         <div>
-          <h1 className="text-4xl text-green sm:text-[3.5rem]">Authentic Andhra Flavours for Every Celebration</h1>
+          <h1 className="text-4xl text-green sm:text-[3.5rem]">Authentic South Indian Flavours for Every Celebration</h1>
+          <p className="mt-3 font-display text-2xl text-terracotta">by {KITCHEN}</p>
           <p className="mt-5 max-w-md text-xl">{settings.tagline}</p>
           <div className="mt-8 flex flex-wrap gap-3">
             <ButtonLink href="/catering">Explore Catering</ButtonLink>

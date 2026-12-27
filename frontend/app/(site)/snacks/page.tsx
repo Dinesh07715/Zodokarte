@@ -11,14 +11,14 @@ import { ProductGrid } from "@/features/snacks/product-grid";
 import { whatsappLink } from "@/lib/format";
 import { pageMetadata } from "@/lib/metadata";
 
-export const metadata = pageMetadata("/snacks", "Andhra snacks from our kitchen in Hyderabad", "Traditional Andhra snacks from Zodokarte's kitchen in Hyderabad, and how far each kind can travel.");
+export const metadata = pageMetadata("/snacks", "South Indian snacks from our kitchen in Hyderabad", "Traditional South Indian snacks from Zodokarte's kitchen in Hyderabad, and how far each kind can travel.");
 
 export default async function SnacksPage() {
   const [products, categories, zones, settings] = await Promise.all([getProducts(), getSnackCategories(), getDeliveryZones(), getSettings()]);
   return (
     <>
       <BreadcrumbData trail={[["Snacks", "/snacks"]]} />
-      <PageHeader title="Andhra snacks">
+      <PageHeader title="South Indian snacks">
         <p>{products.length > 0 ? "What we can send depends on the distance by road from our kitchen." : "Our online snacks list is on its way. Until then, ask us what is ready."}</p>
       </PageHeader>
       <div className="container-page pb-16">

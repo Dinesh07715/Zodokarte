@@ -72,6 +72,24 @@ test("the header fits small phones", async ({ page }) => {
   }
 });
 
+test("every customer page carries the kitchen's name and its logo, undistorted", async ({ page }) => {
+  for (const path of ["/", "/login", "/snacks"]) {
+    await page.goto(path);
+    await expect(page.getByRole("banner").getByRole("link", { name: "Zodokarte by Three Womens Kitchen" })).toBeVisible();
+    await page.getByRole("contentinfo").scrollIntoViewIfNeeded();
+    for (const logo of [page.getByRole("banner").locator("img"), page.getByRole("contentinfo").getByRole("img", { name: "Three Womens Kitchen logo" })]) {
+      await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+      const { width, height } = (await logo.boundingBox())!;
+      expect(width).toBeCloseTo(height, 0);
+      expect(await logo.evaluate((img: HTMLImageElement) => img.naturalWidth === img.naturalHeight)).toBe(true);
+    }
+  }
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Authentic South Indian Flavours for Every Celebration");
+  await expect(page.getByRole("main").getByText("by Three Womens Kitchen", { exact: true })).toBeVisible();
+  await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute("content", "Zodokarte by Three Womens Kitchen");
+});
+
 test("the header fits a small laptop", async ({ page, isMobile }) => {
   test.skip(isMobile, "Desktop only");
   for (const width of [1024, 1100, 1280]) {

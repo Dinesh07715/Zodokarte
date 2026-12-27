@@ -24,7 +24,7 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/snacks/[slug]">): Promise<Metadata> {
   const product = await getProduct((await params).slug);
   if (!product) return { title: "Snack not found", robots: { index: false } };
-  return pageMetadata(`/snacks/${product.slug}`, `${product.name}, Andhra snack`, `${product.description ?? product.name} From ${rupees(product.fromPrice)}.`, product.image);
+  return pageMetadata(`/snacks/${product.slug}`, `${product.name}, South Indian snack`, `${product.description ?? product.name} From ${rupees(product.fromPrice)}.`, product.image);
 }
 
 export default async function ProductPage({ params }: PageProps<"/snacks/[slug]">) {

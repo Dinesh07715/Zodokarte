@@ -1,8 +1,10 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ContactRows } from "@/features/contact/contact-buttons";
 import { describeHours } from "@/features/contact/hours";
 import type { Settings } from "@/features/settings/api";
+import { KITCHEN, KITCHEN_LOGO } from "@/lib/brand";
 import { phoneNumber } from "@/lib/format";
 import { ACCOUNT_LINKS, NAV_LINKS, POLICY_LINKS } from "@/lib/navigation";
 
@@ -28,12 +30,14 @@ const Links = ({ links }: { links: { href: string; label: string }[] }) => (
 );
 
 export function SiteFooter({ settings }: { settings: Settings }) {
-  const { name, tagline, address, phone, email, instagramUrl, hours } = settings;
+  const { name, tagline, logoUrl, address, phone, email, instagramUrl, hours } = settings;
   return (
     <footer className="bg-charcoal pt-14 pb-24 text-cream">
       <div className="container-page grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.4fr]">
         <div>
+          {!logoUrl && <Image src={KITCHEN_LOGO} alt={`${KITCHEN} logo`} width={128} height={128} className="mb-5 size-32" />}
           <p className="font-display text-2xl">{name}</p>
+          <p>by {KITCHEN}</p>
           <p className="mt-2 mb-4 max-w-xs">{tagline}</p>
           <ContactRows />
         </div>
