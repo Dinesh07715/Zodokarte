@@ -81,7 +81,8 @@ The API asks Google whether it accepts the id and secret, at the start and then 
 4. **Quotas are what really stops the bill.** Under Google Maps Platform, Quotas, set requests per day for each API. The API also stops by itself at `GOOGLE_MAPS_DAILY_LIMIT` (2000 a day for each of search, chosen addresses, geocoding and routes), but its count starts again whenever it restarts, and it does not see the map.
 5. Under Billing, Budgets & alerts, make a small monthly budget with mails at 50, 90 and 100 %. An alert only tells you; it stops nothing.
 6. In Admin, Settings, set the kitchen location. Admin, Delivery shows whether Google is connected and today's requests.
-7. **Try it yourself, because it was built without a key:** find an address, move the pin, compare the kilometres with Google Maps, and look in the browser's console for refused addresses (Content-Security-Policy). Without the browser key the search still works, only without a map.
+7. **Cost.** With India prices (billing and main use in India) Google gives 70,000 requests a month free for each of search, chosen addresses, geocoding, routes and maps ([price list](https://developers.google.com/maps/billing-and-pricing/pricing-india)). Limits of 2,000 a day stay under that: at most 62,000 a month. Set the map loads quota to 2,000 a day too.
+8. **Try it yourself, because it was built without a key:** find an address, move the pin, compare the kilometres with Google Maps, and look in the browser's console for refused addresses (Content-Security-Policy). Without the browser key the search still works, only without a map.
 
 If Google fails or a limit is reached, addresses are typed and distances go by the PIN codes entered under Admin, Delivery. Enter the usual ones there. To go back, set `MAPS_PROVIDER=none`: Geoapify takes over if its key is still set.
 

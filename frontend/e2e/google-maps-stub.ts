@@ -27,6 +27,8 @@ function drawMap() {
       this.center = options.center;
       this.zoom = options.zoom;
       box.style.position = "relative";
+      box.setAttribute("role", "region");
+      box.setAttribute("aria-label", "Map");
       box.addEventListener("click", (event) => {
         if (event.target !== box) return;
         const { left, top, width, height } = box.getBoundingClientRect();
@@ -43,6 +45,7 @@ function drawMap() {
     };
   }
   class AdvancedMarkerElement extends Listening {
+    addEventListener = this.addListener.bind(this);
     pin = document.createElement("div");
     at: Point;
     owner: Map;
@@ -70,12 +73,12 @@ function drawMap() {
       });
       this.pin.addEventListener("pointerup", () => {
         from = undefined;
-        this.handlers.dragend?.({});
+        this.handlers["gmp-dragend"]?.({});
       });
       this.pin.addEventListener("keydown", ({ key }) => {
         if (key !== "ArrowRight") return;
         this.position = { lat: this.at.lat, lng: this.at.lng + 10 * PIXEL };
-        this.handlers.dragend?.({});
+        this.handlers["gmp-dragend"]?.({});
       });
     }
     get position() {

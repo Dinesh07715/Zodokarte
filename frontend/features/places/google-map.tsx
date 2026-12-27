@@ -13,8 +13,8 @@ interface Drawn {
 }
 
 /**
- * Google's map with a pin to drag, by finger or mouse. A tap on the map puts the pin there, and with
- * the pin in focus the arrow keys move it. One finger scrolls the page past the map, and two move the map.
+ * Google's map with a pin to drag, by finger or mouse. A tap on the map puts the pin there. By keyboard,
+ * Alt and Space take the pin up, the arrow keys move it and Space puts it down. One finger scrolls the page past the map, and two move the map.
  */
 export function GoogleMap({ point, reading, onMove }: PlaceMapProps) {
   const box = useRef<HTMLDivElement>(null);
@@ -43,8 +43,8 @@ export function GoogleMap({ point, reading, onMove }: PlaceMapProps) {
           streetViewControl: false,
           fullscreenControl: false,
         });
-        const pin = new marker.AdvancedMarkerElement({ map, position: toLatLng(start.current), gmpDraggable: true, title: "Delivery pin. Move it with the arrow keys." });
-        pin.addListener("dragend", () => pin.position && report(pin.position as google.maps.LatLngLiteral, map.getZoom()));
+        const pin = new marker.AdvancedMarkerElement({ map, position: toLatLng(start.current), gmpDraggable: true, title: "Delivery pin: drag it to the entrance" });
+        pin.addEventListener("gmp-dragend", () => pin.position && report(pin.position as google.maps.LatLngLiteral, map.getZoom()));
         map.addListener("click", ({ latLng }: google.maps.MapMouseEvent) => {
           if (!latLng) return;
           pin.position = latLng;
@@ -91,7 +91,8 @@ export function GoogleMap({ point, reading, onMove }: PlaceMapProps) {
 
   return (
     <div className="relative isolate h-72 overflow-hidden rounded-md border border-muted bg-sand sm:h-80">
-      <div ref={box} role="region" aria-label="Map" className="size-full" />
+      {/* Google names and describes the map to screen readers itself. */}
+      <div ref={box} className="size-full" />
       {isMissing && <p role="status" className="absolute inset-x-0 top-0 z-10 bg-white p-3 font-medium">The map cannot be shown right now. The address you type is enough.</p>}
     </div>
   );
