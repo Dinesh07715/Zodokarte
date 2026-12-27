@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 import { ImageResponse } from '../common/response.js';
-import { IsPincode, IsPlaceId } from '../common/validators.js';
+import { IsCoordinate, IsPincode, IsPlaceId } from '../common/validators.js';
 import { PackagingType } from '../generated/prisma/client.js';
 
 export class AddItemDto {
@@ -14,6 +14,8 @@ export class SetQuantityDto {
 export class SetPincodeDto {
   @ApiProperty({ example: '500050' }) @IsPincode() pincode!: string;
   @ApiPropertyOptional({ description: 'An exact place in that PIN code' }) @IsOptional() @IsPlaceId() placeId?: string;
+  @ApiPropertyOptional({ description: 'The exact point, which wins over the place. The distance to it is always worked out here' }) @IsCoordinate(90) latitude?: number;
+  @ApiPropertyOptional() @IsCoordinate(180) longitude?: number;
 }
 
 export class ReorderDto {
@@ -35,8 +37,12 @@ export class CartItemResponse {
 export class CartDeliveryResponse {
   @ApiProperty() pincode!: string;
   @ApiProperty({ type: String, nullable: true, description: 'The exact place, if the distance is measured to one' }) placeId!: string | null;
+  @ApiProperty({ type: Number, nullable: true, description: 'The exact point, if the customer has given one' }) latitude!: number | null;
+  @ApiProperty({ type: Number, nullable: true }) longitude!: number | null;
   @ApiProperty({ enum: ['READY', 'DISTANCE_UNKNOWN', 'OUT_OF_RANGE', 'NOT_CONFIGURED'] }) status!: string;
   @ApiProperty({ type: Number, nullable: true, description: 'By road from the kitchen' }) distanceKm!: number | null;
+  @ApiProperty({ type: Number, nullable: true, description: 'The same in metres' }) distanceMeters!: number | null;
+  @ApiProperty({ description: 'With DISTANCE_UNKNOWN: Google could not be asked just now, so trying again may help' }) isTemporary!: boolean;
   @ApiProperty({ enum: PackagingType, isArray: true, description: 'What may be sent there' }) allowedPackaging!: PackagingType[];
   @ApiProperty({ type: String, nullable: true, description: 'null: not known yet' }) charge!: string | null;
   @ApiProperty({ type: String, nullable: true }) freeAbove!: string | null;

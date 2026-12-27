@@ -4,6 +4,7 @@ import { cartLineInclude, priceCart, type LineProblem, type PricedCart } from '.
 import type { PolicySnapshot } from '../bookings/booking.mapper.js';
 import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
+import { geoOf } from '../common/point.js';
 import { newReference } from '../common/reference.js';
 import { money } from '../common/response.js';
 import { DeliveryService } from '../delivery/delivery.service.js';
@@ -65,9 +66,14 @@ export class OrdersService {
     const settings = await this.gate.assertOpen();
     await this.phones.assertProven(customerId);
     // Before the transaction, because it may wait for the maps provider.
-    const destination = await this.delivery.locate(dto.address.pincode, dto.address.placeId);
+    const point = geoOf(dto.address);
+    const destination = await this.delivery.locate(dto.address.pincode, point ?? dto.address.placeId);
     if (destination.status !== 'READY') {
-      throw new ConflictException({ code: 'CANNOT_DELIVER', message: 'We cannot take online orders for this PIN code. Please contact us.' });
+      const message =
+        destination.status === 'DISTANCE_UNKNOWN' && destination.isTemporary
+          ? 'We cannot work out the delivery right now. Please try again in a few minutes, or contact us.'
+          : 'We cannot take online orders for this address. Please contact us.';
+      throw new ConflictException({ code: 'CANNOT_DELIVER', message });
     }
 
     const order = await this.prisma.$transaction(async (tx) => {
@@ -83,7 +89,8 @@ export class OrdersService {
 
       const cart = await tx.cart.findUnique({ where: { userId: customerId }, include: { items: { include: cartLineInclude, orderBy: { createdAt: 'asc' } } } });
       if (!cart?.items.length) throw new ConflictException({ code: 'CART_EMPTY', message: 'Your cart is empty.' });
-      if (cart.pincode !== dto.address.pincode || cart.placeId !== (dto.address.placeId ?? null)) {
+      // The place must be the one the cart has checked. A point needs no such check: the distance to it was worked out above, and the total must match.
+      if (cart.pincode !== dto.address.pincode || (!point && cart.placeId !== (dto.address.placeId ?? null))) {
         throw new ConflictException({ code: 'PINCODE_CHANGED', message: 'The delivery address of your cart has changed. Please review your cart.' });
       }
       const priced = priceCart(cart.items, destination);

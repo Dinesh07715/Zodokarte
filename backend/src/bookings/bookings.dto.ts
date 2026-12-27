@@ -4,7 +4,7 @@ import {
   ArrayMaxSize, ArrayUnique, Equals, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
 import { ContactDto, VenueDto } from '../common/contact.dto.js';
-import { IsDay, IsPincode, IsPlaceId, OptionalText } from '../common/validators.js';
+import { IsCoordinate, IsDay, IsPincode, IsPlaceId, OptionalText } from '../common/validators.js';
 import { ALL_DELIVERY_SLOTS, DELIVERY_SLOTS, type DeliverySlot } from './booking-rules.js';
 import { BookingStatus, ChargeType, CustomizationType, MealSlot } from '../generated/prisma/client.js';
 
@@ -26,6 +26,8 @@ const IsDeliverySlot = () => IsIn(ALL_DELIVERY_SLOTS, { message: 'Please choose 
 export class ReachDto {
   @ApiProperty({ example: '500050' }) @IsPincode() pincode!: string;
   @ApiPropertyOptional({ description: 'The suggestion the customer chose; see /places' }) @IsOptional() @IsPlaceId() placeId?: string;
+  @ApiPropertyOptional({ description: 'The exact point, which wins over the place' }) @IsCoordinate(90) latitude?: number;
+  @ApiPropertyOptional() @IsCoordinate(180) longitude?: number;
 }
 
 export class CheckEventDto {
@@ -34,6 +36,8 @@ export class CheckEventDto {
   @ApiProperty() @IsInt() @Min(1) @Max(100_000) guestCount!: number;
   @ApiProperty({ example: '500050' }) @IsPincode() pincode!: string;
   @ApiPropertyOptional({ description: 'The suggestion the customer chose; see /places' }) @IsOptional() @IsPlaceId() placeId?: string;
+  @ApiPropertyOptional({ description: 'The exact point, which wins over the place' }) @IsCoordinate(90) latitude?: number;
+  @ApiPropertyOptional() @IsCoordinate(180) longitude?: number;
   @ApiProperty({ enum: ALL_DELIVERY_SLOTS, description: 'When the food is delivered. Belongs to the meal; see /bookings/window' }) @IsDeliverySlot() deliverySlot!: DeliverySlot;
 }
 
@@ -86,6 +90,8 @@ export class CheckEventResponse {
 export class ReachResponse {
   @ApiProperty({ enum: ['REACHABLE', 'CHECKED_BY_HAND', 'OUTSIDE', 'UNKNOWN'], description: 'CHECKED_BY_HAND: the owner has set no distance limit, so staff look at each address' }) status!: string;
   @ApiProperty({ description: 'For the customer' }) message!: string;
+  @ApiPropertyOptional({ description: 'By road from the kitchen' }) distanceKm?: number;
+  @ApiPropertyOptional() distanceMeters?: number;
 }
 
 export class QuoteLineResponse {
