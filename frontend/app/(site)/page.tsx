@@ -131,12 +131,11 @@ function Hero({ settings, menu }: { settings: Settings; menu?: Menu }) {
   );
 }
 
-function HowItWorks({ settings: { advance, noticeHours, customizationMinGuests } }: { settings: Settings }) {
-  const amount = !advance ? "the advance" : advance.type === "PERCENTAGE" ? `a ${advance.value}% advance` : `an advance of ${rupees(advance.value)}`;
+function HowItWorks({ settings: { noticeHours, customizationMinGuests } }: { settings: Settings }) {
   const steps = [
     ["Select Event Date", `Choose lunch or dinner, at least ${noticeHours} hours ahead. We take only a few events a day.`],
     ["Choose Your Menu", `Pick a set menu. With more than ${customizationMinGuests - 1} guests, you can change its dishes.`],
-    ["Confirm and Pay", `Pay ${amount} to confirm. The balance is due on delivery.`],
+    ["Confirm and Pay", "Check your order, choose when it is delivered, and pay the full amount."],
   ];
   return (
     <Section title="Booking takes three steps">

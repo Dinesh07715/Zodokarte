@@ -24,8 +24,7 @@ The API keeps booking closed, and `/admin/settings` shows **Pending configuratio
 | Most bookings per lunch or dinner | Admin, Settings | Pending |
 | Most guests per lunch or dinner | Admin, Settings | Pending |
 | Cancellation and refund policy | Admin, Settings | Pending |
-| Advance payment | Admin, Settings | 25%, from the current site; confirm |
-| Delivery times | Admin, Settings | Lunch 11:00–14:00, dinner 18:00–21:00, from the current site; confirm |
+| Delivery times | Admin, Settings | Lunch 11:00–14:00, dinner 18:00–21:00, from the current site; confirm. Customers choose a fixed slot inside them: 11:30–12:00, 12:00–12:30, 12:30–13:00, or 18:00–19:00, 19:00–20:00 |
 | A way for customers to sign in: Google (free), WhatsApp codes, or an SMS provider with DLT registration | API variables `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, or `OTP_PROVIDER=msg91_widget` and `MSG91_*`; see [deployment.md](deployment.md) | Pending |
 
 Dish swaps with their prices, and extras with their charges, are set under Admin, Menus. No menu offers any until then, but booking can open without them.
@@ -73,7 +72,7 @@ The owner can now run the business from `/admin` without a developer. No databas
 
 Left out on purpose:
 
-- **Coupons** have a table but no screens. They need rules first: who gets them, and whether they reduce the advance.
+- **Coupons** have a table but no screens. They need rules first: who gets them, and what they reduce.
 - **The dish cooked on a chosen date.** Booking still says "changes daily". It needs a rule for days when several dishes of one course are cooked.
 - **Reviews written by customers on the site.** They need a moderation rule.
 - **A page for the change log.** Every admin change is recorded in `audit_logs`; there is no screen to read it.
@@ -100,15 +99,15 @@ Everything below is covered by tests against **simulated** providers. None has r
 
 How it behaves:
 
-- **Bookings** wait for your approval before the advance is asked for ("Look at bookings before payment"). Turn that off to let customers pay straight away. A verified advance confirms the booking.
-- **Unpaid snack orders** are cancelled after 30 minutes and unpaid advances after the hours you set (no limit by default), but only when online payment is on.
+- **Bookings** wait for your approval before payment is asked for ("Look at bookings before payment"). Turn that off to let customers pay straight away. Bookings are paid in full, and the verified payment confirms them. Bookings made earlier with an advance keep it.
+- **Unpaid snack orders** are cancelled after 30 minutes and unpaid bookings after the hours you set (no limit by default), but only when online payment is on.
 - **Money that arrives too late, or twice,** is refunded by itself.
 - **Messages** say "Sent, not yet confirmed" until the provider reports delivery. MSG91's delivery reports are not connected, so SMS stays at "sent".
 - **Wording** is under Admin, Messages. SMS updates are off until you turn each one on, because each costs money.
 
 Decisions still open:
 
-- How long to hold unpaid snacks (30 minutes) and how many hours customers get for the advance.
+- How long to hold unpaid snacks (30 minutes) and how many hours customers get to pay for a booking.
 - Whether you review bookings before customers pay.
 - How far you travel for events ("Farthest event" under Admin, Settings). While it is empty, no address is refused online and you check each one yourself.
 - How customers pay while online payment is off ("How to pay without online payment" under Admin, Settings).

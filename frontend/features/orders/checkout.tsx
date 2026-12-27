@@ -9,6 +9,7 @@ import { z } from "zod";
 import { ButtonLink } from "@/components/button-link";
 import { Button, Checkbox, ErrorNotice, Loading, TextArea, TextField } from "@/components/form";
 import { TextLink } from "@/components/section";
+import { Steps } from "@/components/steps";
 import { useAddressChoice } from "@/features/account/address-choice";
 import { addressFields, localPhone, useAddresses, type Address } from "@/features/account/api";
 import { useNeedsPhone, useSession } from "@/features/auth/api";
@@ -70,6 +71,7 @@ const Summary = ({ cart }: { cart: Cart }) => (
         <li key={item.variantId} className="flex justify-between gap-6">
           <span>
             {item.quantity} × {item.name}, {item.pack}
+            <span className="block text-muted">{rupees(item.unitPrice)} each</span>
           </span>
           <span>{rupees(item.lineTotal)}</span>
         </li>
@@ -82,7 +84,8 @@ const Summary = ({ cart }: { cart: Cart }) => (
 
 type Values = z.input<typeof schema>;
 /** What a visitor has filled in, while they sign in. */
-const drafts = draftStore<{ values: Values; place: { addressLine: string; placeId?: string; pincode: string; latitude?: number; longitude?: number; isPinned?: boolean } }>("checkout", 1);
+const drafts = draftStore<{ values: Values; place: { addressLine: string; placeId?: string; pincode: string; latitude?: number; longitude?: number; isPinned?: boolean }; isReviewing: boolean }>("checkout", 2);
+const STEPS = ["Delivery details", "Review and place order"];
 
 const schema = z.object({ ...contactFields, pincode: pincodeText, instructions: optionalText(500), acceptedPolicy: z.literal(true, "Please accept the cancellation policy.") });
 
@@ -103,9 +106,11 @@ function CheckoutForm({ cart, user, policy, addresses }: CheckoutFormProps) {
     // Another PIN code chosen in the cart since then means another address.
     return kept?.place.pincode === pincode ? kept : null;
   });
-  const usual = draft ? undefined : addresses.find((a) => a.pincode === pincode); // The default comes first.
+  // The default comes first. Without a PIN code in the cart yet, it also decides where to deliver.
+  const usual = draft ? undefined : addresses.find((a) => (pincode ? a.pincode === pincode : a.isDefault));
   const needsPhone = useNeedsPhone(user);
-  const [isSigningIn, setIsSigningIn] = useState(false);
+  const [isReviewing, setIsReviewing] = useState(draft?.isReviewing ?? false);
+  const heading = useRef<HTMLHeadingElement>(null);
   const changeCart = useCartChange();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -131,7 +136,7 @@ function CheckoutForm({ cart, user, policy, addresses }: CheckoutFormProps) {
   });
   const { register, handleSubmit, formState, setValue, getValues, control } = useForm<Values, unknown, z.output<typeof schema>>({
     resolver: zodResolver(schema),
-    defaultValues: draft?.values ?? { name: user?.name ?? "", phone: localPhone(user?.phone ?? null), email: user?.email ?? "", addressLine: "", landmark: "", city: "", state: "", pincode, instructions: "", ...(usual && addressFields(usual)) },
+    defaultValues: draft?.values ?? { name: user?.name ?? "", phone: localPhone(user?.phone ?? null), email: user?.email ?? "", addressLine: "", landmark: "", city: "", state: "", pincode: usual?.pincode ?? pincode, instructions: "", ...(usual && addressFields(usual)) },
   });
   const { errors } = formState;
   const typedPincode = useWatch({ control, name: "pincode" }).trim();
@@ -171,37 +176,117 @@ function CheckoutForm({ cart, user, policy, addresses }: CheckoutFormProps) {
     else fill(empty);
   });
   const usualPlace = usual?.placeId;
+  const usualPincode = usual?.pincode;
   const { mutate: moveCart } = changeCart;
   useEffect(() => {
     // The cart page asks only for a PIN code. The usual address there may be known more exactly.
-    if (usualPlace) moveCart({ type: "pincode", pincode, placeId: usualPlace });
+    if (usualPincode && (usualPlace || !pincode)) moveCart({ type: "pincode", pincode: usualPincode, placeId: usualPlace });
     // Once, for the address the form starts with.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const submit = async (values: z.output<typeof schema>) => {
-    const { name, phone, landmark, city, state } = values;
-    const { addressLine, latitude, longitude } = place.complete({ addressLine: values.addressLine, pincode });
-    if (!user || needsPhone) {
-      // Checked and priced; only the customer is missing. The house number is part of the address by now.
-      drafts.save({ values: { ...getValues(), addressLine }, place: { addressLine, placeId: placeId ?? undefined, pincode, latitude, longitude, isPinned: latitude !== undefined && place.chosen?.isPinned } });
-      return setIsSigningIn(true);
-    }
-    if (await choice.keep({ name, phone, addressLine, landmark, city, state, pincode, placeId: placeId ?? undefined, latitude, longitude })) placing.mutate({ ...values, addressLine, latitude, longitude });
+  const goTo = (review: boolean) => {
+    placing.reset();
+    setIsReviewing(review);
+    // Loading the page again must not skip the form they went back to.
+    const kept = drafts.read();
+    if (kept) drafts.save({ ...kept, isReviewing: review });
+    // Takes keyboard and screen reader users to the new step.
+    requestAnimationFrame(() => heading.current?.focus());
   };
-  if (isSigningIn && (!user || needsPhone)) {
+  const complete = (addressLine: string) => place.complete({ addressLine, pincode });
+  const review = (values: z.output<typeof schema>) => {
+    if (!cart.canCheckout) return;
+    // The house number is part of the address by now.
+    const { addressLine, latitude, longitude } = complete(values.addressLine);
+    setValue("addressLine", addressLine);
+    drafts.save({ values: { ...getValues(), addressLine }, place: { addressLine, placeId: placeId ?? undefined, pincode, latitude, longitude, isPinned: latitude !== undefined && place.chosen?.isPinned }, isReviewing: true });
+    goTo(true);
+  };
+  /** The button only turns busy on the next render, which a double click can beat. */
+  const isSending = useRef(false);
+  const submit = async (values: z.output<typeof schema>) => {
+    if (isSending.current) return;
+    isSending.current = true;
+    const { name, phone, landmark, city, state } = values;
+    const { addressLine, latitude, longitude } = complete(values.addressLine);
+    const isKept = await choice.keep({ name, phone, addressLine, landmark, city, state, pincode, placeId: placeId ?? undefined, latitude, longitude });
+    if (isKept) await placing.mutateAsync({ ...values, addressLine, latitude, longitude }).catch(() => undefined); // Shown below.
+    isSending.current = false;
+  };
+  const needsAttention = cart.delivery && !cart.canCheckout && !placing.isPending && !placing.isSuccess && (
+    <p role="alert" className="font-medium text-terracotta">
+      {Number(cart.delivery.shortBy) > 0
+        ? `The minimum order for your area is ${rupees(cart.delivery.minOrder!)}. Please add snacks for ${rupees(cart.delivery.shortBy)} more.`
+        : "Something in your cart needs your attention."}{" "}
+      <TextLink href="/cart">Review your cart</TextLink>
+    </p>
+  );
+  const top = (
+    <div>
+      <Steps names={STEPS} current={isReviewing ? 1 : 0} />
+      <h2 ref={heading} tabIndex={-1} className="text-3xl text-green outline-none">{STEPS[isReviewing ? 1 : 0]}</h2>
+    </div>
+  );
+  if (isReviewing) {
+    const { name, phone, email, addressLine, landmark, city, state, instructions } = getValues();
+    const rows = [
+      ["Deliver to", `${addressLine}${landmark ? `, near ${landmark}` : ""}, ${city}${state ? `, ${state}` : ""} ${pincode}`],
+      ...(complete(addressLine).latitude !== undefined ? [["Map", "Your pin goes to the driver"]] : []),
+      ["Contact", [name, phone, email].filter(Boolean).join(", ")],
+      ...(instructions?.trim() ? [["Instructions", instructions]] : []),
+    ];
     return (
-      <section aria-labelledby="sign-in-title" className="space-y-5">
-        <h2 id="sign-in-title" className="text-2xl text-green">{user ? "Verify your mobile number" : "Sign in to place your order"}</h2>
-        <p className="text-lg">Your cart, address and details are kept. You come back to them, and then place the order.</p>
-        {user ? <OtpForm connect initialPhone={getValues("phone")} /> : <CustomerSignIn next="/checkout" initialPhone={getValues("phone")} />}
-        <Button variant="secondary" onClick={() => setIsSigningIn(false)}>
-          Back to your details
-        </Button>
-      </section>
+      <div className="space-y-8">
+        {top}
+        <section aria-labelledby="delivery-title" className="space-y-5 rounded-lg border border-line bg-white p-6">
+          <h3 id="delivery-title" className="text-2xl text-green">Delivery</h3>
+          <dl className="grid grid-cols-[6.5rem_1fr] gap-x-6 gap-y-3">
+            {rows.map(([term, value]) => (
+              <div key={term} className="contents">
+                <dt className="text-muted">{term}</dt>
+                <dd className="font-medium whitespace-pre-line [overflow-wrap:anywhere]">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {cart.delivery && <p>{deliveryText(cart.delivery)}</p>}
+          <Button variant="secondary" disabled={placing.isPending || placing.isSuccess} onClick={() => goTo(false)}>
+            Change delivery details
+          </Button>
+        </section>
+        <section aria-labelledby="place-title" className="space-y-5">
+          <h3 id="place-title" className="text-2xl text-green">{user ? (needsPhone ? "Verify your mobile number" : "Place your order") : "Sign in to place your order"}</h3>
+          {!user ? (
+            <>
+              <p className="text-lg">Your cart, address and details are kept.</p>
+              <CustomerSignIn next="/checkout" initialPhone={getValues("phone")} />
+            </>
+          ) : needsPhone ? (
+            <>
+              <p className="text-lg">We ask for this once, so that we can reach you about your orders.</p>
+              <OtpForm connect initialPhone={getValues("phone")} />
+            </>
+          ) : (
+            <>
+              <p>
+                {payment.data?.isAvailable
+                  ? `You pay the full amount of ${rupees(cart.total)} on the next page. We keep your snacks for ${payment.data.holdMinutes} minutes until then.`
+                  : payment.isSuccess && `You pay nothing now. We will contact you about paying ${rupees(cart.total)}.`}
+              </p>
+              {choice.keeper}
+              <ErrorNotice error={placing.error ?? changeCart.error} />
+              {needsAttention}
+              <Button busy={placing.isPending || placing.isSuccess || choice.isPending || changeCart.isPending} disabled={!cart.canCheckout} onClick={(event) => void handleSubmit(submit, () => goTo(false))(event)}>
+                Place order for {rupees(cart.total)}
+              </Button>
+            </>
+          )}
+        </section>
+      </div>
     );
   }
   return (
-    <form noValidate className="space-y-8" onSubmit={(event) => void handleSubmit(submit)(event)}>
+    <form noValidate className="space-y-8" onSubmit={(event) => void handleSubmit(review)(event)}>
+      {top}
       <fieldset className="grid gap-5 sm:grid-cols-2">
         <legend className="mb-3 font-display text-2xl text-green">Contact</legend>
         <TextField label="Name" autoComplete="name" error={errors.name?.message} {...register("name")} />
@@ -240,28 +325,16 @@ function CheckoutForm({ cart, user, policy, addresses }: CheckoutFormProps) {
           {changeCart.isPending ? "Working out the delivery…" : cart.delivery && typedPincode === pincode && deliveryText(cart.delivery)}
         </p>
         <TextArea className="sm:col-span-2" label="Delivery instructions (optional)" rows={3} error={errors.instructions?.message} {...register("instructions")} />
-        {user && choice.keeper}
       </fieldset>
       <section aria-labelledby="policy-title">
         <h2 id="policy-title" className="text-2xl text-green">Cancellation policy</h2>
         <p className="mt-2 whitespace-pre-line">{policy}</p>
         <Checkbox label="I accept the cancellation policy" error={errors.acceptedPolicy?.message} {...register("acceptedPolicy")} />
       </section>
-      <p>
-        {payment.data?.isAvailable
-          ? `You pay on the next page. We keep your snacks for ${payment.data.holdMinutes} minutes until then.`
-          : payment.isSuccess && "You pay nothing now. We will contact you about the payment."}
-      </p>
-      <ErrorNotice error={placing.error ?? changeCart.error} />
-      {needsPhone && <p>You verify your mobile number on the next step, only this once. Everything you have filled in is kept.</p>}
-      {!user && <p>You sign in on the next step. Everything you have filled in is kept.</p>}
-      {!cart.canCheckout && !placing.isPending && !placing.isSuccess && (
-        <p role="alert" className="font-medium text-terracotta">
-          Something in your cart needs your attention. <TextLink href="/cart">Review your cart</TextLink>
-        </p>
-      )}
-      <Button type="submit" busy={placing.isPending || placing.isSuccess || choice.isPending || changeCart.isPending || place.isPending} disabled={!cart.canCheckout}>
-        Place order for {rupees(cart.total)}
+      <ErrorNotice error={changeCart.error} />
+      {needsAttention}
+      <Button type="submit" busy={changeCart.isPending || place.isPending} disabled={!!cart.delivery && !cart.canCheckout}>
+        Review your order
       </Button>
     </form>
   );

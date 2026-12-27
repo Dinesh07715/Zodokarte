@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
-import { chooseTimes } from "./forms";
+import { chooseSlot, continueBooking } from "./forms";
 import { canSignIn, enterCode, newPhone, staffSignIn } from "./sign-in";
 
 /**
@@ -28,42 +28,41 @@ async function fillAddress(page: Page, phone?: string) {
 
 test("a customer books a customised menu, and staff confirm it", async ({ page, browser, isMobile }) => {
   test.setTimeout(60_000);
-  // From the homepage: the catering menus, then one menu, then availability before anything else.
+  // From the homepage: the catering menus, then one menu, which is never asked for again.
   await page.goto("/");
   await page.getByRole("link", { name: "Explore Catering" }).click();
   await expect(page).toHaveURL(/\/catering$/);
-  await expect(page.getByRole("main").getByRole("link", { name: "Check availability" })).toHaveAttribute("href", "/catering/book");
+  await expect(page.getByRole("main").getByRole("heading", { name: "Grand Wedding Spread" })).toBeVisible();
+  await expect(page.getByText("Check availability").filter({ visible: true })).toHaveCount(0);
   await page.getByRole("link", { name: /^Book Now.*Grand Wedding Spread/ }).click();
+  await expect(page.getByRole("region", { name: "Grand Wedding Spread" }).getByText("₹290")).toBeVisible();
+  await expect(page.getByText("Festive Veg Spread").filter({ visible: true })).toHaveCount(0);
   await page.getByLabel("Number of guests").fill("5");
-  await expect(page.getByText("Enter a number from 10 to 200.")).toBeVisible();
-  await page.getByRole("button", { name: "Check availability" }).click();
-  for (const problem of ["Choose a date.", "Choose when the event starts.", "Choose when the food should arrive.", "Choose when the food is served.", "Enter the address for delivery.", "Enter a 6-digit PIN code.", "Enter your name.", "Enter a 10-digit Indian mobile number."]) await expect(page.getByText(problem)).toBeVisible();
+  await expect(page.getByText(/Enter a number from \d+ to 200\./)).toBeVisible();
+  await continueBooking(page);
+  for (const problem of ["Choose a date.", "Choose a delivery slot.", "Enter the address for delivery.", "Enter a 6-digit PIN code.", "Enter your name.", "Enter a 10-digit Indian mobile number."]) await expect(page.getByText(problem)).toBeVisible();
   await expectAccessible(page);
+  for (const gone of ["Event type", "Event starts at", "Food should arrive at", "Food is served at", /^Setting up/, /^Floor/, "Is there a lift?", /^Parking/]) await expect(page.getByLabel(gone)).toHaveCount(0);
   await page.getByLabel("Number of guests").fill("120");
-  await expect(page.getByLabel("Event type")).toHaveCount(0);
   // Each device books from its own end of next month, so parallel runs do not compete for a place.
   const dayName = await chooseDate(page, isMobile);
   await expect(page.getByText(`Lunch on ${dayName} for 120 guests`)).toBeVisible();
-  // Impossible times are explained beside the field, and cannot be sent.
-  await expect(page.getByText("We deliver lunch between 11:00 am and 2:00 pm.")).toBeVisible();
-  await expect(page.getByLabel("Food should arrive at").getByRole("option")).toHaveCount(8);
-  await page.getByLabel("Event starts at").selectOption("1:30 pm");
-  await page.getByLabel("Food should arrive at").selectOption("12:00 pm");
-  await page.getByLabel("Food is served at").selectOption("1:00 pm");
-  await expect(page.getByText("The food cannot be served before the event starts.")).toBeVisible();
-  await chooseTimes(page);
-  await expect(page.getByText("The food cannot be served before the event starts.")).toBeHidden();
-  await page.getByLabel("Setting up at (optional)").selectOption("12:30 pm");
+  await expect(page.getByText("₹34,800 for 120 guests")).toBeVisible();
+  await page.getByRole("radio", { name: "11:30 am to 12:00 pm" }).check();
   const phone = newPhone();
   await fillAddress(page, phone);
   await expect(page.getByText("We check that we can deliver to this address before we confirm.")).toBeVisible();
   await page.getByLabel("Less spice").check();
   await expectAccessible(page);
-  await page.getByRole("button", { name: "Check availability" }).click();
+  await continueBooking(page);
 
-  await expect(page.getByRole("heading", { name: "Choose a menu" })).toBeFocused();
+  // So many guests can change dishes: of their own menu, until they ask for another.
+  await expect(page.getByRole("heading", { name: "Your menu", level: 2 })).toBeFocused();
+  await expect(page.getByRole("region", { name: "Grand Wedding Spread" }).getByText("₹34,800 for 120 guests")).toBeVisible();
+  await expect(page.getByRole("radio")).toHaveCount(0);
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Change menu" }).click();
   await expect(page.getByRole("radio", { name: /Grand Wedding Spread/ })).toBeChecked();
-  await expect(page.getByText("₹34,800 for 120 guests")).toBeVisible();
   // Side by side, and another menu chosen from there and back.
   await page.getByText("Compare these menus side by side").click();
   const table = page.getByRole("table");
@@ -81,7 +80,9 @@ test("a customer books a customised menu, and staff confirm it", async ({ page, 
   await page.getByRole("button", { name: "Continue" }).click();
 
   const summary = page.getByRole("region", { name: "Order summary" });
-  for (const text of ["11:00 am", "12:00 pm", "12:30 pm", "1:00 pm", dayName, "1 Test Street, Hyderabad 500050", "Less spice", "Guthuvankaya Curry", "₹38,100", "₹9,525", "₹28,575", "Included in the price"]) await expect(summary.getByText(text, { exact: true }).first()).toBeVisible();
+  for (const text of ["Lunch", "11:30 am to 12:00 pm", dayName, "1 Test Street, Hyderabad 500050", "Less spice", "Guthuvankaya Curry", "₹38,100", "Included in the price"]) await expect(summary.getByText(text, { exact: true }).first()).toBeVisible();
+  await expect(summary.getByText(/Advance|Balance/)).toHaveCount(0);
+  await expect(page.getByText("you pay the full amount of ₹38,100 on this website")).toBeVisible();
   await expectAccessible(page);
   // Another menu costs less, and the event stays as it was.
   await page.getByRole("button", { name: "Change menu" }).click();
@@ -92,7 +93,12 @@ test("a customer books a customised menu, and staff confirm it", async ({ page, 
   await page.getByRole("button", { name: "Change event details" }).click();
   await expect(page.getByLabel("Number of guests")).toHaveValue("120");
   await expect(page.getByLabel("Address", { exact: true })).toHaveValue("1 Test Street");
-  await page.getByRole("button", { name: "Check availability" }).click();
+  await expect(page.getByRole("radio", { name: "11:30 am to 12:00 pm" })).toBeChecked();
+  await expect(page.getByRole("region", { name: "Festive Veg Spread" })).toBeVisible();
+  await continueBooking(page);
+  // No dish of this menu can be changed, so nothing is asked.
+  await expect(summary.getByText("₹28,800").first()).toBeVisible();
+  await page.getByRole("button", { name: "Change menu" }).click();
   await page.getByRole("radio", { name: /Grand Wedding Spread/ }).check();
   await page.getByLabel("Curries: Veg Curry").selectOption({ label: "Guthuvankaya Curry (+₹15 per person)" });
   await page.getByLabel(/Add Sample live counter/).check();
@@ -103,7 +109,7 @@ test("a customer books a customised menu, and staff confirm it", async ({ page, 
   await page.goto("/catering");
   await page.goto("/catering/book");
   await expect(summary.getByText("₹38,100").first()).toBeVisible();
-  await expect(summary.getByText("12:30 pm")).toBeVisible();
+  await expect(summary.getByText("11:30 am to 12:00 pm")).toBeVisible();
   await expect(page.getByLabel("Mobile number")).toHaveValue(phone);
   await enterCode(page, phone);
   await page.getByRole("button", { name: "Confirm booking" }).click();
@@ -121,7 +127,8 @@ test("a customer books a customised menu, and staff confirm it", async ({ page, 
   const payment = page.getByRole("region", { name: "Payment details" });
   await expect(payment.getByText("Not paid yet")).toBeVisible();
   await expect(payment.getByText("There is nothing to pay yet.")).toBeVisible();
-  for (const time of ["11:00 am", "12:00 pm", "12:30 pm", "1:00 pm"]) await expect(page.getByRole("main").getByText(time, { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("main").getByText("11:30 am to 12:00 pm")).toBeVisible();
+  await expect(page.getByText(/Advance/)).toHaveCount(0);
   await expect(page.getByText("Guthuvankaya Curry").first()).toBeVisible();
   await expectAccessible(page);
   const number = new URL(page.url()).pathname.split("/").pop()!;
@@ -131,43 +138,116 @@ test("a customer books a customised menu, and staff confirm it", async ({ page, 
   await staff.goto(`/admin/bookings/${number}`);
   await staffSignIn(staff);
   await expect(staff.getByRole("heading", { name: number })).toBeVisible();
-  await expect(staff.getByText("12:30 pm")).toBeVisible();
+  await expect(staff.getByText("Delivery slot: 11:30 am to 12:00 pm")).toBeVisible();
   await expect(staff.getByText("1 Test Street, Hyderabad 500050").first()).toBeVisible();
   await expect(staff.getByRole("button", { name: "Cancel booking" })).toBeDisabled();
   await staff.getByLabel("New note").fill("Internal remark");
   await staff.getByRole("button", { name: "Add note" }).click();
   await expect(staff.getByText("Internal remark")).toBeVisible();
   await staff.getByLabel("Message to the customer").fill("See you there");
-  await staff.getByRole("button", { name: "Ask for the advance" }).click();
-  await expect(staff.getByRole("button", { name: "Ask for the advance" })).toBeHidden();
+  await staff.getByRole("button", { name: "Ask for payment" }).click();
+  await expect(staff.getByRole("button", { name: "Ask for payment" })).toBeHidden();
   await expect(staff.getByRole("button", { name: "Confirm booking" })).toBeVisible();
 
   await page.reload();
   await expect(page.getByRole("heading", { name: "Waiting for your payment" })).toBeVisible();
-  // A quarter of ₹38,100.
-  await page.getByRole("button", { name: "Pay ₹9,525" }).click();
-  await page.getByRole("button", { name: "Simulate a payment of ₹9,525" }).click();
+  await expect(page.getByRole("heading", { name: "Pay for your booking" })).toBeVisible();
+  // A payment that fails takes nothing, and another can follow.
+  await page.getByRole("button", { name: "Pay ₹38,100" }).click();
+  await page.getByRole("button", { name: "Simulate a failure" }).click();
+  await expect(page.getByText("The payment did not go through.")).toBeVisible();
+  await expect(payment.getByText("Not paid yet")).toBeVisible();
+  await page.getByRole("button", { name: "Pay ₹38,100" }).click();
+  await page.getByRole("button", { name: "Simulate a payment of ₹38,100" }).click();
   await expect(page.getByRole("heading", { name: "Your booking is confirmed" })).toBeVisible();
-  await expect(payment.getByText("Advance paid")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Pay the balance" })).toBeVisible();
+  await expect(payment.getByText("Paid in full")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Pay/ })).toHaveCount(0);
   await expect(page.getByText("See you there")).toBeVisible();
   await expect(page.getByText("Internal remark")).toBeHidden();
   await expect(page.getByRole("button", { name: "Cancel request" })).toBeHidden();
 
   await staff.reload();
   await expect(staff.getByRole("button", { name: "Start preparing" })).toBeVisible();
-  await expect(staff.getByRole("link", { name: "₹9,525" })).toBeVisible();
+  await expect(staff.getByRole("link", { name: "₹38,100" })).toBeVisible();
+  await expect(staff.getByText(`Catering, full amount, ${number}`)).toBeVisible();
+  await expect(staff.getByText("Paid so far: ₹38,100. Left to pay: ₹0.")).toBeVisible();
   await expectAccessible(staff);
   await staffContext.close();
+});
+
+test("a menu chosen on the homepage stays chosen, and the slots follow the meal", async ({ page, isMobile }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: /^Book Now.*Festive Veg Spread/ }).click();
+  await expect(page.getByRole("region", { name: "Festive Veg Spread" })).toBeVisible();
+  await page.getByLabel("Number of guests").fill("20");
+  const slots = page.getByRole("group", { name: "Delivery slot" }).getByRole("radio");
+  await expect(slots).toHaveCount(3);
+  for (const time of ["11:30 am to 12:00 pm", "12:00 pm to 12:30 pm", "12:30 pm to 1:00 pm"]) await expect(page.getByRole("radio", { name: time })).toBeVisible();
+  await chooseSlot(page);
+  await page.getByRole("combobox", { name: "Meal" }).selectOption("Dinner");
+  await expect(slots).toHaveCount(2);
+  for (const time of ["6:00 pm to 7:00 pm", "7:00 pm to 8:00 pm"]) await expect(page.getByRole("radio", { name: time })).not.toBeChecked();
+  for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Next month" }).click();
+  await chooseDate(page, isMobile);
+  const phone = newPhone();
+  await fillAddress(page, phone);
+  // The lunch slot chosen before does not count for dinner.
+  await continueBooking(page);
+  await expect(page.getByText("Choose a delivery slot.")).toBeVisible();
+  await page.getByRole("radio", { name: "6:00 pm to 7:00 pm" }).check();
+  const [checked] = await Promise.all([page.waitForRequest("**/api/v1/bookings/check"), continueBooking(page)]);
+  expect(checked.postDataJSON()).toMatchObject({ slot: "DINNER", deliverySlot: "18:00-19:00" });
+
+  // Straight to the review: the menu is not asked for a second time.
+  await expect(page.getByRole("heading", { name: "Review and confirm" })).toBeFocused();
+  const summary = page.getByRole("region", { name: "Order summary" });
+  for (const text of ["Festive Veg Spread", "Dinner", "6:00 pm to 7:00 pm", "₹4,800"]) await expect(summary.getByText(text, { exact: true }).first()).toBeVisible();
+  await enterCode(page, phone);
+  await page.getByLabel("I accept the cancellation policy").check();
+  const [sent] = await Promise.all([page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/v1/bookings")), page.getByRole("button", { name: "Confirm booking" }).click()]);
+  expect(sent.postDataJSON()).toMatchObject({ menuSlug: "festive-veg-spread", guestCount: 20, slot: "DINNER", deliverySlot: "18:00-19:00", expectedTotal: "4800.00" });
+  await expect(page.getByRole("heading", { name: "We have your request" })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel request" }).click();
+  await page.getByRole("button", { name: "Yes, cancel it" }).click();
+  // The next booking starts without the menu of this one, unless they choose it again.
+  await page.goBack();
+  await expect(page.getByRole("region", { name: "Festive Veg Spread" })).toBeVisible();
+  await page.getByRole("contentinfo").getByRole("link", { name: "Catering" }).click();
+  await page.getByRole("banner").getByRole("link", { name: /^Book/ }).click();
+  await expect(page).toHaveURL(/\/catering\/book$/);
+  await expect(page.getByRole("heading", { name: "Event details" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Festive Veg Spread" }).filter({ visible: true })).toHaveCount(0);
+});
+
+test("another menu can be chosen on purpose, and a reload keeps it", async ({ page, isMobile }) => {
+  await page.goto("/catering/book?menu=festive-veg-spread");
+  await page.getByLabel("Number of guests").fill("20");
+  for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Next month" }).click();
+  await chooseDate(page, !isMobile);
+  await chooseSlot(page);
+  await fillAddress(page, newPhone());
+  await page.getByRole("link", { name: "Change menu" }).click();
+  await page.getByRole("main").getByRole("link", { name: /^Book Now.*Bagara Special/ }).click();
+  await expect(page.getByRole("region", { name: "Bagara Special" })).toBeVisible();
+  await expect(page.getByLabel("Number of guests")).toHaveValue("20");
+  await continueBooking(page);
+  const summary = page.getByRole("region", { name: "Order summary" });
+  await expect(summary.getByRole("heading", { name: "Bagara Special" })).toBeVisible();
+  await page.getByRole("button", { name: "Change menu" }).click();
+  await page.getByRole("radio", { name: /Festive Veg Spread/ }).check();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(summary.getByRole("heading", { name: "Festive Veg Spread" })).toBeVisible();
+  await page.reload();
+  await expect(summary.getByRole("heading", { name: "Festive Veg Spread" })).toBeVisible();
 });
 
 test("an event that cannot be booked is refused with the reason, and can be corrected", async ({ page, isMobile }) => {
   await page.goto("/catering/book");
   await page.getByLabel("Number of guests").fill("20");
   await chooseDate(page, isMobile);
-  await chooseTimes(page);
+  await chooseSlot(page);
   await fillAddress(page, newPhone());
-  const button = page.getByRole("button", { name: "Check availability" });
+  const button = page.getByRole("button", { name: "Continue", exact: true });
   const refuse = (status: number, code: string, message: string) => page.route("**/api/v1/bookings/check", (route) => route.fulfill({ status, json: { error: { code, message } } }), { times: 1 });
   await refuse(409, "SLOT_FULL", "This date is full.");
   await button.click();
@@ -184,18 +264,18 @@ test("an event that cannot be booked is refused with the reason, and can be corr
 
 test("while online payment is off, the booking says how to pay and offers no payment", async ({ page, isMobile }) => {
   await page.route("**/api/v1/payments/due?*", (route) =>
-    route.fulfill({ json: { isAvailable: false, mode: "TEST", holdMinutes: 30, reviewBookingsFirst: true, purpose: "BOOKING_ADVANCE", amount: "600.00", deadline: null, instructions: "Test instructions" } }),
+    route.fulfill({ json: { isAvailable: false, mode: "TEST", holdMinutes: 30, reviewBookingsFirst: true, purpose: "BOOKING_FULL", amount: "2400.00", deadline: null, instructions: "Test instructions" } }),
   );
   await page.goto("/my-bookings");
   await enterCode(page, newPhone());
   await page.getByRole("main").getByRole("link", { name: "Book an event" }).click();
   await page.getByLabel("Number of guests").fill("10");
   await page.getByLabel("Meal").selectOption("Dinner");
-  await chooseTimes(page, "Dinner");
+  await chooseSlot(page, "Dinner");
   await page.getByRole("button", { name: "Next month" }).click();
   await chooseDate(page, isMobile);
   await fillAddress(page);
-  await page.getByRole("button", { name: "Check availability" }).click();
+  await continueBooking(page);
   await page.getByRole("radio", { name: /Festive Veg Spread/ }).check();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("I accept the cancellation policy").check();
@@ -211,7 +291,7 @@ test("while online payment is off, the booking says how to pay and offers no pay
   await expect(payment.getByText("Nothing to pay")).toBeVisible();
   // Another booking starts from the beginning.
   await page.getByRole("banner").getByRole("link", { name: /^Book/ }).click();
-  await expect(page.getByRole("button", { name: "Check availability" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeVisible();
   await expect(page.getByLabel("Number of guests")).toHaveValue("");
 });
 
@@ -224,10 +304,10 @@ test("a customer signs in, withdraws a request and signs out", async ({ page, is
   await page.getByRole("main").getByRole("link", { name: "Book an event" }).click();
   await page.getByLabel("Number of guests").fill("10");
   await page.getByLabel("Meal").selectOption("Dinner");
-  await chooseTimes(page, "Dinner");
+  await chooseSlot(page, "Dinner");
   await chooseDate(page, isMobile);
   await fillAddress(page);
-  await page.getByRole("button", { name: "Check availability" }).click();
+  await continueBooking(page);
   await page.getByRole("radio", { name: /Festive Veg Spread/ }).check();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("I accept the cancellation policy").check();

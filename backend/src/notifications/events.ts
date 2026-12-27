@@ -26,11 +26,11 @@ export const EVENTS = {
     body: 'Hello {{name}},\n\nWe have your request {{reference}}: {{menu}} for {{guests}} guests, {{meal}} on {{date}}. The total is {{total}}.\n\nYour date is held. We will confirm it soon.\n\nFollow it here: {{link}}',
   },
   'booking.payment_due': {
-    title: 'Advance payment asked for',
+    title: 'Payment for a booking asked for',
     audience: 'CUSTOMER',
     variables: BOOKING,
-    subject: 'Please pay the advance for {{reference}}',
-    body: 'Hello {{name}},\n\nWe can cook for you on {{date}}. To confirm booking {{reference}}, please pay the advance of {{advance}}.\n\nPlease pay by {{deadline}}.\n\n{{note}}\n\nPay here: {{link}}',
+    subject: 'Please pay for your booking {{reference}}',
+    body: 'Hello {{name}},\n\nWe can cook for you on {{date}}. To confirm booking {{reference}}, please pay {{advance}}.\n\nPlease pay by {{deadline}}.\n\n{{note}}\n\nPay here: {{link}}',
   },
   'booking.confirmed': {
     title: 'Booking and menu confirmed',

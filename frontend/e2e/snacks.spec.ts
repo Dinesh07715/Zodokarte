@@ -75,7 +75,7 @@ test("a customer orders snacks, and staff deliver them", async ({ page, browser 
 
   // Nobody has to sign in before the address and the bill are complete.
   await expect(page.getByText("10 km by road from our kitchen.").filter({ visible: true })).toBeVisible();
-  await page.getByRole("button", { name: "Place order for ₹460" }).click();
+  await page.getByRole("button", { name: "Review your order" }).click();
   await expect(page.getByText("Enter your name.")).toBeVisible();
   await expect(page.getByText("Please accept the cancellation policy.")).toBeVisible();
   await expectAccessible(page);
@@ -84,10 +84,20 @@ test("a customer orders snacks, and staff deliver them", async ({ page, browser 
   // Elsewhere we do not deliver online, and the form says so.
   await page.getByLabel("PIN code", { exact: true }).fill("110001");
   await expect(page.getByText("We do not know the road distance to 110001 yet")).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Place order for/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Review your order" })).toBeDisabled();
   await page.getByLabel("PIN code", { exact: true }).fill("500001");
   await signInToOrder(page, phone);
+  // Everything once more: what, where to, and what it costs.
+  await expect(page.getByText("1 Test Street, Hyderabad 500001")).toBeVisible();
+  const bill = page.getByRole("region", { name: "Your order" });
+  for (const text of ["2 × Sample dry mixture, 500 g", "₹200 each", "₹400", "₹60", "₹460"]) await expect(bill.getByText(text).first()).toBeVisible();
+  await expect(page.getByText("You pay the full amount of ₹460 on the next page.")).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Change delivery details" }).click();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Delivery details" })).toBeVisible();
   await expect(page.getByLabel("Address", { exact: true })).toHaveValue("1 Test Street");
+  await page.getByRole("button", { name: "Review your order" }).click();
   await expect(cartLink(page, "2 packs")).toBeVisible();
   // Two clicks at once make one order.
   const sent: string[] = [];
@@ -118,6 +128,23 @@ test("a customer orders snacks, and staff deliver them", async ({ page, browser 
   await expect(page.getByRole("heading", { name: "Delivered", level: 1 })).toBeVisible();
   await expect(page.getByText("Arriving this evening")).toBeVisible();
   await expect(page.getByRole("button", { name: "Cancel order" })).toBeHidden();
+});
+
+test("the address can wait until the checkout, which works out the delivery from it", async ({ page }) => {
+  await addToCart(page, "sample-dry-mixture", 2);
+  await page.getByRole("link", { name: "See your cart" }).click();
+  await expect(page.getByText("Not known yet")).toBeVisible();
+  await page.getByRole("link", { name: "Continue to checkout" }).click();
+  const phone = newPhone();
+  await fillCheckout(page, phone);
+  await page.getByRole("button", { name: "Review your order" }).click();
+  await expect(page.getByText("Enter a 6-digit PIN code.")).toBeVisible();
+  await page.getByLabel("PIN code", { exact: true }).fill("500001");
+  await expect(page.getByRole("region", { name: "Your order" }).getByText("₹280")).toBeVisible();
+  await signInToOrder(page, phone);
+  await page.getByRole("button", { name: "Place order for ₹280" }).click();
+  await expect(page.getByRole("heading", { name: "We have your order" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pay ₹280" })).toBeVisible();
 });
 
 test("a customer cancels an order and finds it in their account", async ({ page }) => {

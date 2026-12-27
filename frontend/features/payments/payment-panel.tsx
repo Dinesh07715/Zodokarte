@@ -9,7 +9,7 @@ import { dateTime, rupees } from "@/lib/format";
 import { dueKey, paymentRequest, paymentResult, useDue, type Due, type PaymentRequest } from "./api";
 import { openRazorpay } from "./razorpay-window";
 
-const TITLES: Record<NonNullable<Due["purpose"]>, string> = { BOOKING_ADVANCE: "Pay the advance", BOOKING_BALANCE: "Pay the balance", ORDER_FULL: "Pay for your order" };
+const TITLES: Record<NonNullable<Due["purpose"]>, string> = { BOOKING_FULL: "Pay for your booking", BOOKING_ADVANCE: "Pay the advance", BOOKING_BALANCE: "Pay the balance", ORDER_FULL: "Pay for your order" };
 
 interface Props {
   reference: string;

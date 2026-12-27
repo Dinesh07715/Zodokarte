@@ -15,10 +15,19 @@ export interface Due {
 const BALANCE_CAN_BE_PAID: BookingStatus[] = ['CONFIRMED', 'PREPARING', 'OUT_FOR_DELIVERY'];
 const ORDER_CAN_BE_PAID: OrderStatus[] = ['PLACED', 'ACCEPTED', 'PREPARING', 'READY_FOR_DISPATCH', 'OUT_FOR_DELIVERY'];
 
-/** What a customer can pay online now for a booking: first the advance, after confirmation the rest. */
+type Amounts = { totalAmount: Prisma.Decimal; advanceAmount: Prisma.Decimal };
+/** New bookings are paid in full at once. Older ones were made with an advance, and keep it. */
+export const isPaidInFull = ({ totalAmount, advanceAmount }: Amounts): boolean => advanceAmount.gte(totalAmount);
+
+/** As customers and staff see it. A full booking amount is stored as BOOKING_ADVANCE, being what confirms the booking. */
+export const SHOWN_PURPOSES = ['BOOKING_FULL', 'BOOKING_ADVANCE', 'BOOKING_BALANCE', 'ORDER_FULL'] as const;
+export type ShownPurpose = (typeof SHOWN_PURPOSES)[number];
+export const shownPurpose = (purpose: PaymentPurpose, booking: Amounts | null): ShownPurpose => (booking && isPaidInFull(booking) ? 'BOOKING_FULL' : purpose);
+
+/** What a customer can pay online now for a booking: all of it. For older ones first the advance, after confirmation the rest. */
 export function bookingDue(b: { status: BookingStatus; totalAmount: Prisma.Decimal; advanceAmount: Prisma.Decimal; amountPaid: Prisma.Decimal }): Due | null {
   if (b.status === 'AWAITING_PAYMENT') return positive('BOOKING_ADVANCE', b.advanceAmount.sub(b.amountPaid));
-  if (BALANCE_CAN_BE_PAID.includes(b.status)) return positive('BOOKING_BALANCE', b.totalAmount.sub(b.amountPaid));
+  if (BALANCE_CAN_BE_PAID.includes(b.status)) return positive(isPaidInFull(b) ? 'BOOKING_ADVANCE' : 'BOOKING_BALANCE', b.totalAmount.sub(b.amountPaid));
   return null;
 }
 

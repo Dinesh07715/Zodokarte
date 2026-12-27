@@ -15,10 +15,10 @@ async function placeOrder(page: Page): Promise<string> {
   await page.getByLabel("Delivery PIN code").fill("500001");
   await page.getByRole("button", { name: "Check" }).click();
   await page.getByRole("link", { name: "Continue to checkout" }).click();
-  await expect(page.getByText("We keep your snacks for 30 minutes until then.")).toBeVisible();
   const phone = newPhone();
   await fillCheckout(page, phone);
   await signInToOrder(page, phone);
+  await expect(page.getByText("We keep your snacks for 30 minutes until then.")).toBeVisible();
   await page.getByRole("button", { name: /^Place order for/ }).click();
   await expect(page.getByRole("heading", { name: "Pay for your order" })).toBeVisible();
   return new URL(page.url()).pathname.split("/").pop()!;

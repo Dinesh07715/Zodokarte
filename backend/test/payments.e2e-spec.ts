@@ -97,7 +97,7 @@ async function book(): Promise<BookingResponse> {
     addonIds: [],
     eventDate: addDays(businessDay('Asia/Kolkata'), 10),
     slot: 'LUNCH',
-    schedule: { eventStart: '11:00', delivery: '12:00', serving: '13:00' },
+    deliverySlot: '12:00-12:30',
     contact: { name: 'Test Customer', phone: '9000000031', email: '' },
     venue: { addressLine: '1 Test Street', city: 'Hyderabad', pincode: '500050' },
     needs: { lessSpice: false, jainFood: false },
@@ -296,13 +296,43 @@ describe('webhooks', () => {
   });
 });
 
-describe('booking advance and balance', () => {
-  it('is confirmed by the advance and settled by the balance', async () => {
+describe('paying for a booking', () => {
+  const askForPayment = (bookingNumber: string) => staff.patch(`${V1}/admin/bookings/${bookingNumber}/status`).send({ status: 'AWAITING_PAYMENT' }).expect(200);
+
+  it('takes the full amount once, confirms the booking, and staff see it paid in full', async () => {
     const { bookingNumber } = await book();
+    await askForPayment(bookingNumber);
+    expect(await due(bookingNumber)).toMatchObject({ purpose: 'BOOKING_FULL', amount: '12000.00' });
+    // A click repeated, or a second tab, asks Razorpay for one and the same order.
+    const [first, again] = await Promise.all([start(bookingNumber), start(bookingNumber)]);
+    expect(first).toMatchObject({ amount: '12000.00', razorpay: { amountInPaise: 1_200_000 } });
+    expect(again.razorpay!.orderId).toBe(first.razorpay!.orderId);
+
+    // A failed attempt takes nothing and leaves the booking open to another.
+    const failed = pay(first, 'failed');
+    await paymentEvent('payment.failed', failed).expect(200);
+    expect(await bookingNow(bookingNumber)).toMatchObject({ status: 'AWAITING_PAYMENT', amountPaid: '0.00' });
+    const paid = pay(first);
+    expect(codeOf((await confirm(first, paid, 'f'.repeat(64)).expect(400)).body)).toBe('SIGNATURE_INVALID');
+    expect(await bookingNow(bookingNumber)).toMatchObject({ status: 'AWAITING_PAYMENT', amountPaid: '0.00' });
+
+    // The browser and Razorpay's own message report the same payment.
+    await Promise.all([confirm(first, paid).expect(200), paymentEvent('payment.captured', paid).expect(200)]);
+    expect(await bookingNow(bookingNumber)).toMatchObject({ status: 'CONFIRMED', amountPaid: '12000.00', balanceAmount: '0.00', canCancel: false });
+    expect(await due(bookingNumber)).toMatchObject({ purpose: null, amount: null });
+    expect(codeOf((await customer.post(`${V1}/payments`).send({ reference: bookingNumber }).expect(409)).body)).toBe('NOTHING_DUE');
+    const rows = await paymentsOf(bookingNumber);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ purpose: 'BOOKING_FULL', status: 'SUCCEEDED', amount: '12000.00', refundedAmount: '0.00', balanceAmount: '0.00' });
+  });
+
+  it('keeps the advance and the balance of an older booking', async () => {
+    const { bookingNumber } = await book();
+    await t.prisma.booking.update({ where: { bookingNumber }, data: { advanceAmount: '3000' } });
     expect(await due(bookingNumber)).toMatchObject({ amount: null });
     const asked = (await staff.patch(`${V1}/admin/bookings/${bookingNumber}/status`).send({ status: 'AWAITING_PAYMENT' }).expect(200)).body as BookingResponse;
     expect(asked).toMatchObject({ status: 'AWAITING_PAYMENT', canCancel: true });
-    // A quarter of ₹12,000, within the owner's 24 hours.
+    // The quarter agreed then, within the owner's 24 hours.
     const advance = await due(bookingNumber);
     expect(advance).toMatchObject({ purpose: 'BOOKING_ADVANCE', amount: '3000.00' });
     expect(Date.parse(advance.deadline!) - Date.now()).toBeGreaterThan(23 * 3_600_000);
@@ -317,7 +347,7 @@ describe('booking advance and balance', () => {
     expect(await bookingNow(bookingNumber)).toMatchObject({ status: 'CONFIRMED', amountPaid: '12000.00', balanceAmount: '0.00' });
   });
 
-  it('can ask for the advance straight away, if the owner prefers that', async () => {
+  it('can ask for the payment straight away, if the owner prefers that', async () => {
     await setting('payments.reviewBookingsFirst', false);
     const { bookingNumber, status } = await book();
     expect(status).toBe('AWAITING_PAYMENT');
@@ -330,7 +360,7 @@ describe('booking advance and balance', () => {
     const request = await start(bookingNumber);
     await t.prisma.bookingAvailability.updateMany({ data: { isBlocked: true } });
     await paymentEvent('payment.captured', pay(request)).expect(200);
-    expect(await bookingNow(bookingNumber)).toMatchObject({ status: 'AWAITING_PAYMENT', amountPaid: '3000.00', canCancel: false });
+    expect(await bookingNow(bookingNumber)).toMatchObject({ status: 'AWAITING_PAYMENT', amountPaid: '12000.00', canCancel: false });
     await expire();
     await t.prisma.booking.updateMany({ data: { holdExpiresAt: null } });
     await sweep();
@@ -401,10 +431,12 @@ describe('staff', () => {
     await record(bookingNumber, '1000', { id }).expect(200);
     expect(await bookingNow(bookingNumber)).toMatchObject({ status: 'PENDING', amountPaid: '1000.00' });
     await staff.patch(`${V1}/admin/bookings/${bookingNumber}/status`).send({ status: 'AWAITING_PAYMENT' }).expect(200);
-    expect(await due(bookingNumber)).toMatchObject({ amount: '2000.00' });
-    await record(bookingNumber, '2000').expect(200);
-    expect(await bookingNow(bookingNumber)).toMatchObject({ status: 'CONFIRMED', amountPaid: '3000.00' });
-    expect(codeOf((await record(bookingNumber, '9000.01').expect(409)).body)).toBe('AMOUNT_NOT_DUE');
+    expect(await due(bookingNumber)).toMatchObject({ amount: '11000.00' });
+    await record(bookingNumber, '5000').expect(200);
+    expect(await bookingNow(bookingNumber)).toMatchObject({ status: 'AWAITING_PAYMENT', amountPaid: '6000.00' });
+    await record(bookingNumber, '6000').expect(200);
+    expect(await bookingNow(bookingNumber)).toMatchObject({ status: 'CONFIRMED', amountPaid: '12000.00' });
+    expect(codeOf((await record(bookingNumber, '0.01').expect(409)).body)).toBe('AMOUNT_NOT_DUE');
     await record(bookingNumber, '0').expect(409);
     await record(bookingNumber, '100', { method: 'gold' }).expect(400);
 
@@ -412,7 +444,7 @@ describe('staff', () => {
     expect(codeOf((await record(orderNumber, '1').expect(409)).body)).toBe('AMOUNT_NOT_DUE');
     await record(orderNumber, totalAmount).expect(200);
     expect(await orderNow(orderNumber)).toMatchObject({ status: 'PAYMENT_CONFIRMED' });
-    expect(await t.prisma.auditLog.count({ where: { action: 'payment.recorded' } })).toBe(3);
+    expect(await t.prisma.auditLog.count({ where: { action: 'payment.recorded' } })).toBe(4);
   });
 
   it('do not end up with the same amount twice: the second goes back', async () => {

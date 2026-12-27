@@ -261,9 +261,11 @@ export function useChosenPlace(initial: Chosen | undefined, { onChoose, getAddre
       const same = chosen && (chosen.pincode === null || chosen.pincode === address.pincode) ? chosen : undefined;
       // Maps are often wrong about a PIN code, so correcting it does not move a pin.
       const pin = chosen?.isPinned ? (chosen.isUnsure ? undefined : chosen) : same?.addressLine && address.addressLine.includes(same.addressLine) ? same : undefined;
+      // Going back and forth in a form asks for this again: the house comes in front only once.
+      const front = isSearched && !address.addressLine.startsWith(`${house.trim()}, `) ? house.trim() : "";
       return {
         ...address,
-        addressLine: join(isSearched ? house.trim() : "", address.addressLine),
+        addressLine: join(front, address.addressLine),
         placeId: same?.placeId,
         latitude: pin?.latitude,
         longitude: pin?.longitude,

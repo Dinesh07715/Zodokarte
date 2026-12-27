@@ -14,7 +14,7 @@ DLT, WhatsApp wording and Razorpay activation need outside approval and can take
 
 - [ ] Privacy policy and terms, checked by someone who knows Indian law
 - [ ] Cancellation and refund policies for catering and for snacks
-- [ ] Most bookings and most guests per lunch and dinner; advance; delivery times
+- [ ] Most bookings and most guests per lunch and dinner; delivery times
 - [ ] Optional: farthest event in kilometres, with the PIN codes you serve under Admin, Delivery; how to pay without online payment
 - [ ] Real snacks with prices, packs, stock and photographs
 - [ ] Delivery charge and minimum order for each distance band; road distances or a Maps key
@@ -27,7 +27,7 @@ DLT, WhatsApp wording and Razorpay activation need outside approval and can take
 
 - [ ] On a phone, search a real address, move the pin on the map, and check that the driver's map link opens at the pin
 - [ ] Sign in with Google, and with a code sent to a real phone if WhatsApp or MSG91 is used
-- [ ] Book an event, pay the advance with a Razorpay test card, see it confirmed, refund it
+- [ ] Book an event, pay the full amount with a Razorpay test card, see it confirmed, refund it
 - [ ] Order snacks, let a payment fail, pay again, move the order to delivered
 - [ ] Close the payment window half-way; the order can still be paid
 - [ ] Look at the browser console during a payment: no "Content Security Policy" errors

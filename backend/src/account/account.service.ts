@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { money } from '../common/response.js';
 import type { Address, Prisma } from '../generated/prisma/client.js';
+import { shownPurpose } from '../payments/payment-rules.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { AddressResponse, PaymentResponse, ProfileResponse, SaveAddressDto, SaveProfileDto } from './account.dto.js';
 
@@ -99,11 +100,11 @@ export class AccountService {
       where: { OR: [{ booking: { customerId } }, { order: { customerId } }] },
       orderBy: { createdAt: 'desc' },
       take: 100,
-      include: { booking: { select: { bookingNumber: true } }, order: { select: { orderNumber: true } } },
+      include: { booking: { select: { bookingNumber: true, totalAmount: true, advanceAmount: true } }, order: { select: { orderNumber: true } } },
     });
     return payments.map((p) => ({
       reference: p.booking?.bookingNumber ?? p.order?.orderNumber ?? '',
-      purpose: p.purpose,
+      purpose: shownPurpose(p.purpose, p.booking),
       status: p.status,
       amount: money(p.amount),
       refundedAmount: money(p.refundedAmount),

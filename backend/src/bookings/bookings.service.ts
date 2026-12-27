@@ -1,7 +1,7 @@
 import { ConflictException, Inject, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { PhoneAccountsService } from '../auth/phone-accounts.service.js';
 import { SignInMethods } from '../auth/sign-in-methods.service.js';
-import { addDays, businessDay, businessInstant } from '../common/business-time.js';
+import { addDays, businessDay } from '../common/business-time.js';
 import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
 import { newReference } from '../common/reference.js';
@@ -15,8 +15,8 @@ import { PlacesService } from '../places/places.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { bookingInclude, canWithdraw, toBooking, toPrice, toSummary, type BookingRow, type PolicySnapshot } from './booking.mapper.js';
-import { isBookingOpen, NEXT_STATUSES, scheduleProblem, slotStatus, slotWindow, timeStatus, type BookingSettings, type SlotStatus } from './booking-rules.js';
-import type { BookingResponse, BookingSummaryResponse, CheckEventDto, CheckEventResponse, CreateBookingDto, DayResponse, QuoteDto, QuoteResponse, ReachDto, ReachResponse, ScheduleDto } from './bookings.dto.js';
+import { deliverySlots, deliveryTimes, isBookingOpen, NEXT_STATUSES, slotStatus, timeStatus, type BookingSettings, type SlotStatus } from './booking-rules.js';
+import type { BookingResponse, BookingSummaryResponse, CheckEventDto, CheckEventResponse, CreateBookingDto, DayResponse, QuoteDto, QuoteResponse, ReachDto, ReachResponse } from './bookings.dto.js';
 import { pricedMenuInclude, quoteBooking, type Quote } from './pricing.js';
 
 type Tx = Prisma.TransactionClient;
@@ -47,9 +47,10 @@ const REFUSALS: Record<Exclude<SlotStatus, 'AVAILABLE'>, string> = {
 };
 const unavailable = (status: Exclude<SlotStatus, 'AVAILABLE'>) => new ConflictException({ code: `SLOT_${status}`, message: REFUSALS[status] });
 
-function assertPossible(settings: BookingSettings, slot: MealSlot, schedule: ScheduleDto): void {
-  const problem = scheduleProblem(settings, slot, schedule);
-  if (problem) throw new UnprocessableEntityException({ code: 'SCHEDULE_IMPOSSIBLE', message: problem });
+function timesOf(settings: BookingSettings, { eventDate, slot, deliverySlot }: Pick<CreateBookingDto, 'eventDate' | 'slot' | 'deliverySlot'>) {
+  const times = deliveryTimes(settings, eventDate, slot, deliverySlot);
+  if (!times) throw new UnprocessableEntityException({ code: 'DELIVERY_SLOT_INVALID', message: `Please choose one of the delivery slots offered for ${slot === 'LUNCH' ? 'lunch' : 'dinner'}.` });
+  return times;
 }
 type Reach = 'REACHABLE' | 'CHECKED_BY_HAND' | 'OUTSIDE' | 'UNKNOWN';
 
@@ -68,7 +69,11 @@ export class BookingsService {
 
   async getWindow() {
     const settings = await this.settings.getAll();
-    return { isOpen: isBookingOpen(settings, await this.signIn.isPossible()), today: businessDay(settings['business.timezone']) };
+    return {
+      isOpen: isBookingOpen(settings, await this.signIn.isPossible()),
+      today: businessDay(settings['business.timezone']),
+      deliverySlots: { LUNCH: deliverySlots(settings, 'LUNCH'), DINNER: deliverySlots(settings, 'DINNER') },
+    };
   }
 
   /** For display. `create` checks again, inside its transaction. */
@@ -85,7 +90,7 @@ export class BookingsService {
   }
 
   /** Everything about an event that does not depend on the menu. `create` checks it all again. */
-  async check({ eventDate, slot, guestCount, pincode, placeId, schedule }: CheckEventDto): Promise<CheckEventResponse> {
+  async check({ eventDate, slot, guestCount, pincode, placeId, deliverySlot }: CheckEventDto): Promise<CheckEventResponse> {
     const settings = await this.openSettings();
     const { 'catering.minGuests': min, 'catering.maxGuests': max } = settings;
     if (guestCount < min) throw new UnprocessableEntityException({ code: 'TOO_FEW_GUESTS', message: `We cater for at least ${min} guests.` });
@@ -93,7 +98,7 @@ export class BookingsService {
     const ledger = await this.prisma.bookingAvailability.findUnique({ where: { date_slot: { date: new Date(eventDate), slot } } });
     const status = slotStatus(settings, eventDate, slot, guestCount, ledger ?? undefined, new Date());
     if (status !== 'AVAILABLE') throw unavailable(status);
-    if (schedule) assertPossible(settings, slot, schedule);
+    timesOf(settings, { eventDate, slot, deliverySlot });
     return { isDeliveryChecked: await this.assertInReach(settings, pincode, placeId) };
   }
 
@@ -155,10 +160,8 @@ export class BookingsService {
         throw new ConflictException({ code: 'PRICE_CHANGED', message: 'The price has changed since you saw it. Please review the new total.' });
       }
       const byTime = timeStatus(settings, dto.eventDate, dto.slot, new Date());
-      const window = slotWindow(settings, dto.eventDate, dto.slot);
-      if (byTime !== 'AVAILABLE' || !window) throw unavailable(byTime === 'AVAILABLE' ? 'NOT_OFFERED' : byTime);
-      assertPossible(settings, dto.slot, dto.schedule);
-      const at = (time: string) => businessInstant(settings['business.timezone'], dto.eventDate, time);
+      if (byTime !== 'AVAILABLE') throw unavailable(byTime);
+      const delivery = timesOf(settings, dto);
       const availabilityId = await this.reserve(tx, dto, settings);
 
       const paysNow = canPayOnline(settings, this.env) && !settings['payments.reviewBookingsFirst'];
@@ -174,13 +177,10 @@ export class BookingsService {
           availabilityId,
           eventDate: new Date(dto.eventDate),
           slot: dto.slot,
-          eventStartsAt: window.startsAt,
-          eventEndsAt: window.endsAt,
+          eventStartsAt: delivery.startsAt,
+          eventEndsAt: delivery.endsAt,
           guestCount: dto.guestCount,
-          functionStartsAt: at(dto.schedule.eventStart),
-          deliveryAt: at(dto.schedule.delivery),
-          servingAt: at(dto.schedule.serving),
-          setupAt: dto.schedule.setup ? at(dto.schedule.setup) : null,
+          deliveryAt: delivery.startsAt,
           contactName: contact.name,
           contactPhone: contact.phone,
           contactEmail: contact.email,
@@ -194,9 +194,6 @@ export class BookingsService {
           longitude: venue.longitude,
           lessSpice: needs.lessSpice,
           jainFood: needs.jainFood,
-          hasLiftAccess: needs.hasLiftAccess,
-          floorNumber: needs.floorNumber,
-          parkingInfo: needs.parkingInfo,
           specialInstructions: needs.instructions,
           menuId: quote.menu.id,
           menuName: quote.menu.name,
@@ -204,8 +201,9 @@ export class BookingsService {
           pricePerPerson: quote.pricePerPerson,
           additionalCharges: quote.additionalCharges,
           totalAmount: quote.totalAmount,
+          // Bookings are paid in full: what confirms this one is all of it.
           advanceAmount: quote.advanceAmount,
-          policySnapshot: { cancellationPolicy: settings['payments.cancellationPolicy'], advance: settings['payments.advance'] } satisfies PolicySnapshot,
+          policySnapshot: { cancellationPolicy: settings['payments.cancellationPolicy'] } satisfies PolicySnapshot,
           items: { create: quote.dishes.map((dish, sortOrder) => ({ ...dish, sortOrder })) },
           customizations: { create: quote.lines },
           statusUpdates: { create: { status } },

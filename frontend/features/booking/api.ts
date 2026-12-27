@@ -1,16 +1,15 @@
 import { z } from "zod";
+import { plainTime } from "@/features/contact/hours";
+import { clockTime } from "@/lib/format";
 
 export const SLOTS = ["LUNCH", "DINNER"] as const;
 export type Slot = (typeof SLOTS)[number];
 export const SLOT_NAMES: Record<Slot, string> = { LUNCH: "Lunch", DINNER: "Dinner" };
 
-/** Times on the day of the event, as HH:MM on the kitchen's clock. */
-export interface ScheduleInput {
-  eventStart: string;
-  delivery: string;
-  serving: string;
-  setup?: string;
-}
+/** A delivery slot as the API names it: "12:00-12:30", on the kitchen's clock. */
+export const slotText = (deliverySlot: string) => deliverySlot.split("-").map(plainTime).join(" to ");
+/** The slot of a booking that has been made. */
+export const deliveredText = ({ start, end }: { start: string; end: string }) => `${clockTime(start)} to ${clockTime(end)}`;
 
 export const STATUSES = ["PENDING", "AWAITING_PAYMENT", "CONFIRMED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"] as const;
 const status = z.enum(STATUSES);
@@ -25,7 +24,10 @@ export const STATUS_NAMES: Record<BookingStatus, string> = {
   CANCELLED: "Cancelled",
 };
 
-export const bookingWindow = z.object({ isOpen: z.boolean(), today: z.iso.date() });
+const slotNames = z.array(z.string());
+/** `deliverySlots`: what each meal offers. Without any, the meal cannot be booked. */
+export const bookingWindow = z.object({ isOpen: z.boolean(), today: z.iso.date(), deliverySlots: z.object({ LUNCH: slotNames, DINNER: slotNames }).default({ LUNCH: [], DINNER: [] }) });
+export type DeliverySlots = z.output<typeof bookingWindow>["deliverySlots"];
 
 /** `isDeliveryChecked: false`: the owner set no distance limit, so staff look at the address. */
 export const eventCheck = z.object({ isDeliveryChecked: z.boolean() });
@@ -51,6 +53,9 @@ export const customization = z.object({
   ),
 });
 
+/** Bookings are paid in full. Only older ones were made with an advance, which they keep. */
+export const hasAdvance = ({ totalAmount, advanceAmount }: { totalAmount: string; advanceAmount: string }) => Number(advanceAmount) < Number(totalAmount);
+
 const price = z.object({
   basePricePerPerson: z.string(),
   pricePerPerson: z.string(),
@@ -70,6 +75,8 @@ export const bookingSummary = z.object({
   status,
   eventDate: z.iso.date(),
   slot: z.enum(SLOTS),
+  /** Instants. null: booked before customers chose a slot. */
+  deliverySlot: z.object({ start: z.string(), end: z.string() }).nullable().default(null),
   guestCount: z.number(),
   menuName: z.string(),
   totalAmount: z.string(),
@@ -81,7 +88,7 @@ export type BookingSummary = z.output<typeof bookingSummary>;
 export const booking = bookingSummary.extend({
   startsAt: z.string(),
   endsAt: z.string(),
-  /** Instants. null: booked before these were asked. */
+  /** Instants, of older bookings only. */
   schedule: z.object({ eventStart: z.string(), delivery: z.string(), serving: z.string(), setup: z.string().nullable() }).nullable().default(null),
   contact: z.object({ name: z.string(), phone: z.string(), email: z.string().optional() }),
   venue: z.object({ addressLine: z.string(), landmark: z.string().optional(), city: z.string(), state: z.string().optional(), pincode: z.string(), placeId: z.string().optional(), latitude: z.number().optional(), longitude: z.number().optional() }),

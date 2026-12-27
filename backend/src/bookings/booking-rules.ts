@@ -6,7 +6,6 @@ import type { AllSettings } from '../settings/settings.service.js';
 const REQUIRED = [
   'catering.maxBookingsPerSlot',
   'catering.maxGuestsPerSlot',
-  'payments.advance',
   'payments.cancellationPolicy',
 ] as const satisfies (keyof AllSettings)[];
 
@@ -38,37 +37,36 @@ export interface Ledger {
   bookedGuests: number;
 }
 
-export function slotWindow(settings: AllSettings, day: string, slot: MealSlot): { startsAt: Date; endsAt: Date } | null {
-  const window = settings[slot === 'LUNCH' ? 'catering.lunchWindow' : 'catering.dinnerWindow'];
-  if (!window) return null;
-  const zone = settings['business.timezone'];
-  return { startsAt: businessInstant(zone, day, window.start), endsAt: businessInstant(zone, day, window.end) };
+/** When catering is delivered, on the kitchen's clock. Customers choose one of these; no other time is accepted. */
+export const DELIVERY_SLOTS = {
+  LUNCH: ['11:30-12:00', '12:00-12:30', '12:30-13:00'],
+  DINNER: ['18:00-19:00', '19:00-20:00'],
+} as const satisfies Record<MealSlot, readonly string[]>;
+export type DeliverySlot = (typeof DELIVERY_SLOTS)[MealSlot][number];
+export const ALL_DELIVERY_SLOTS: readonly DeliverySlot[] = Object.values(DELIVERY_SLOTS).flat();
+
+const ends = (slot: DeliverySlot) => slot.split('-') as [start: string, end: string];
+const mealWindow = (settings: AllSettings, meal: MealSlot) => settings[meal === 'LUNCH' ? 'catering.lunchWindow' : 'catering.dinnerWindow'];
+
+/** The slots of a meal that lie inside the delivery times the owner has set. None: the meal is not offered. */
+export function deliverySlots(settings: AllSettings, meal: MealSlot): DeliverySlot[] {
+  const window = mealWindow(settings, meal);
+  if (!window) return [];
+  return DELIVERY_SLOTS[meal].filter((slot) => ends(slot)[0] >= window.start && ends(slot)[1] <= window.end);
 }
 
-export interface Schedule {
-  eventStart: string;
-  delivery: string;
-  serving: string;
-  setup?: string;
-}
-
-/** What is impossible about these times (HH:MM, one day), or null. They say when; `timeStatus` says whether the day can be booked. */
-export function scheduleProblem(settings: AllSettings, slot: MealSlot, { eventStart, delivery, serving, setup }: Schedule): string | null {
-  const window = settings[slot === 'LUNCH' ? 'catering.lunchWindow' : 'catering.dinnerWindow'];
-  if (window && (delivery < window.start || delivery > window.end)) {
-    return `We deliver ${slot === 'LUNCH' ? 'lunch' : 'dinner'} between ${window.start} and ${window.end}. Please choose a delivery time in between.`;
-  }
-  if (serving < delivery) return 'The food cannot be served before it is delivered. Please change one of the times.';
-  if (serving < eventStart) return 'The food cannot be served before the event starts. Please change one of the times.';
-  if (setup && setup > serving) return 'Setting up has to come before the food is served. Please change one of the times.';
-  return null;
+/** The instants a delivery slot begins and ends on a day, or null if it does not belong to the meal. */
+export function deliveryTimes(settings: AllSettings, day: string, meal: MealSlot, slot: DeliverySlot): { startsAt: Date; endsAt: Date } | null {
+  if (!deliverySlots(settings, meal).includes(slot)) return null;
+  const [startsAt, endsAt] = ends(slot).map((time) => businessInstant(settings['business.timezone'], day, time)) as [Date, Date];
+  return { startsAt, endsAt };
 }
 
 /** Time rules only: these cannot change between two requests in the way that capacity can. */
 export function timeStatus(settings: AllSettings, day: string, slot: MealSlot, now: Date): SlotStatus {
-  const window = slotWindow(settings, day, slot);
-  if (!window) return 'NOT_OFFERED';
-  if (window.startsAt.getTime() - now.getTime() < settings['catering.advanceNoticeHours'] * 3_600_000) return 'TOO_SOON';
+  const window = mealWindow(settings, slot);
+  if (!window || deliverySlots(settings, slot).length === 0) return 'NOT_OFFERED';
+  if (businessInstant(settings['business.timezone'], day, window.start).getTime() - now.getTime() < settings['catering.advanceNoticeHours'] * 3_600_000) return 'TOO_SOON';
   if (day > addDays(businessDay(settings['business.timezone'], now), settings['catering.bookingHorizonDays'])) return 'TOO_FAR';
   return 'AVAILABLE';
 }

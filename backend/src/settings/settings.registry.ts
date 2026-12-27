@@ -80,6 +80,7 @@ export const SETTINGS = {
   'snacks.onlineOrderingEnabled': define(false, z.boolean(), false),
   'snacks.cancellationPolicy': define(true, z.string().trim().min(1).max(5000).nullable(), null),
 
+  /** No longer used: bookings are paid in full. Kept so that the stored value stays valid, also for pages opened before. */
   'payments.advance': define(
     true,
     z
@@ -101,9 +102,9 @@ export const SETTINGS = {
   'payments.onlineEnabled': define(false, z.boolean(), false),
   /** How to pay when online payment is off, such as a UPI ID. Shown only to customers with something to pay. */
   'payments.instructions': define(false, z.string().trim().min(1).max(2000).nullable(), null),
-  /** true: staff look at a booking request before asking for the advance. false: customers pay it straight away. */
+  /** true: staff look at a booking request before asking for the payment. false: customers pay straight away. */
   'payments.reviewBookingsFirst': define(false, z.boolean(), true),
-  /** Hours a customer has for the advance once staff ask for it. null: no limit, staff decide. */
+  /** Hours a customer has to pay for a booking once staff ask for it. null: no limit, staff decide. */
   'payments.advanceDeadlineHours': define(false, z.int().min(1).max(720).nullable(), null),
   /** How long a snack order, or a booking that is paid straight away, waits for an online payment. */
   'payments.holdMinutes': define(false, z.int().min(5).max(1440), 30),

@@ -119,14 +119,8 @@ export function quoteBooking(menu: PricedMenu, addons: PricedAddon[], selection:
     pricePerPerson,
     additionalCharges,
     totalAmount,
-    advanceAmount: advanceFor(totalAmount, settings['payments.advance']),
+    advanceAmount: totalAmount, // Paid in full. Only older bookings have an advance that is less.
     lines,
     dishes,
   };
-}
-
-function advanceFor(total: Decimal, advance: AllSettings['payments.advance']): Decimal {
-  if (!advance) return new Decimal(0); // Booking is closed while this is pending, so it is only ever displayed.
-  const amount = advance.type === 'PERCENTAGE' ? total.mul(advance.value).div(100).toDecimalPlaces(2) : new Decimal(advance.value);
-  return Decimal.min(amount, total);
 }

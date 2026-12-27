@@ -2,8 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { request } from "@/lib/browser-api";
 
-export const PURPOSES = ["BOOKING_ADVANCE", "BOOKING_BALANCE", "ORDER_FULL"] as const;
-export const PURPOSE_NAMES: Record<(typeof PURPOSES)[number], string> = { BOOKING_ADVANCE: "Advance", BOOKING_BALANCE: "Balance", ORDER_FULL: "Snack order" };
+export const PURPOSES = ["BOOKING_FULL", "BOOKING_ADVANCE", "BOOKING_BALANCE", "ORDER_FULL"] as const;
+export const PURPOSE_NAMES: Record<(typeof PURPOSES)[number], string> = { BOOKING_FULL: "Catering, full amount", BOOKING_ADVANCE: "Advance", BOOKING_BALANCE: "Balance", ORDER_FULL: "Snack order" };
 export const PAYMENT_STATUSES = ["PENDING", "SUCCEEDED", "FAILED", "PARTIALLY_REFUNDED", "REFUNDED"] as const;
 export const PAYMENT_STATUS_NAMES: Record<(typeof PAYMENT_STATUSES)[number], string> = {
   PENDING: "Not completed",

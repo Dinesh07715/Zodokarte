@@ -2,10 +2,11 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { Button, Checkbox, ErrorNotice, Loading, Select, TextArea, TextField } from "@/components/form";
+import { TextLink } from "@/components/section";
 import { useAddressChoice } from "@/features/account/address-choice";
 import { addressFields, localPhone, useAddresses, type Address } from "@/features/account/api";
 import { useSession } from "@/features/auth/api";
@@ -13,60 +14,53 @@ import { AddressField } from "@/features/places/address-field";
 import { useChosenPlace, type Chosen } from "@/features/places/use-chosen-place";
 import { request } from "@/lib/browser-api";
 import { contactFields, optionalText, pincodeText } from "@/lib/fields";
-import { plainTime } from "@/features/contact/hours";
 import { draftStore } from "@/lib/draft";
 import { longDate } from "@/lib/format";
-import { eventCheck, reach, SLOT_NAMES, SLOTS } from "./api";
-import type { BookingRules } from "./booking-wizard";
+import { eventCheck, reach, SLOT_NAMES, SLOTS, slotText, type DeliverySlots } from "./api";
+import type { BookableMenu, BookingRules } from "./booking-wizard";
 import { Calendar } from "./calendar";
-import { scheduleErrors, timesBetween } from "./schedule";
+import { ChosenMenu } from "./menu-step";
 
-const TIMES = ["eventStart", "delivery", "serving", "setup"] as const;
-/** The last time offered: an event belongs to one day. */
-const DAY_END = "23:30";
-
-const eventSchema = ({ minGuests, maxGuests }: BookingRules) => {
+const eventSchema = ({ minGuests, maxGuests }: Limits, deliverySlots: DeliverySlots) => {
   const guestText = `Enter a number from ${minGuests} to ${maxGuests}.`;
-  const fields = z.object({
-    ...contactFields,
-    guests: z.string().trim().regex(/^\d+$/, guestText).transform(Number).pipe(z.number().min(minGuests, guestText).max(maxGuests, guestText)),
-    slot: z.enum(SLOTS),
-    date: z.string().min(1, "Choose a date."),
-    eventStart: z.string().min(1, "Choose when the event starts."),
-    delivery: z.string().min(1, "Choose when the food should arrive."),
-    serving: z.string().min(1, "Choose when the food is served."),
-    setup: z.string(),
-    pincode: pincodeText,
-    lift: z.enum(["", "yes", "no"]),
-    floorNumber: optionalText(50),
-    parkingInfo: optionalText(300),
-    lessSpice: z.boolean(),
-    jainFood: z.boolean(),
-    instructions: optionalText(1000),
-  });
-  // Beside the field, and also while other fields are still empty.
-  return fields.check(
-    ...TIMES.map((path) => z.superRefine<z.infer<typeof fields>>((values, context) => void (scheduleErrors(values)[path] && context.addIssue({ code: "custom", path: [path], message: scheduleErrors(values)[path] })))),
-  );
+  return z
+    .object({
+      ...contactFields,
+      guests: z.string().trim().regex(/^\d+$/, guestText).transform(Number).pipe(z.number().min(minGuests, guestText).max(maxGuests, guestText)),
+      slot: z.enum(SLOTS),
+      date: z.string().min(1, "Choose a date."),
+      deliverySlot: z.string().nullable(),
+      pincode: pincodeText,
+      lessSpice: z.boolean(),
+      jainFood: z.boolean(),
+      instructions: optionalText(1000),
+    })
+    .check(
+      // Also while other fields are still empty. A slot kept from another meal, or no longer offered, does not count.
+      z.superRefine((values, context) => {
+        if (!values.deliverySlot || !deliverySlots[values.slot]?.includes(values.deliverySlot)) context.addIssue({ code: "custom", path: ["deliverySlot"], message: "Choose a delivery slot." });
+      }),
+    );
 };
+interface Limits {
+  minGuests: number;
+  maxGuests: number;
+}
 type Schema = ReturnType<typeof eventSchema>;
 type Input = z.input<Schema>;
-const drafts = draftStore<{ typed: Input; place?: Chosen }>("event", 1);
+const drafts = draftStore<{ typed: Input; place?: Chosen }>("event", 2);
 
 /** The API's shape of the same answers. */
 const toPayload = (v: z.output<Schema>) => ({
   eventDate: v.date,
   slot: v.slot,
-  schedule: { eventStart: v.eventStart, delivery: v.delivery, serving: v.serving, setup: v.setup || undefined },
+  deliverySlot: v.deliverySlot!, // The schema refuses a form without one.
   guestCount: v.guests,
   contact: { name: v.name, phone: v.phone, email: v.email },
   venue: { addressLine: v.addressLine, landmark: v.landmark, city: v.city, state: v.state, pincode: v.pincode },
   needs: {
     lessSpice: v.lessSpice,
     jainFood: v.jainFood,
-    hasLiftAccess: v.lift ? v.lift === "yes" : undefined,
-    floorNumber: v.floorNumber,
-    parkingInfo: v.parkingInfo,
     instructions: v.instructions,
   },
 });
@@ -84,9 +78,12 @@ export interface CheckedEvent {
 
 interface EventFormProps {
   rules: BookingRules;
+  deliverySlots: DeliverySlots;
+  /** Chosen before coming here, so it is not asked for again. */
+  menu: BookableMenu | undefined;
   today: string;
   event: CheckedEvent | null;
-  onAvailable: (event: CheckedEvent) => void;
+  onAvailable: (event: CheckedEvent) => void | Promise<void>;
 }
 
 /** What we must know before a menu makes sense. The API decides whether the event can be booked. */
@@ -98,21 +95,19 @@ export function EventForm(props: EventFormProps) {
   return session.isPending || (user && addresses.isPending) ? <Loading /> : <Fields {...props} user={user} addresses={addresses.data ?? []} />;
 }
 
-function Fields({ rules, today, event, onAvailable, user, addresses }: EventFormProps & { user: { name: string | null; phone: string | null; email: string | null } | null; addresses: Address[] }) {
+function Fields({ rules, deliverySlots, menu, today, event, onAvailable, user, addresses }: EventFormProps & { user: { name: string | null; phone: string | null; email: string | null } | null; addresses: Address[] }) {
   const queryClient = useQueryClient();
-  const offered = SLOTS.filter((s) => rules.windows[s]);
+  const offered = SLOTS.filter((s) => deliverySlots[s].length > 0);
+  const { minGuests, maxGuests } = menu ?? rules;
   const [draft] = useState(drafts.read);
   const usual = draft || event ? undefined : addresses.find((a) => a.isDefault);
   const { register, handleSubmit, formState, setValue, getValues, control } = useForm<Input, unknown, z.output<Schema>>({
-    resolver: zodResolver(eventSchema(rules)) as never,
+    resolver: zodResolver(eventSchema({ minGuests, maxGuests }, deliverySlots)) as never,
     defaultValues: draft?.typed ?? event?.typed ?? {
       guests: "",
       slot: offered[0] ?? "LUNCH",
       date: "",
-      eventStart: "",
-      delivery: "",
-      serving: "",
-      setup: "",
+      deliverySlot: null,
       name: user?.name ?? "",
       phone: localPhone(user?.phone ?? null),
       email: user?.email ?? "",
@@ -121,9 +116,6 @@ function Fields({ rules, today, event, onAvailable, user, addresses }: EventForm
       city: "Hyderabad",
       state: "",
       pincode: "",
-      lift: "",
-      floorNumber: "",
-      parkingInfo: "",
       lessSpice: false,
       jainFood: false,
       instructions: "",
@@ -131,10 +123,9 @@ function Fields({ rules, today, event, onAvailable, user, addresses }: EventForm
     },
   });
   const { errors, isSubmitted } = formState;
-  const [guestText, slot, date, pincode, delivery] = useWatch({ control, name: ["guests", "slot", "date", "pincode", "delivery"] });
-  const window = rules.windows[slot];
+  const [guestText, slot, date, pincode] = useWatch({ control, name: ["guests", "slot", "date", "pincode"] });
   const guests = /^\d+$/.test(guestText.trim()) ? Number(guestText) : 0;
-  const guestsAreValid = guests >= rules.minGuests && guests <= rules.maxGuests;
+  const guestsAreValid = guests >= minGuests && guests <= maxGuests;
 
   const saved = useState(usual?.id ?? "");
   const [, setSavedId] = saved;
@@ -163,11 +154,11 @@ function Fields({ rules, today, event, onAvailable, user, addresses }: EventForm
   });
 
   const check = useMutation({
-    mutationFn: ({ payload: { eventDate, slot, guestCount, schedule, venue } }: Omit<CheckedEvent, "isDeliveryChecked">) =>
-      request(eventCheck, "POST", "/bookings/check", { eventDate, slot, guestCount, schedule, pincode: venue.pincode, placeId: venue.placeId }),
+    mutationFn: ({ payload: { eventDate, slot, deliverySlot, guestCount, venue } }: Omit<CheckedEvent, "isDeliveryChecked">) =>
+      request(eventCheck, "POST", "/bookings/check", { eventDate, slot, deliverySlot, guestCount, pincode: venue.pincode, placeId: venue.placeId }),
     onSuccess: ({ isDeliveryChecked }, checked) => {
       drafts.forget();
-      onAvailable({ ...checked, isDeliveryChecked });
+      return onAvailable({ ...checked, isDeliveryChecked });
     },
     // The calendar was drawn earlier; the date may have been taken since.
     onError: () => void queryClient.invalidateQueries({ queryKey: ["availability"] }),
@@ -181,21 +172,24 @@ function Fields({ rules, today, event, onAvailable, user, addresses }: EventForm
 
   return (
     <form noValidate className="space-y-10" onChange={() => check.isError && check.reset()} onSubmit={(event) => void handleSubmit(submit)(event)}>
+      {menu && <ChosenMenu menu={menu} guests={guestsAreValid ? guests : null} change={<TextLink href="/catering">Change menu</TextLink>} />}
       <fieldset className="space-y-6">
         <legend className="mb-3 font-display text-2xl text-green">Your event</legend>
         <div className="grid gap-5 sm:grid-cols-2">
           <TextField
             label="Number of guests"
             inputMode="numeric"
-            hint={`${rules.minGuests} to ${rules.maxGuests}`}
-            error={guestText && !guestsAreValid ? `Enter a number from ${rules.minGuests} to ${rules.maxGuests}.` : errors.guests?.message}
+            hint={`${minGuests} to ${maxGuests}${menu ? " for this menu" : ""}`}
+            error={guestText && !guestsAreValid ? `Enter a number from ${minGuests} to ${maxGuests}.` : errors.guests?.message}
             {...register("guests", { onChange: () => setValue("date", "") })}
           />
           <Select
             label="Meal"
             {...register("slot", {
               onChange: () => {
-                for (const field of ["date", ...TIMES] as const) setValue(field, "");
+                setValue("date", "");
+                // The other meal is delivered at other times.
+                setValue("deliverySlot", null);
               },
             })}
           >
@@ -230,18 +224,18 @@ function Fields({ rules, today, event, onAvailable, user, addresses }: EventForm
           )}
         </div>
       </fieldset>
-      <fieldset className="grid gap-5 sm:grid-cols-2">
-        <legend className="mb-3 font-display text-2xl text-green">Timings</legend>
-        <TimeSelect label="Event starts at" times={timesBetween("00:00", DAY_END)} error={errors.eventStart?.message} {...register("eventStart", { deps: ["serving"] })} />
-        <TimeSelect
-          label="Food should arrive at"
-          hint={window && `We deliver ${SLOT_NAMES[slot].toLowerCase()} between ${plainTime(window.start)} and ${plainTime(window.end)}.`}
-          times={window ? timesBetween(window.start, window.end) : []}
-          error={errors.delivery?.message}
-          {...register("delivery", { deps: ["serving"] })}
-        />
-        <TimeSelect label="Food is served at" times={timesBetween(delivery || (window?.start ?? "00:00"), DAY_END)} error={errors.serving?.message} {...register("serving", { deps: ["setup"] })} />
-        <TimeSelect label="Setting up at (optional)" hint="Only if tables or counters are set up before the food is served." times={timesBetween("00:00", DAY_END)} error={errors.setup?.message} {...register("setup")} />
+      <fieldset aria-describedby="delivery-slot-about">
+        <legend className="mb-1 font-display text-2xl text-green">Delivery slot</legend>
+        <p id="delivery-slot-about" className="mb-3 text-muted">When we bring the food for your {SLOT_NAMES[slot].toLowerCase()}.</p>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {deliverySlots[slot].map((time) => (
+            <label key={time} className="flex min-h-14 items-center gap-3 rounded-md border border-muted bg-white px-4 py-2 has-checked:border-green has-checked:outline-1 has-checked:outline-green">
+              <input type="radio" value={time} aria-describedby={errors.deliverySlot && "delivery-slot-error"} className="size-5 shrink-0 accent-green" {...register("deliverySlot")} />
+              {slotText(time)}
+            </label>
+          ))}
+        </div>
+        {errors.deliverySlot && <p id="delivery-slot-error" className="mt-1 font-medium text-terracotta">{errors.deliverySlot.message}</p>}
       </fieldset>
       <fieldset className="grid gap-5 sm:grid-cols-2">
         <legend className="mb-3 font-display text-2xl text-green">Where to deliver</legend>
@@ -254,13 +248,6 @@ function Fields({ rules, today, event, onAvailable, user, addresses }: EventForm
         <TextField label="State (optional)" autoComplete="address-level1" error={errors.state?.message} {...register("state")} />
         <TextField label="PIN code" inputMode="numeric" autoComplete="postal-code" error={errors.pincode?.message} {...register("pincode")} />
         <Reach pincode={pincode.trim()} />
-        <TextField label="Floor (optional)" error={errors.floorNumber?.message} {...register("floorNumber")} />
-        <Select label="Is there a lift?" {...register("lift")}>
-          <option value="">Not sure</option>
-          <option value="yes">Yes</option>
-          <option value="no">No</option>
-        </Select>
-        <TextField label="Parking (optional)" error={errors.parkingInfo?.message} {...register("parkingInfo")} />
         {user && choice.keeper}
       </fieldset>
       <fieldset className="grid gap-5 sm:grid-cols-2">
@@ -276,25 +263,14 @@ function Fields({ rules, today, event, onAvailable, user, addresses }: EventForm
         <TextArea className="mt-3" label="Special instructions (optional)" error={errors.instructions?.message} {...register("instructions")} />
       </fieldset>
       <ErrorNotice error={check.error}>
-        <p className="mt-1 font-normal">Change the date or the details above, and check again.</p>
+        <p className="mt-1 font-normal">Change the date or the details above, and try again.</p>
       </ErrorNotice>
       <Button type="submit" busy={check.isPending || choice.isPending || place.isPending}>
-        Check availability
+        Continue
       </Button>
     </form>
   );
 }
-
-const TimeSelect = ({ times, ...props }: ComponentProps<typeof Select> & { times: string[] }) => (
-  <Select {...props}>
-    <option value="">Choose a time</option>
-    {times.map((time) => (
-      <option key={time} value={time}>
-        {plainTime(time)}
-      </option>
-    ))}
-  </Select>
-);
 
 /** Whether we cater there, as soon as the PIN code is known. Finding an address says nothing about that. */
 function Reach({ pincode }: { pincode: string }) {
@@ -303,7 +279,7 @@ function Reach({ pincode }: { pincode: string }) {
     queryKey: ["reach", pincode],
     queryFn: () => request(reach, "POST", "/bookings/reach", { pincode }),
     staleTime: 60_000,
-    // "Check availability" asks again, and says so if it cannot be answered.
+    // Sending the form asks again, and says so if it cannot be answered.
     retry: false,
   });
   const isRefused = query.data?.status === "OUTSIDE" || query.data?.status === "UNKNOWN";

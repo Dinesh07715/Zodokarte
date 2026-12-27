@@ -5,10 +5,9 @@ import { Button, Checkbox, ErrorNotice, Loading } from "@/components/form";
 import { useNeedsPhone, useSession } from "@/features/auth/api";
 import { CustomerSignIn } from "@/features/auth/customer-sign-in";
 import { OtpForm } from "@/features/auth/otp-form";
-import { plainTime } from "@/features/contact/hours";
 import { usePaymentStatus } from "@/features/payments/api";
 import { longDate, phoneNumber, rupees } from "@/lib/format";
-import { SLOT_NAMES, type Quote } from "./api";
+import { SLOT_NAMES, slotText, type Quote } from "./api";
 import { needsList, venueText } from "./booking-details";
 import type { BookableMenu } from "./booking-wizard";
 import type { CheckedEvent } from "./event-form";
@@ -32,18 +31,16 @@ export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price,
   const payment = usePaymentStatus();
   const [isAccepted, setIsAccepted] = useState(false);
   const [isAsked, setIsAsked] = useState(false);
-  const { contact, venue, needs, guestCount, schedule } = payload;
+  const { contact, venue, needs, guestCount, deliverySlot } = payload;
   const requests = needsList(needs);
   const user = session.data?.user;
   const needsPhone = useNeedsPhone(user);
   const paysNext = payment.data?.isAvailable && !payment.data.reviewBookingsFirst;
+  const total = rupees(price.totalAmount);
   const rows = [
     ["Event date", longDate(payload.eventDate)],
     ["Meal", SLOT_NAMES[payload.slot]],
-    ["Event starts", plainTime(schedule.eventStart)],
-    ["Food arrives", plainTime(schedule.delivery)],
-    ...(schedule.setup ? [["Setting up", plainTime(schedule.setup)]] : []),
-    ["Food is served", plainTime(schedule.serving)],
+    ["Delivery slot", slotText(deliverySlot)],
     ["Guests", String(guestCount)],
     ["Deliver to", venueText(venue)],
     ...(venue.latitude !== undefined ? [["Map", "Your pin goes to the driver"]] : []),
@@ -82,8 +79,6 @@ export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price,
         <div className="space-y-4 border-t border-line pt-6">
           <PriceSummary price={price} guestCount={guestCount} />
           <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-2">
-            <dt>Balance</dt>
-            <dd className="text-right">{rupees(price.balanceAmount)}</dd>
             <dt>Taxes</dt>
             <dd className="text-right">Included in the price</dd>
             <dt>Delivery</dt>
@@ -96,10 +91,10 @@ export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price,
           <h3 id="confirm-title" className="text-2xl text-green">{paysNext ? "Payment comes next" : "Nothing to pay now"}</h3>
           <p className="mt-2">
             {paysNext
-              ? `You pay the advance on the next page. We hold your date for ${payment.data?.holdMinutes} minutes until then.`
+              ? `You pay the full amount of ${total} on the next page. We hold your date for ${payment.data?.holdMinutes} minutes until then.`
               : payment.data?.isAvailable
-                ? "Once we have checked your request, you can pay the advance on this website."
-                : "We check your request and contact you about the advance."}
+                ? `Once we have checked your request, you pay the full amount of ${total} on this website.`
+                : `We check your request and contact you about paying the full amount of ${total}.`}
           </p>
         </div>
         <p>

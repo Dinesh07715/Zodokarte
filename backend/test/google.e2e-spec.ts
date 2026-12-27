@@ -215,7 +215,7 @@ describe('connecting Google to an existing customer', () => {
 
 describe('whether booking can open', () => {
   type Status = { isBookingOpen: boolean; missingForBooking: string[]; missingForOrdering: string[] };
-  const REST = { 'catering.maxBookingsPerSlot': 2, 'catering.maxGuestsPerSlot': 100, 'payments.advance': { type: 'PERCENTAGE', value: 25 }, 'payments.cancellationPolicy': 'Test policy', 'catering.lunchWindow': { start: '11:00', end: '14:00' } };
+  const REST = { 'catering.maxBookingsPerSlot': 2, 'catering.maxGuestsPerSlot': 100, 'payments.cancellationPolicy': 'Test policy', 'catering.lunchWindow': { start: '11:00', end: '14:00' } };
 
   async function withApp(env: Record<string, string>, run: (app: typeof t, admin: Agent) => Promise<void>) {
     const app = await startApp(env);

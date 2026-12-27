@@ -134,8 +134,8 @@ test("choosing an address elsewhere at checkout works the order out again", asyn
 
   await fillCart(page, "500001");
   await expect(page.getByLabel("Address", { exact: true })).toHaveValue("");
-  const button = page.getByRole("button", { name: /^Place order for/ });
-  const before = await button.textContent();
+  const bill = page.getByRole("region", { name: "Your order" }).getByRole("definition").last();
+  const before = await bill.textContent();
   // If the cart cannot be worked out, the far street must not end up beside the near PIN code.
   await page.route("**/api/v1/cart/pincode", (route) => route.abort(), { times: 1 });
   await page.getByLabel("Saved address").selectOption("9 Far Street, 506002");
@@ -144,7 +144,7 @@ test("choosing an address elsewhere at checkout works the order out again", asyn
   await expect(page.getByLabel("PIN code", { exact: true })).toHaveValue("500001");
   await page.getByLabel("Saved address").selectOption("Another address");
   await page.getByLabel("Saved address").selectOption("9 Far Street, 506002");
-  await expect(button).not.toHaveText(before!);
+  await expect(bill).not.toHaveText(before!);
   await expect(page.getByLabel("City")).toHaveValue("Warangal");
   await expect(page.getByLabel("Address", { exact: true })).toHaveValue("9 Far Street");
   await expect(page.getByLabel("PIN code", { exact: true })).toHaveValue("506002");
