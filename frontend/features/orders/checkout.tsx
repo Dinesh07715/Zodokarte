@@ -268,11 +268,13 @@ function CheckoutForm({ cart, user, policy, addresses }: CheckoutFormProps) {
   };
   const needsAttention = cart.delivery && !cart.canCheckout && !placing.isPending && !placing.isSuccess && (
     <p role="alert" className="font-medium text-terracotta">
-      {cart.delivery.status !== "READY"
-        ? "Please change the delivery address to continue."
-        : isShort(cart.delivery)
-          ? minimumText(cart.delivery)
-          : `${cart.items.filter((i) => i.problem).map((i) => i.name).join(", ")} cannot be ordered as it is now. Please change or remove it.`}{" "}
+      {!cart.isOpen
+        ? "Online ordering is not open at the moment. Your cart is kept."
+        : cart.delivery.status !== "READY"
+          ? "Please change the delivery address to continue."
+          : isShort(cart.delivery)
+            ? minimumText(cart.delivery)
+            : `${cart.items.filter((i) => i.problem).map((i) => i.name).join(", ")} cannot be ordered as it is now. Please change or remove it.`}{" "}
       <TextLink href="/cart">Change your cart</TextLink>
     </p>
   );
