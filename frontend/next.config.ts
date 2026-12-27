@@ -1,16 +1,22 @@
 import type { NextConfig } from "next";
 import { env } from "./lib/env";
 
+/** Google's map needs scripts, pictures and data of its own. They stay forbidden on a website without its key. */
+const hasGoogleMap = !!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim();
+const google = (sources: string) => (hasGoogleMap ? ` ${sources}` : "");
+
 /**
  * What a page may load, and from where. Inline scripts stay allowed: pages are built ahead of time, so they
  * cannot carry a new secret for each visit, and Next.js puts its data in inline scripts.
  */
 const contentSecurityPolicy = Object.entries({
   "default-src": "'self'",
-  "script-src": `'self' 'unsafe-inline' https://*.razorpay.com${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
-  "style-src": "'self' 'unsafe-inline'",
-  "img-src": "'self' data: blob: https://res.cloudinary.com https://maps.geoapify.com https://*.razorpay.com",
-  "connect-src": "'self' https://api.cloudinary.com https://api.geoapify.com https://*.razorpay.com",
+  "script-src": `'self' 'unsafe-inline' https://*.razorpay.com${google("https://maps.googleapis.com https://maps.gstatic.com 'wasm-unsafe-eval' blob:")}${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
+  "style-src": `'self' 'unsafe-inline'${google("https://fonts.googleapis.com")}`,
+  "font-src": `'self' data:${google("https://fonts.gstatic.com")}`,
+  "worker-src": `'self'${google("blob:")}`,
+  "img-src": `'self' data: blob: https://res.cloudinary.com https://maps.geoapify.com https://*.razorpay.com${google("https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com")}`,
+  "connect-src": `'self' https://api.cloudinary.com https://api.geoapify.com https://*.razorpay.com${google("https://*.googleapis.com https://*.gstatic.com https://*.google.com data: blob:")}`,
   "frame-src": "https://*.razorpay.com",
   "form-action": "'self' https://*.razorpay.com",
   "object-src": "'none'",

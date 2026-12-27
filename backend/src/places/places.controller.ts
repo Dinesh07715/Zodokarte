@@ -1,12 +1,15 @@
-import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Req } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiServiceUnavailableResponse, ApiTags } from '@nestjs/swagger';
-import { CurrentUser, Roles, type AuthUser } from '../auth/access.js';
+import { OptionalAuth, type AuthRequest } from '../auth/access.js';
 import { ErrorResponse } from '../common/error-response.js';
-import { ChoosePlaceDto, PlaceResponse, PlacesStatusResponse, SuggestionResponse, SuggestPlacesDto } from './places.dto.js';
+import { ChoosePlaceDto, PlaceAtAnswer, PlaceResponse, PlacesStatusResponse, PointDto, SuggestionResponse, SuggestPlacesDto } from './places.dto.js';
 import { PlacesService } from './places.service.js';
 
+/** Whom a lookup counts for. Visitors book and order before they sign in. */
+const visitor = (req: AuthRequest) => req.user?.id ?? req.ip ?? '';
+
 /** POST although nothing changes: what people type about where they live must not end up in the logs of proxies. */
-@Roles('CUSTOMER')
+@OptionalAuth()
 @ApiTags('places')
 @Controller('places')
 export class PlacesController {
@@ -23,8 +26,8 @@ export class PlacesController {
   @ApiOperation({ summary: 'Addresses in India that match what has been typed' })
   @ApiOkResponse({ type: [SuggestionResponse] })
   @ApiServiceUnavailableResponse({ type: ErrorResponse })
-  suggest(@CurrentUser() user: AuthUser, @Body() { input, session }: SuggestPlacesDto): Promise<SuggestionResponse[]> {
-    return this.places.suggest(user.id, input, session);
+  suggest(@Req() req: AuthRequest, @Body() { input, session, latitude, longitude }: SuggestPlacesDto): Promise<SuggestionResponse[]> {
+    return this.places.suggest(visitor(req), input, session, latitude !== undefined && longitude !== undefined ? { latitude, longitude } : undefined);
   }
 
   @Post('choice')
@@ -32,7 +35,16 @@ export class PlacesController {
   @ApiOperation({ summary: 'The address parts of the chosen suggestion' })
   @ApiOkResponse({ type: PlaceResponse })
   @ApiServiceUnavailableResponse({ type: ErrorResponse })
-  choose(@CurrentUser() user: AuthUser, @Body() { placeId, session }: ChoosePlaceDto): Promise<PlaceResponse> {
-    return this.places.choose(user.id, placeId, session);
+  choose(@Req() req: AuthRequest, @Body() { placeId, session }: ChoosePlaceDto): Promise<PlaceResponse> {
+    return this.places.choose(visitor(req), placeId, session);
+  }
+
+  @Post('at')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'The address nearest to a point on the map' })
+  @ApiOkResponse({ type: PlaceAtAnswer })
+  @ApiServiceUnavailableResponse({ type: ErrorResponse })
+  async at(@Req() req: AuthRequest, @Body() point: PointDto): Promise<PlaceAtAnswer> {
+    return { nearest: await this.places.at(visitor(req), point) };
   }
 }

@@ -15,6 +15,7 @@ export const bookingList = z.object({
 });
 export const adminBooking = booking.extend({
   nextStatuses: z.array(z.enum(STATUSES)),
+  distanceKm: z.number().nullish(),
   notes: z.array(z.object({ body: z.string(), author: z.string().nullable(), at: z.string() })),
 });
 
@@ -146,7 +147,11 @@ const adminZone = z.object({
   isPending: z.boolean(),
 });
 export type AdminZone = z.output<typeof adminZone>;
-export const adminDelivery = z.object({ zones: z.array(adminZone), pincodes: z.array(z.object({ pincode: z.string(), distanceKm: z.number(), note: z.string().optional() })) });
+export const adminDelivery = z.object({
+  /** Missing in older answers of the API. */
+  maps: z.object({ isConnected: z.boolean(), hasKitchen: z.boolean(), dailyLimit: z.number(), usage: z.object({ suggestions: z.number(), placeDetails: z.number(), geocoding: z.number(), routes: z.number() }) }).optional(),
+  zones: z.array(adminZone), pincodes: z.array(z.object({ pincode: z.string(), distanceKm: z.number(), note: z.string().optional() })),
+});
 
 type Method = "POST" | "PUT" | "PATCH" | "DELETE";
 /** What visitors see is kept ready by the web server for a while. After these changes it must be made anew. */

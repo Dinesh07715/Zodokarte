@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/com
 import { ApiConflictResponse, ApiCreatedResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, Public, Roles, type AuthUser } from '../auth/access.js';
 import { ErrorResponse } from '../common/error-response.js';
-import { AvailabilityQuery, BookingResponse, BookingSummaryResponse, BookingWindowResponse, CheckEventDto, CheckEventResponse, CreateBookingDto, DayResponse, QuoteDto, QuoteResponse, ReachDto, ReachResponse } from './bookings.dto.js';
+import { AvailabilityQuery, BookingResponse, BookingSummaryResponse, BookingWindowResponse, CheckEventDto, CheckEventResponse, CreateBookingDto, DayResponse, PriceDto, QuoteResponse, ReachDto, ReachResponse } from './bookings.dto.js';
 import { BookingsService } from './bookings.service.js';
 
 @Roles('CUSTOMER')
@@ -49,9 +49,9 @@ export class BookingsController {
   @Public()
   @Post('quote')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Price a menu with its changes' })
+  @ApiOperation({ summary: 'Price a menu with its changes, and the delivery to an address' })
   @ApiOkResponse({ type: QuoteResponse })
-  quote(@Body() dto: QuoteDto): Promise<QuoteResponse> {
+  quote(@Body() dto: PriceDto): Promise<QuoteResponse> {
     return this.bookings.quote(dto);
   }
 

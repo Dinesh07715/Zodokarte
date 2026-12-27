@@ -26,7 +26,13 @@ export const STATUS_NAMES: Record<BookingStatus, string> = {
 
 const slotNames = z.array(z.string());
 /** `deliverySlots`: what each meal offers. Without any, the meal cannot be booked. */
-export const bookingWindow = z.object({ isOpen: z.boolean(), today: z.iso.date(), deliverySlots: z.object({ BREAKFAST: slotNames.default([]), LUNCH: slotNames, DINNER: slotNames }).default({ BREAKFAST: [], LUNCH: [], DINNER: [] }) });
+export const bookingWindow = z.object({
+  isOpen: z.boolean(),
+  today: z.iso.date(),
+  deliverySlots: z.object({ BREAKFAST: slotNames.default([]), LUNCH: slotNames, DINNER: slotNames }).default({ BREAKFAST: [], LUNCH: [], DINNER: [] }),
+  /** An API that charges delivery by itself, and so takes the address with the menu. */
+  chargesDelivery: z.boolean().default(false),
+});
 export type DeliverySlots = z.output<typeof bookingWindow>["deliverySlots"];
 
 /** `isDeliveryChecked: false`: the owner set no distance limit, so staff look at the address. */
@@ -62,6 +68,8 @@ const price = z.object({
   additionalCharges: z.string(),
   totalAmount: z.string(),
   advanceAmount: z.string(),
+  /** Part of the total, unless the charge is not known. null: booked while delivery was part of the menu price. */
+  delivery: z.object({ charge: z.string().nullable(), distanceKm: z.number().nullable() }).nullable().default(null),
   lines: z.array(
     z.object({ type: z.enum(["SWAP", "ADDON"]), replacedName: z.string().nullable(), name: z.string(), chargeType, unitPrice: z.string(), totalPrice: z.string() }),
   ),

@@ -38,7 +38,20 @@ export class AdminZoneResponse extends SaveZoneDto {
 class AdminPincodeResponse extends SavePincodeDto {
   @ApiProperty() pincode!: string;
 }
+class MapsUsageResponse {
+  @ApiProperty() suggestions!: number;
+  @ApiProperty() placeDetails!: number;
+  @ApiProperty() geocoding!: number;
+  @ApiProperty() routes!: number;
+}
+class AdminMapsResponse {
+  @ApiProperty({ description: 'Whether Google Maps is connected' }) isConnected!: boolean;
+  @ApiProperty({ description: 'Whether road distances have a place to start from' }) hasKitchen!: boolean;
+  @ApiProperty({ description: 'Requests a day to each of the APIs' }) dailyLimit!: number;
+  @ApiProperty({ type: MapsUsageResponse, description: 'Today, since the API last started' }) usage!: MapsUsageResponse;
+}
 export class AdminDeliveryResponse {
+  @ApiProperty({ type: AdminMapsResponse }) maps!: AdminMapsResponse;
   @ApiProperty({ type: [AdminZoneResponse] }) zones!: AdminZoneResponse[];
   @ApiProperty({ type: [AdminPincodeResponse] }) pincodes!: AdminPincodeResponse[];
 }

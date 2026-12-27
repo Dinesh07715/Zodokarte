@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
 import { BookingsModule } from '../bookings/bookings.module.js';
+import { MapsModule } from '../maps/maps.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { OrdersModule } from '../orders/orders.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
@@ -27,7 +28,7 @@ import { AdminStaffController } from './admin-staff.controller.js';
 import { AuditService } from './audit.service.js';
 
 @Module({
-  imports: [AuthModule, BookingsModule, NotificationsModule, OrdersModule, PaymentsModule, SettingsModule],
+  imports: [AuthModule, BookingsModule, MapsModule, NotificationsModule, OrdersModule, PaymentsModule, SettingsModule],
   controllers: [AdminSettingsController, AdminAvailabilityController, AdminBookingsController, AdminMenusController, AdminProductsController, AdminDeliveryController, AdminOrdersController, AdminCallbacksController, AdminPaymentsController, AdminNotificationsController, AdminDishesController, AdminDailyMenusController, AdminCustomersController, AdminStaffController, AdminReviewsController],
   providers: [AuditService, AdminProductsService, AdminMenusService, AdminDishesService, AdminDeliveryService],
 })

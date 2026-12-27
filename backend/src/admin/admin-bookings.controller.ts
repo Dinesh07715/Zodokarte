@@ -40,6 +40,7 @@ class NoteResponse {
 class AdminBookingResponse extends BookingResponse {
   @ApiProperty({ enum: BookingStatus, isArray: true }) nextStatuses!: BookingStatus[];
   @ApiProperty({ type: [NoteResponse], description: 'Internal; customers never see these' }) notes!: NoteResponse[];
+  @ApiProperty({ type: Number, nullable: true, description: 'By road from the kitchen, as known now' }) distanceKm!: number | null;
 }
 
 const PAGE_SIZE = 25;
@@ -108,10 +109,14 @@ export class AdminBookingsController {
   }
 
   private async withNotes(booking: BookingRow): Promise<AdminBookingResponse> {
-    const notes = await this.prisma.bookingNote.findMany({ where: { bookingId: booking.id }, orderBy: { createdAt: 'asc' }, include: { author: true } });
+    const [notes, distanceKm] = await Promise.all([
+      this.prisma.bookingNote.findMany({ where: { bookingId: booking.id }, orderBy: { createdAt: 'asc' }, include: { author: true } }),
+      this.bookings.distanceTo(booking),
+    ]);
     return {
       ...toBooking(booking),
       nextStatuses: NEXT_STATUSES[booking.status],
+      distanceKm,
       notes: notes.map((note) => ({ body: note.body, author: note.author?.email ?? null, at: note.createdAt.toISOString() })),
     };
   }

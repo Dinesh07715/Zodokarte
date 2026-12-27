@@ -13,16 +13,23 @@ export interface MapPoint {
   zoom?: number;
 }
 
+export interface PlaceMapProps {
+  point: MapPoint;
+  /** Where the device says it is, drawn as a circle of its accuracy. */
+  reading?: Reading;
+  onMove: (point: MapPoint) => void;
+}
+
 /** About three metres. Zooming may shift the middle by a fraction of that, which is no move of the pin. */
 const NOTHING = 3e-5;
 const isSame = (a: MapPoint, b: MapPoint) => Math.abs(a.latitude - b.latitude) < NOTHING && Math.abs(a.longitude - b.longitude) < NOTHING;
 
 /**
- * A map with the pin fixed in its middle: the customer moves the map under it, with a finger, the mouse
+ * Geoapify's map, with the pin fixed in its middle: the customer moves the map under it, with a finger, the mouse
  * or the arrow keys. A finger never has to hit, or hide, the pin. On a touch screen one finger scrolls the page,
  * so that scrolling past the map does not move the pin: two fingers move it, or one after "Move the pin".
  */
-export function PlaceMap({ point, reading, onMove }: { point: MapPoint; reading?: Reading; onMove: (point: MapPoint) => void }) {
+export function PlaceMap({ point, reading, onMove }: PlaceMapProps) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<LeafletMap>(null);
   /** Where the pin stands, as far as the form knows. */

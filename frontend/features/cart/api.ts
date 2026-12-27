@@ -29,6 +29,10 @@ const cart = z.object({
       pincode: z.string(),
       placeId: z.string().nullable(),
       status: z.enum(["READY", "DISTANCE_UNKNOWN", "OUT_OF_RANGE", "NOT_CONFIGURED"]),
+      // Older answers of the API have no points.
+      latitude: z.number().nullish(),
+      longitude: z.number().nullish(),
+      isTemporary: z.boolean().default(false),
       distanceKm: z.number().nullable(),
       allowedPackaging: z.array(z.enum(PACKAGINGS)),
       charge: z.string().nullable(),
@@ -46,7 +50,7 @@ export type CartItem = Cart["items"][number];
 const KEY = ["cart"];
 export const useCart = () => useSharedQuery({ queryKey: KEY, queryFn: () => request(cart, "GET", "/cart"), staleTime: 30_000 });
 
-type Change = { type: "add" | "set"; variantId: string; quantity: number } | { type: "pincode"; pincode: string; placeId?: string };
+type Change = { type: "add" | "set"; variantId: string; quantity: number } | { type: "pincode"; pincode: string; placeId?: string; latitude?: number; longitude?: number };
 
 /** Every change is answered with the whole cart, priced by the server. */
 export function useCartChange() {
@@ -55,7 +59,7 @@ export function useCartChange() {
     mutationFn: async (change: Change) => {
       // An older answer must not overwrite the newer one.
       await queryClient.cancelQueries({ queryKey: KEY });
-      if (change.type === "pincode") return request(cart, "PUT", "/cart/pincode", { pincode: change.pincode, placeId: change.placeId });
+      if (change.type === "pincode") return request(cart, "PUT", "/cart/pincode", { pincode: change.pincode, placeId: change.placeId, latitude: change.latitude, longitude: change.longitude });
       if (change.type === "add") return request(cart, "POST", "/cart/items", { variantId: change.variantId, quantity: change.quantity });
       return request(cart, "PUT", `/cart/items/${change.variantId}`, { quantity: change.quantity });
     },

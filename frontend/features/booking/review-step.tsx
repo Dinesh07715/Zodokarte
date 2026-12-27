@@ -82,9 +82,14 @@ export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price,
           <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-2">
             <dt>Taxes</dt>
             <dd className="text-right">Included in the price</dd>
-            <dt>Delivery</dt>
-            <dd className="text-right">Included in the price</dd>
+            {!price.delivery && (
+              <>
+                <dt>Delivery</dt>
+                <dd className="text-right">Included in the price</dd>
+              </>
+            )}
           </dl>
+          {price.delivery?.charge === null && <p className="font-medium text-terracotta">We cannot work out the delivery charge for this address right now. It is not in the total. We contact you about it.</p>}
         </div>
       </section>
       <section aria-labelledby="confirm-title" className="space-y-6 rounded-lg bg-sand p-6 lg:sticky lg:top-24">

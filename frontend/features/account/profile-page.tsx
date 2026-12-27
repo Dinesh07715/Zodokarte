@@ -215,7 +215,6 @@ function AddressForm({ address, onClose }: { address?: Address; onClose: () => v
       <TextField className="sm:col-span-2" label="Name for this address (optional)" hint="Such as Home or Office" error={errors.label?.message} {...register("label")} />
       <TextField label="Who receives the food" autoComplete="name" error={errors.name?.message} {...register("name")} />
       <TextField label="Mobile number" type="tel" autoComplete="tel-national" error={errors.phone?.message} {...register("phone")} />
-      {place.search}
       <AddressField {...place.field} className="sm:col-span-2" label="Address" hint="House or flat, building, street and area" autoComplete="street-address" error={errors.addressLine?.message} {...register("addressLine")} />
       {place.map}
       <TextField label="Landmark (optional)" error={errors.landmark?.message} {...register("landmark")} />

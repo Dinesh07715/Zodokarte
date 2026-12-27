@@ -4,7 +4,7 @@ import {
   ArrayMaxSize, ArrayUnique, Equals, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
 import { ContactDto, VenueDto } from '../common/contact.dto.js';
-import { IsDay, IsPincode, IsPlaceId, OptionalText } from '../common/validators.js';
+import { IsCoordinate, IsDay, IsPincode, IsPlaceId, OptionalText } from '../common/validators.js';
 import { ALL_DELIVERY_SLOTS, DELIVERY_SLOTS, type DeliverySlot } from './booking-rules.js';
 import { BookingStatus, ChargeType, CustomizationType, MealSlot } from '../generated/prisma/client.js';
 
@@ -21,11 +21,20 @@ export class QuoteDto {
   @ApiProperty({ type: [String] }) @IsArray() @ArrayMaxSize(50) @ArrayUnique() @IsUUID(undefined, { each: true }) addonIds!: string[];
 }
 
+export class PriceDto extends QuoteDto {
+  @ApiPropertyOptional({ example: '500050', description: 'Where it goes. Without it the price is that of the food alone' }) @IsOptional() @IsPincode() pincode?: string;
+  @ApiPropertyOptional() @IsOptional() @IsPlaceId() placeId?: string;
+  @ApiPropertyOptional({ description: 'The exact point, which wins over the place' }) @IsCoordinate(90) latitude?: number;
+  @ApiPropertyOptional() @IsCoordinate(180) longitude?: number;
+}
+
 const IsDeliverySlot = () => IsIn(ALL_DELIVERY_SLOTS, { message: 'Please choose one of the delivery slots offered for this meal.' });
 
 export class ReachDto {
   @ApiProperty({ example: '500050' }) @IsPincode() pincode!: string;
   @ApiPropertyOptional({ description: 'The suggestion the customer chose; see /places' }) @IsOptional() @IsPlaceId() placeId?: string;
+  @ApiPropertyOptional({ description: 'The exact point, which wins over the place' }) @IsCoordinate(90) latitude?: number;
+  @ApiPropertyOptional() @IsCoordinate(180) longitude?: number;
 }
 
 export class CheckEventDto {
@@ -34,6 +43,8 @@ export class CheckEventDto {
   @ApiProperty() @IsInt() @Min(1) @Max(100_000) guestCount!: number;
   @ApiProperty({ example: '500050' }) @IsPincode() pincode!: string;
   @ApiPropertyOptional({ description: 'The suggestion the customer chose; see /places' }) @IsOptional() @IsPlaceId() placeId?: string;
+  @ApiPropertyOptional({ description: 'The exact point, which wins over the place' }) @IsCoordinate(90) latitude?: number;
+  @ApiPropertyOptional() @IsCoordinate(180) longitude?: number;
   @ApiProperty({ enum: ALL_DELIVERY_SLOTS, description: 'When the food is delivered. Belongs to the meal; see /bookings/window' }) @IsDeliverySlot() deliverySlot!: DeliverySlot;
 }
 
@@ -77,6 +88,7 @@ export class BookingWindowResponse {
   @ApiProperty() isOpen!: boolean;
   @ApiProperty({ description: 'Today in the business time zone' }) today!: string;
   @ApiProperty({ example: DELIVERY_SLOTS, description: 'The delivery slots offered for each meal, on the kitchen’s clock' }) deliverySlots!: Record<MealSlot, DeliverySlot[]>;
+  @ApiProperty({ description: 'Always true: delivery is charged by itself, and /bookings/quote takes the address' }) chargesDelivery!: boolean;
 }
 
 export class CheckEventResponse {
@@ -86,6 +98,8 @@ export class CheckEventResponse {
 export class ReachResponse {
   @ApiProperty({ enum: ['REACHABLE', 'CHECKED_BY_HAND', 'OUTSIDE', 'UNKNOWN'], description: 'CHECKED_BY_HAND: the owner has set no distance limit, so staff look at each address' }) status!: string;
   @ApiProperty({ description: 'For the customer' }) message!: string;
+  @ApiPropertyOptional({ description: 'By road from the kitchen' }) distanceKm?: number;
+  @ApiPropertyOptional() distanceMeters?: number;
 }
 
 export class QuoteLineResponse {
@@ -96,12 +110,17 @@ export class QuoteLineResponse {
   @ApiProperty() unitPrice!: string;
   @ApiProperty() totalPrice!: string;
 }
+export class DeliveryPriceResponse {
+  @ApiProperty({ type: String, nullable: true, description: 'Part of the total. null: not known for this address, so not part of it' }) charge!: string | null;
+  @ApiProperty({ type: Number, nullable: true, description: 'By road from the kitchen' }) distanceKm!: number | null;
+}
 export class PriceResponse {
   @ApiProperty() basePricePerPerson!: string;
   @ApiProperty() pricePerPerson!: string;
-  @ApiProperty() additionalCharges!: string;
+  @ApiProperty({ description: 'Flat extras and delivery' }) additionalCharges!: string;
   @ApiProperty() totalAmount!: string;
   @ApiProperty({ description: 'What confirms the booking: the full amount. Less only on older bookings, made with an advance.' }) advanceAmount!: string;
+  @ApiProperty({ type: DeliveryPriceResponse, nullable: true, description: 'null: no address given, or booked while delivery was part of the menu price' }) delivery!: DeliveryPriceResponse | null;
   @ApiProperty({ type: [QuoteLineResponse] }) lines!: QuoteLineResponse[];
 }
 export class QuoteResponse extends PriceResponse {

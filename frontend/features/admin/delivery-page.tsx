@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import type { z } from "zod";
 import { Button, Checkbox, ErrorNotice, Loading, TextField } from "@/components/form";
 import { distance, PACKAGING_NAMES, PACKAGINGS } from "@/features/snacks/schemas";
 import { request } from "@/lib/browser-api";
@@ -19,16 +20,45 @@ export function DeliveryPage() {
       <AdminTitle title="Delivery">
         <p>What can be sent how far, and what it costs. Distances are always by road from the kitchen.</p>
       </AdminTitle>
+      {query.data.maps && <MapsUsage maps={query.data.maps} />}
       <ZonesForm key={JSON.stringify(query.data.zones)} zones={query.data.zones} />
       <Pincodes pincodes={query.data.pincodes} />
     </div>
   );
 }
 
+const APIS = { suggestions: "Address search", placeDetails: "Chosen addresses", geocoding: "Addresses at a pin", routes: "Road distances" } as const;
+function MapsUsage({ maps }: { maps: NonNullable<z.output<typeof adminDelivery>["maps"]> }) {
+  return (
+    <section aria-labelledby="maps-title" className="mb-10 rounded-lg border border-line bg-white p-6">
+      <h2 id="maps-title" className="text-2xl text-green">Google Maps</h2>
+      {maps.isConnected ? (
+        <>
+          <p className="mt-2">Connected. Distances are worked out by road to the customer’s pin. A distance you enter for a PIN code below is used when there is no pin, and while Google cannot be reached.</p>
+          {!maps.hasKitchen && <p className="mt-2 font-medium text-terracotta">Enter your kitchen location under Settings. Until then no road distance can be worked out.</p>}
+          <dl className="mt-4 grid gap-x-8 gap-y-2 sm:grid-cols-2">
+            {Object.entries(APIS).map(([key, name]) => (
+              <div key={key} className="flex justify-between gap-4 border-b border-line py-1">
+                <dt>{name}</dt>
+                <dd className={maps.usage[key as keyof typeof APIS] >= maps.dailyLimit ? "font-semibold text-terracotta" : "font-semibold"}>
+                  {maps.usage[key as keyof typeof APIS]} of {maps.dailyLimit}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-3 text-muted">Requests today, counted since the server last started. The full count and the bill are in Google Cloud.</p>
+        </>
+      ) : (
+        <p className="mt-2">Not connected. Only the distances you enter for PIN codes below are used.</p>
+      )}
+    </section>
+  );
+}
+
 const MONEY_FIELDS = [
-  { key: "baseCharge", label: "Delivery charge", hint: "Per order. 0 if delivery is free. Empty: not decided" },
+  { key: "baseCharge", label: "Delivery charge", hint: "Per snack order and catering booking. 0 if delivery is free. Empty: not decided" },
   { key: "perKmCharge", label: "Extra charge per km", hint: "0 if there is none" },
-  { key: "freeAboveAmount", label: "Free delivery from", hint: "Order value. Empty: never free" },
+  { key: "freeAboveAmount", label: "Free delivery from", hint: "Value of the snacks, or of the catering food. Empty: never free" },
   { key: "minOrderAmount", label: "Minimum order", hint: "0 if there is none. Empty: not decided" },
 ] as const;
 

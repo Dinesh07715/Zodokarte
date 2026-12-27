@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { CookieOptions, Request, Response } from 'express';
 import type { AuthRequest } from '../auth/access.js';
+import { geoOf, readGeo } from '../common/point.js';
 import { image, money } from '../common/response.js';
 import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
@@ -45,6 +46,7 @@ export class CartService {
     ]);
     const destination = cart?.pincode ? await this.delivery.locate(cart.pincode, cart.placeId) : null;
     const priced = priceCart(cart?.items ?? [], destination);
+    const point = readGeo(cart?.placeId);
     const zone = destination && 'zone' in destination ? destination.zone : null;
     return {
       isOpen,
@@ -67,9 +69,13 @@ export class CartService {
       subtotal: money(priced.subtotal),
       delivery: destination && {
         pincode: destination.pincode,
-        placeId: cart?.placeId ?? null,
+        placeId: point ? null : (cart?.placeId ?? null),
+        latitude: point?.latitude ?? null,
+        longitude: point?.longitude ?? null,
         status: destination.status,
         distanceKm: 'km' in destination ? destination.km.toNumber() : null,
+        distanceMeters: 'metres' in destination ? destination.metres : null,
+        isTemporary: destination.status === 'DISTANCE_UNKNOWN' && destination.isTemporary,
         allowedPackaging: zone?.allowedPackaging ?? [],
         charge: priced.charge && money(priced.charge),
         freeAbove: zone?.freeAboveAmount ? money(zone.freeAboveAmount) : null,
@@ -95,11 +101,11 @@ export class CartService {
     return this.view(req, res);
   }
 
-  async setDestination(req: AuthRequest, res: Response, { pincode, placeId }: SetPincodeDto): Promise<CartResponse> {
+  async setDestination(req: AuthRequest, res: Response, { pincode, placeId, ...at }: SetPincodeDto): Promise<CartResponse> {
     const id = await this.open(req, res);
     // A place that cannot be confirmed to lie in the PIN code is dropped, and the PIN code decides alone.
-    const confirmed = placeId && (await this.places.isIn(placeId, pincode)) ? placeId : null;
-    await this.prisma.cart.update({ where: { id }, data: { pincode, placeId: confirmed } });
+    const confirmed = !geoOf(at) && placeId && (await this.places.isIn(placeId, pincode)) ? placeId : null;
+    await this.prisma.cart.update({ where: { id }, data: { pincode, placeId: geoOf(at) ?? confirmed } });
     return this.view(req, res);
   }
 

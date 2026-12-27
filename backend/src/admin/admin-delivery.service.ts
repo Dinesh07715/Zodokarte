@@ -3,8 +3,10 @@ import type { AuthUser } from '../auth/access.js';
 import { money } from '../common/response.js';
 import { isConfigured } from '../delivery/delivery-rules.js';
 import type { DeliveryZone } from '../generated/prisma/client.js';
+import { GoogleMapsService } from '../maps/google-maps.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { AdminDeliveryResponse, AdminZoneResponse, SavePincodeDto, SaveZoneDto } from './admin-delivery.controller.js';
+import { SettingsService } from '../settings/settings.service.js';
 import { AuditService } from './audit.service.js';
 
 const toZone = (zone: DeliveryZone): AdminZoneResponse => ({
@@ -26,14 +28,21 @@ export class AdminDeliveryService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly maps: GoogleMapsService,
+    private readonly settings: SettingsService,
   ) {}
 
   async get(): Promise<AdminDeliveryResponse> {
-    const [zones, pincodes] = await Promise.all([
+    const [zones, pincodes, kitchen] = await Promise.all([
       this.prisma.deliveryZone.findMany({ orderBy: { minKm: 'asc' } }),
       this.prisma.deliveryPincode.findMany({ orderBy: { pincode: 'asc' } }),
+      this.settings.get('business.kitchenLocation'),
     ]);
-    return { zones: zones.map(toZone), pincodes: pincodes.map((p) => ({ pincode: p.pincode, distanceKm: p.distanceKm.toNumber(), note: p.note ?? undefined })) };
+    return {
+      maps: { isConnected: this.maps.isAvailable, hasKitchen: kitchen !== null, dailyLimit: this.maps.dailyLimit, usage: this.maps.usage },
+      zones: zones.map(toZone),
+      pincodes: pincodes.map((p) => ({ pincode: p.pincode, distanceKm: p.distanceKm.toNumber(), note: p.note ?? undefined })),
+    };
   }
 
   /** All zones together, nearest first. Each starts where the one before ends, so there are no gaps or overlaps. */

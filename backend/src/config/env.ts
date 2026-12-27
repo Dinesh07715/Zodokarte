@@ -63,9 +63,11 @@ const envSchema = z
     EMAIL_FROM: optional,
     /** For links in messages. Defaults to the first of CORS_ORIGINS. */
     WEBSITE_URL: z.preprocess((v) => (v === '' ? undefined : v), z.string().refine(isOrigin, 'must be an origin such as https://example.com').optional()),
-    /** google: road distances from the Routes API. none: only those the owner enters. */
+    /** google: address search, addresses on the map and road distances. none: addresses are typed, and only distances the owner enters are known. */
     MAPS_PROVIDER: z.enum(['google', 'none']).default('none'),
     GOOGLE_MAPS_API_KEY: optional,
+    /** Requests a day to each of Google's APIs. Beyond it, addresses are typed and distances go by the PIN codes the owner has entered. */
+    GOOGLE_MAPS_DAILY_LIMIT: z.coerce.number().int().min(1).max(1_000_000).default(2000),
     /** All three or none. Without them, photographs are added by pasting their Cloudinary address. */
     CLOUDINARY_CLOUD_NAME: optional,
     CLOUDINARY_API_KEY: optional,

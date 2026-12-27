@@ -15,6 +15,6 @@ export class VenueDto {
   @ApiPropertyOptional() @OptionalText() @IsOptional() @IsString() @MaxLength(100) state?: string;
   @ApiProperty({ example: '500050' }) @IsPincode() pincode!: string;
   @ApiPropertyOptional({ description: 'The suggestion the customer chose; see /places' }) @IsOptional() @IsPlaceId() placeId?: string;
-  @ApiPropertyOptional({ description: 'Where the chosen suggestion is, for the driver. Sent by the browser, so never used for prices or distances.' }) @IsCoordinate(90) latitude?: number;
+  @ApiPropertyOptional({ description: 'The exact point: for the driver, and for the distance by road, which is always worked out here' }) @IsCoordinate(90) latitude?: number;
   @ApiPropertyOptional() @IsCoordinate(180) longitude?: number;
 }

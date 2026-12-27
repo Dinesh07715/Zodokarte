@@ -4,8 +4,10 @@ import { SignInMethods } from '../auth/sign-in-methods.service.js';
 import { addDays, businessDay } from '../common/business-time.js';
 import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
+import { geoOf } from '../common/point.js';
 import { newReference } from '../common/reference.js';
 import { money } from '../common/response.js';
+import { DeliveryService, type Destination } from '../delivery/delivery.service.js';
 import { RoadDistanceService } from '../delivery/road-distance.service.js';
 import { Prisma, type BookingStatus, type MealSlot } from '../generated/prisma/client.js';
 import type { NotificationEvent } from '../notifications/events.js';
@@ -14,10 +16,10 @@ import { canPayOnline, minutesFromNow } from '../payments/payment-rules.js';
 import { PlacesService } from '../places/places.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
-import { bookingInclude, canWithdraw, toBooking, toPrice, toSummary, type BookingRow, type PolicySnapshot } from './booking.mapper.js';
+import { bookingInclude, canWithdraw, deliveryLine, toBooking, toDelivery, toPrice, toSummary, type BookingRow, type PolicySnapshot } from './booking.mapper.js';
 import { deliverySlots, deliveryTimes, isBookingOpen, NEXT_STATUSES, slotStatus, timeStatus, type BookingSettings, type SlotStatus } from './booking-rules.js';
-import type { BookingResponse, BookingSummaryResponse, CheckEventDto, CheckEventResponse, CreateBookingDto, DayResponse, QuoteDto, QuoteResponse, ReachDto, ReachResponse } from './bookings.dto.js';
-import { pricedMenuInclude, quoteBooking, type Quote } from './pricing.js';
+import type { BookingResponse, BookingSummaryResponse, CheckEventDto, CheckEventResponse, CreateBookingDto, DayResponse, PriceDto, QuoteDto, QuoteResponse, ReachDto, ReachResponse } from './bookings.dto.js';
+import { addDelivery, pricedMenuInclude, quoteBooking, type Quote } from './pricing.js';
 
 type Tx = Prisma.TransactionClient;
 interface StatusChange {
@@ -63,6 +65,7 @@ export class BookingsService {
     private readonly phones: PhoneAccountsService,
     private readonly notifications: NotificationsService,
     private readonly distances: RoadDistanceService,
+    private readonly delivery: DeliveryService,
     private readonly places: PlacesService,
     @Inject(ENV) private readonly env: Env,
   ) {}
@@ -73,6 +76,7 @@ export class BookingsService {
       isOpen: isBookingOpen(settings, await this.signIn.isPossible()),
       today: businessDay(settings['business.timezone']),
       deliverySlots: { LUNCH: deliverySlots(settings, 'LUNCH'), DINNER: deliverySlots(settings, 'DINNER') },
+      chargesDelivery: true,
     };
   }
 
@@ -90,7 +94,7 @@ export class BookingsService {
   }
 
   /** Everything about an event that does not depend on the menu. `create` checks it all again. */
-  async check({ eventDate, slot, guestCount, pincode, placeId, deliverySlot }: CheckEventDto): Promise<CheckEventResponse> {
+  async check({ eventDate, slot, guestCount, deliverySlot, ...address }: CheckEventDto): Promise<CheckEventResponse> {
     const settings = await this.openSettings();
     const { 'catering.minGuests': min, 'catering.maxGuests': max } = settings;
     if (guestCount < min) throw new UnprocessableEntityException({ code: 'TOO_FEW_GUESTS', message: `We cater for at least ${min} guests.` });
@@ -99,35 +103,57 @@ export class BookingsService {
     const status = slotStatus(settings, eventDate, slot, guestCount, ledger ?? undefined, new Date());
     if (status !== 'AVAILABLE') throw unavailable(status);
     timesOf(settings, { eventDate, slot, deliverySlot });
-    return { isDeliveryChecked: await this.assertInReach(settings, pincode, placeId) };
+    return { isDeliveryChecked: await this.assertInReach(settings, address) };
   }
 
   /** Whether we cater at an address, as soon as the customer has chosen it. `check` and `create` decide by the same rule. */
-  async getReach({ pincode, placeId }: ReachDto): Promise<ReachResponse> {
-    return this.reach(await this.openSettings(), pincode, placeId);
+  async getReach(address: ReachDto): Promise<ReachResponse> {
+    return this.reach(await this.openSettings(), address);
   }
 
-  private async reach(settings: BookingSettings, pincode: string, placeId?: string): Promise<ReachResponse & { status: Reach }> {
+  /** For staff: how far an event is by road, whether or not a limit is set. null when nobody knows. */
+  async distanceTo({ pincode, latitude, longitude }: Pick<BookingRow, 'pincode' | 'latitude' | 'longitude'>): Promise<number | null> {
+    const { km } = await this.distances.find(pincode, geoOf({ latitude: latitude?.toNumber(), longitude: longitude?.toNumber() }));
+    return km?.toDecimalPlaces(2).toNumber() ?? null;
+  }
+
+  /** The point or the place, if the PIN code can be trusted to hold it. */
+  private async placeOf({ pincode, placeId, ...at }: ReachDto): Promise<string | null> {
+    return geoOf(at) ?? (placeId && (await this.places.isIn(placeId, pincode)) ? placeId : null);
+  }
+
+  private async locate(address: ReachDto): Promise<Destination> {
+    return this.delivery.locate(address.pincode, await this.placeOf(address));
+  }
+
+  private async reach(settings: BookingSettings, address: ReachDto): Promise<ReachResponse & { status: Reach }> {
     const limit = settings['catering.maxDistanceKm'];
     if (limit === null) return { status: 'CHECKED_BY_HAND', message: 'We check that we can deliver to this address before we confirm.' };
-    const confirmed = placeId && (await this.places.isIn(placeId, pincode)) ? placeId : null;
-    const km = await this.distances.find(pincode, confirmed);
-    if (!km) return { status: 'UNKNOWN', message: `We could not work out the distance to ${pincode}. Please check the PIN code, or contact us to book.` };
-    if (km.gt(limit)) return { status: 'OUTSIDE', message: `We do not cater in ${pincode} yet: it is ${km.toNumber()} km by road, and we travel up to ${limit} km. Please enter another address, or contact us.` };
-    return { status: 'REACHABLE', message: `We cater in ${pincode}. It is ${km.toNumber()} km by road from our kitchen.` };
+    const { pincode } = address;
+    const destination = await this.distances.find(pincode, await this.placeOf(address));
+    if (!destination.km) {
+      const message = destination.isTemporary ? 'We cannot work out the distance right now. Please try again in a few minutes, or contact us to book.' : `We could not work out the distance to ${pincode}. Please check the PIN code, or contact us to book.`;
+      return { status: 'UNKNOWN', message };
+    }
+    const distanceKm = destination.km.toDecimalPlaces(2).toNumber();
+    const distance = { distanceKm, distanceMeters: destination.km.mul(1000).round().toNumber() };
+    if (destination.km.gt(limit)) return { status: 'OUTSIDE', ...distance, message: `We do not cater in ${pincode} yet: it is ${distanceKm} km by road, and we travel up to ${limit} km. Please enter another address, or contact us.` };
+    return { status: 'REACHABLE', ...distance, message: `We cater in ${pincode}. It is ${distanceKm} km by road from our kitchen.` };
   }
 
   /** false: the owner has set no limit, so there is nothing to check against. */
-  private async assertInReach(settings: BookingSettings, pincode: string, placeId?: string): Promise<boolean> {
-    const { status, message } = await this.reach(settings, pincode, placeId);
+  private async assertInReach(settings: BookingSettings, address: ReachDto): Promise<boolean> {
+    const { status, message } = await this.reach(settings, address);
     if (status === 'UNKNOWN') throw new UnprocessableEntityException({ code: 'DISTANCE_UNKNOWN', message });
     if (status === 'OUTSIDE') throw new UnprocessableEntityException({ code: 'OUTSIDE_SERVICE_AREA', message });
     return status === 'REACHABLE';
   }
 
-  async quote(dto: QuoteDto): Promise<QuoteResponse> {
-    const quote = await this.price(this.prisma, dto, await this.openSettings());
-    return { ...toPrice(quote), balanceAmount: money(quote.totalAmount.sub(quote.advanceAmount)), dishes: quote.dishes.map((dish) => dish.dishName) };
+  async quote({ pincode, placeId, latitude, longitude, ...choice }: PriceDto): Promise<QuoteResponse> {
+    const settings = await this.openSettings();
+    const destination = pincode === undefined ? null : await this.locate({ pincode, placeId, latitude, longitude });
+    const quote = await this.price(this.prisma, choice, settings, destination);
+    return { ...toPrice(quote, toDelivery(quote)), balanceAmount: money(quote.totalAmount.sub(quote.advanceAmount)), dishes: quote.dishes.map((dish) => dish.dishName) };
   }
 
   async create(customerId: string, dto: CreateBookingDto): Promise<BookingResponse> {
@@ -136,9 +162,11 @@ export class BookingsService {
 
     // Outside the transaction, because it may ask the maps provider. A repeated submission is answered as before.
     const isRepeat = (await this.prisma.booking.count({ where: { customerId, idempotencyKey: dto.idempotencyKey } })) > 0;
+    let destination: Destination | null = null;
     if (!isRepeat) {
       await this.phones.assertProven(customerId);
-      await this.assertInReach(settings, dto.venue.pincode, dto.venue.placeId);
+      await this.assertInReach(settings, dto.venue);
+      destination = await this.locate(dto.venue);
     }
 
     const booking = await this.prisma.$transaction(async (tx) => {
@@ -155,7 +183,7 @@ export class BookingsService {
         });
       }
 
-      const quote = await this.price(tx, dto, settings);
+      const quote = await this.price(tx, dto, settings, destination);
       if (money(quote.totalAmount) !== dto.expectedTotal) {
         throw new ConflictException({ code: 'PRICE_CHANGED', message: 'The price has changed since you saw it. Please review the new total.' });
       }
@@ -167,6 +195,7 @@ export class BookingsService {
       const paysNow = canPayOnline(settings, this.env) && !settings['payments.reviewBookingsFirst'];
       const status = paysNow ? 'AWAITING_PAYMENT' : 'PENDING';
       const { contact, venue, needs } = dto;
+      const agreed = toDelivery(quote);
       const created = await tx.booking.create({
         data: {
           bookingNumber: newReference('ZB'),
@@ -203,9 +232,9 @@ export class BookingsService {
           totalAmount: quote.totalAmount,
           // Bookings are paid in full: what confirms this one is all of it.
           advanceAmount: quote.advanceAmount,
-          policySnapshot: { cancellationPolicy: settings['payments.cancellationPolicy'] } satisfies PolicySnapshot,
+          policySnapshot: { cancellationPolicy: settings['payments.cancellationPolicy'], ...(agreed && { delivery: { ...agreed } }) } satisfies PolicySnapshot,
           items: { create: quote.dishes.map((dish, sortOrder) => ({ ...dish, sortOrder })) },
-          customizations: { create: quote.lines },
+          customizations: { create: quote.delivery?.charge ? [...quote.lines, deliveryLine(quote.delivery.charge)] : quote.lines },
           statusUpdates: { create: { status } },
         },
         include: bookingInclude,
@@ -323,12 +352,13 @@ export class BookingsService {
     throw unavailable(row.isBlocked || row.isHoliday ? 'CLOSED' : 'FULL');
   }
 
-  private async price(db: Tx, dto: QuoteDto, settings: BookingSettings): Promise<Quote & { menu: { id: string; name: string } }> {
+  private async price(db: Tx, dto: QuoteDto, settings: BookingSettings, destination: Destination | null): Promise<Quote & { menu: { id: string; name: string } }> {
     // One after the other: inside a transaction both use the same connection.
     const menu = await db.cateringMenu.findFirst({ where: { slug: dto.menuSlug, isActive: true, deletedAt: null }, include: pricedMenuInclude });
     const addons = await db.menuAddon.findMany({ where: { id: { in: dto.addonIds } }, include: { dish: { include: { category: true } } } });
     if (!menu) throw new UnprocessableEntityException({ code: 'MENU_UNAVAILABLE', message: 'This menu is no longer offered. Please choose another.' });
-    return { ...quoteBooking(menu, addons, dto, settings), menu };
+    const food = quoteBooking(menu, addons, dto, settings);
+    return { ...(destination ? addDelivery(food, destination) : food), menu };
   }
 
   private async openSettings(): Promise<BookingSettings> {

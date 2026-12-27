@@ -40,7 +40,9 @@ jobs:
       NEXT_PUBLIC_SITE_URL: http://localhost:3000
       # As on the live site, so that the tests see what search engines see.
       ALLOW_INDEXING: "true"
-      # Not a real key: Geoapify is simulated in the browser.
+      # Not real keys: Google and Geoapify are simulated in the browser.
+      NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: test
+      NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID: test
       NEXT_PUBLIC_GEOAPIFY_API_KEY: test
       DATABASE_URL: postgresql://zodokarte:zodokarte@localhost:5432/zodokarte
       PAYMENT_PROVIDER: mock
