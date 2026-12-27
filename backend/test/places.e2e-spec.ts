@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { demoPincodes, loadDemoData } from '../prisma/demo-data.js';
+import type { BookingResponse, QuoteResponse } from '../src/bookings/bookings.dto.js';
 import type { CartResponse } from '../src/cart/cart.dto.js';
 import { RoadDistanceService } from '../src/delivery/road-distance.service.js';
+import { addDays, businessDay } from '../src/common/business-time.js';
 import { Prisma } from '../src/generated/prisma/client.js';
 import type { OrderResponse } from '../src/orders/orders.dto.js';
 import { PlacesService } from '../src/places/places.service.js';
@@ -197,6 +199,54 @@ describe('with Google, simulated', () => {
     expect(await reach('500072')).toMatchObject({ status: 'REACHABLE', distanceKm: 6.84, distanceMeters: 6842 });
     expect(await reach('500050')).toMatchObject({ status: 'REACHABLE', distanceMeters: 29_999 });
     expect(await reach('500081')).toMatchObject({ status: 'OUTSIDE', distanceMeters: 30_010 });
+  });
+
+  describe('catering', () => {
+    const choice = { menuSlug: 'festive-veg-spread', guestCount: 50, swapOptionIds: [], addonIds: [] };
+    const quote = async (body: object = {}) => (await t.agent().post(`${V1}/bookings/quote`).send({ ...choice, ...body }).expect(200)).body as QuoteResponse;
+    const book = (body: object) =>
+      customer.post(`${V1}/bookings`).send({
+        ...choice, idempotencyKey: randomUUID(), eventDate: addDays(businessDay('Asia/Kolkata'), 10), slot: 'LUNCH', deliverySlot: '12:00-12:30', contact: { name: 'Test', phone: PHONE },
+        venue: { addressLine: '1 Test Street', city: 'Hyderabad', pincode: '500072', ...point('500072') }, needs: { lessSpice: false, jainFood: false }, acceptedPolicy: true, ...body,
+      });
+    beforeEach(() => t.prisma.deliveryZone.updateMany({ data: { freeAboveAmount: null } }));
+
+    it('charges delivery by itself, by the zones for snacks, and keeps it with the booking', async () => {
+      // 50 guests × ₹240, and ₹40 + ₹2 × 6.84 km.
+      expect(await quote()).toMatchObject({ totalAmount: '12000.00', delivery: null });
+      const price = await quote({ pincode: '500072', ...point('500072') });
+      expect(price).toMatchObject({ pricePerPerson: '240.00', totalAmount: '12053.68', advanceAmount: '12053.68', delivery: { charge: '53.68', distanceKm: 6.84 }, lines: [] });
+
+      expect(code(await book({ expectedTotal: '12000.00' }).expect(409))).toBe('PRICE_CHANGED');
+      await book({ expectedTotal: price.totalAmount, deliveryCharge: '0.00' }).expect(400);
+      expect(code(await book({ expectedTotal: price.totalAmount, venue: { addressLine: '1 Test Street', city: 'Hyderabad', pincode: '500050', ...point('500050') } }).expect(409))).toBe('PRICE_CHANGED');
+      const booking = (await book({ expectedTotal: price.totalAmount }).expect(201)).body as BookingResponse;
+      expect(booking).toMatchObject({ totalAmount: '12053.68', balanceAmount: '12053.68', price: { delivery: price.delivery, lines: [] } });
+
+      // Another charge from now on does not touch it, and staff can confirm it.
+      await t.prisma.deliveryZone.updateMany({ data: { baseCharge: 90 } });
+      const staff = await t.signInStaff('STAFF');
+      const confirmed = await staff.patch(`${V1}/admin/bookings/${booking.bookingNumber}/status`).send({ status: 'CONFIRMED' }).expect(200);
+      expect(confirmed.body).toMatchObject({ totalAmount: '12053.68', price: { delivery: { charge: '53.68' } } });
+    });
+
+    it('is free from the order value the owner has set', async () => {
+      await t.prisma.deliveryZone.updateMany({ data: { freeAboveAmount: 12000 } });
+      expect(await quote({ pincode: '500072', ...point('500072') })).toMatchObject({ totalAmount: '12000.00', delivery: { charge: '0.00' } });
+      expect((await book({ expectedTotal: '12000.00' }).expect(201)).body).toMatchObject({ price: { delivery: { charge: '0.00' }, lines: [] } });
+    });
+
+    it('says when it does not know the charge, and takes the booking without one', async () => {
+      isDown = true;
+      expect(await quote({ pincode: '500072', ...point('500072') })).toMatchObject({ totalAmount: '12000.00', delivery: { charge: null, distanceKm: null } });
+      expect((await book({ expectedTotal: '12000.00' }).expect(201)).body).toMatchObject({ totalAmount: '12000.00', price: { delivery: { charge: null } } });
+    });
+
+    it('leaves bookings made before as they were', async () => {
+      const { bookingNumber } = (await book({ expectedTotal: '12053.68' }).expect(201)).body as BookingResponse;
+      await t.prisma.booking.update({ where: { bookingNumber }, data: { policySnapshot: { cancellationPolicy: 'Then' } } });
+      expect((await customer.get(`${V1}/bookings/${bookingNumber}`).expect(200)).body).toMatchObject({ cancellationPolicy: 'Then', price: { delivery: null } });
+    });
   });
 
   it('counts the requests for the owner and stops at the day\'s limit', async () => {

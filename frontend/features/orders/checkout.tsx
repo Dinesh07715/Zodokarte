@@ -91,6 +91,7 @@ const STEPS = ["Delivery details", "Review and place order"];
 
 const schema = z.object({ ...contactFields, pincode: pincodeText, instructions: optionalText(500), acceptedPolicy: z.literal(true, "Please accept the cancellation policy.") });
 
+type Destination = { pincode: string; placeId?: string; latitude?: number; longitude?: number };
 interface CheckoutFormProps {
   cart: Cart;
   /** null: not signed in yet. */
@@ -149,10 +150,25 @@ function CheckoutForm({ cart, user, policy, addresses }: CheckoutFormProps) {
   const empty = { addressLine: "", landmark: "", city: "", state: "" };
   // What can be sent and what it costs depend on where it goes, so the cart is worked out again.
   // The address follows only then: a street must never stand beside another place's PIN code.
-  const moveTo = (to: { pincode: string; placeId?: string; latitude?: number; longitude?: number }, values: Parameters<typeof fill>[0]) => {
+  const [unmoved, setUnmoved] = useState<{ to: Destination; values: Parameters<typeof fill>[0]; old: typeof empty } | null>(null);
+  const moveTo = (to: Destination, values: Parameters<typeof fill>[0]) => {
+    setUnmoved(null);
     if (to.pincode === pincode && (to.placeId ?? null) === placeId && pointKey(to) === pointKey(cart.delivery)) return fill({ ...values, pincode });
+    const before = getValues();
     fill({ ...empty, pincode });
-    changeCart.mutate({ type: "pincode", ...to }, { onSuccess: () => fill({ ...values, pincode: to.pincode }) });
+    changeCart.mutate(
+      { type: "pincode", ...to },
+      {
+        onSuccess: () => fill({ ...values, pincode: to.pincode }),
+        // Nothing the customer wrote may be lost. The move itself is tried again when they go on.
+        onError: () => {
+          const { addressLine, landmark, city, state } = before;
+          const old = { addressLine, landmark, city, state };
+          fill({ ...old, pincode });
+          setUnmoved({ to, values, old });
+        },
+      },
+    );
   };
   const payment = usePaymentStatus();
   const [isVague, setIsVague] = useState(false);
@@ -197,7 +213,7 @@ function CheckoutForm({ cart, user, policy, addresses }: CheckoutFormProps) {
     sent.current = pointKey(at);
     moveCart({ type: "pincode", pincode, ...at });
   });
-  const wanted = isPriced || isWorking || !pincode || typedPincode !== pincode ? undefined : pointKey(at);
+  const wanted = isPriced || isWorking || unmoved || !pincode || typedPincode !== pincode ? undefined : pointKey(at);
   useEffect(() => {
     // The pin was moved, or the address no longer belongs to it, so the road is another one.
     if (wanted !== undefined && wanted !== sent.current) priceAgain();
@@ -218,9 +234,26 @@ function CheckoutForm({ cart, user, policy, addresses }: CheckoutFormProps) {
     requestAnimationFrame(() => heading.current?.focus());
   };
   const complete = (addressLine: string) => place.complete({ addressLine, pincode });
+  const goOn = (priced: Cart) => {
+    if (priced.canCheckout) goTo(true);
+  };
+  const moveAgain = ({ to, values, old }: NonNullable<typeof unmoved>) =>
+    moveCart(
+      { type: "pincode", ...to },
+      {
+        onSuccess: (priced) => {
+          setUnmoved(null);
+          // What they have corrected since then stays.
+          const now = getValues();
+          fill({ ...Object.fromEntries(Object.entries({ ...empty, ...values }).filter(([field]) => now[field as keyof typeof old] === old[field as keyof typeof old])), pincode: to.pincode });
+          void handleSubmit(() => goOn(priced))();
+        },
+      },
+    );
   const review = () => {
-    if (!isPriced) return moveCart({ type: "pincode", pincode, ...at });
-    if (cart.canCheckout) goTo(true);
+    if (unmoved) return moveAgain(unmoved);
+    if (!isPriced) return moveCart({ type: "pincode", pincode, ...at }, { onSuccess: goOn });
+    goOn(cart);
   };
   /** The button only turns busy on the next render, which a double click can beat. */
   const isSending = useRef(false);
@@ -335,6 +368,7 @@ function CheckoutForm({ cart, user, policy, addresses }: CheckoutFormProps) {
             onChange: ({ target }: { target: HTMLInputElement }) => {
               const typed = target.value.trim();
               setIsVague(false);
+              setUnmoved(null);
               if (!pincodeText.safeParse(typed).success || typed === pincode) return;
               changeCart.mutate({ type: "pincode", pincode: typed }, { onError: () => setValue("pincode", pincode) });
             },

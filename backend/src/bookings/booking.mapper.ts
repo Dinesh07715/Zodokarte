@@ -1,6 +1,6 @@
 import { money } from '../common/response.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import type { BookingResponse, BookingSummaryResponse, DeliverySlotResponse, PriceResponse, ScheduleResponse } from './bookings.dto.js';
+import type { BookingResponse, BookingSummaryResponse, DeliveryPriceResponse, DeliverySlotResponse, PriceResponse, ScheduleResponse } from './bookings.dto.js';
 import type { Quote } from './pricing.js';
 
 export const bookingInclude = {
@@ -13,14 +13,25 @@ export type BookingRow = Prisma.BookingGetPayload<{ include: typeof bookingInclu
 /** The terms as they stood when the customer booked. */
 export interface PolicySnapshot extends Prisma.JsonObject {
   cancellationPolicy: string;
+  /** Not on snack orders, nor on bookings made while delivery was part of the menu price. */
+  delivery?: { charge: string | null; distanceKm: number | null };
 }
 
-export const toPrice = (quote: Omit<Quote, 'dishes'>): PriceResponse => ({
+/** The booked charge is also one of the booking's lines, so that these always add up to its total. */
+export const DELIVERY_LINE = 'Delivery charge';
+type Line = Quote['lines'][number];
+export const deliveryLine = (charge: Prisma.Decimal): Line => ({ type: 'ADDON', replacedName: null, name: DELIVERY_LINE, chargeType: 'FLAT', unitPrice: charge, totalPrice: charge });
+const isDeliveryLine = (line: Line, charge: string) => line.type === 'ADDON' && line.name === DELIVERY_LINE && money(line.totalPrice) === charge;
+export const toDelivery = ({ delivery }: Pick<Quote, 'delivery'>): DeliveryPriceResponse | null =>
+  delivery && { charge: delivery.charge && money(delivery.charge), distanceKm: delivery.km?.toNumber() ?? null };
+
+export const toPrice = (quote: Omit<Quote, 'dishes' | 'delivery'>, delivery: DeliveryPriceResponse | null): PriceResponse => ({
   basePricePerPerson: money(quote.basePricePerPerson),
   pricePerPerson: money(quote.pricePerPerson),
   additionalCharges: money(quote.additionalCharges),
   totalAmount: money(quote.totalAmount),
   advanceAmount: money(quote.advanceAmount),
+  delivery,
   lines: quote.lines.map((line) => ({
     type: line.type,
     replacedName: line.replacedName,
@@ -58,6 +69,9 @@ const toSchedule = ({ functionStartsAt, deliveryAt, servingAt, setupAt }: Bookin
     : null;
 
 export function toBooking(booking: BookingRow): BookingResponse {
+  const { cancellationPolicy, delivery = null } = booking.policySnapshot as PolicySnapshot;
+  // Shown by itself, and not among the dishes.
+  const charged = booking.customizations.find((line) => delivery?.charge && isDeliveryLine(line, delivery.charge));
   const courses = Map.groupBy(booking.items, (item) => item.categoryName);
   return {
     ...toSummary(booking),
@@ -75,9 +89,9 @@ export function toBooking(booking: BookingRow): BookingResponse {
       instructions: booking.specialInstructions ?? undefined,
     },
     courses: [...courses].map(([name, items]) => ({ name, dishes: items.map((item) => item.dishName) })),
-    price: toPrice({ ...booking, lines: booking.customizations }),
+    price: toPrice({ ...booking, lines: booking.customizations.filter((line) => line !== charged) }, delivery),
     balanceAmount: money(booking.totalAmount.sub(booking.amountPaid)),
-    cancellationPolicy: (booking.policySnapshot as PolicySnapshot).cancellationPolicy,
+    cancellationPolicy,
     cancellationReason: booking.cancellationReason,
     timeline: booking.statusUpdates.map((update) => ({ status: update.status, note: update.note, at: update.createdAt.toISOString() })),
     canCancel: canWithdraw(booking),

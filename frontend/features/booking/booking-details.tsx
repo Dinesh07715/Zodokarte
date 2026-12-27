@@ -16,6 +16,13 @@ export const needsList = (needs: Booking["needs"]): string[] =>
   ].filter((line): line is string => typeof line === "string" && line !== "");
 
 /** Shown to the customer and, with more around it, to staff. */
+function taxesAndDelivery({ price: { delivery }, deliverySlot }: Booking) {
+  if (delivery?.charge === null) return "Taxes are included in the price. The delivery charge was not known, and is not in the total.";
+  if (delivery) return "Taxes are included in the price.";
+  // Older bookings, as they were agreed.
+  return deliverySlot ? "Taxes and delivery are included in the price." : "Taxes are included in the price. Delivery is arranged after booking.";
+}
+
 export function BookingDetails({ booking }: { booking: Booking }) {
   const { contact, venue, needs, schedule, deliverySlot } = booking;
   const requests = needsList(needs);
@@ -73,7 +80,7 @@ export function BookingDetails({ booking }: { booking: Booking }) {
       </Block>
       <Block title="Price">
         <PriceSummary price={booking.price} guestCount={booking.guestCount} />
-        <p className="mt-3 text-muted">{deliverySlot ? "Taxes and delivery are included in the price." : "Taxes are included in the price. Delivery is arranged after booking."}</p>
+        <p className="mt-3 text-muted">{taxesAndDelivery(booking)}</p>
         <p className="mt-3">
           Paid so far: {rupees(booking.amountPaid)}. Left to pay: {rupees(booking.balanceAmount)}.
         </p>

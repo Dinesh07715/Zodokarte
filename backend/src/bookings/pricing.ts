@@ -1,5 +1,7 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import { Prisma, type ChargeType } from '../generated/prisma/client.js';
+import { deliveryCharge } from '../delivery/delivery-rules.js';
+import type { Destination } from '../delivery/delivery.service.js';
 import type { AllSettings } from '../settings/settings.service.js';
 
 const { Decimal } = Prisma;
@@ -33,6 +35,12 @@ export interface QuoteLine {
   totalPrice: Decimal;
 }
 
+/** `charge: null`: not known for this address, so it is not in the total and we settle it with the customer. */
+export interface QuotedDelivery {
+  charge: Decimal | null;
+  km: Decimal | null;
+}
+
 export interface Quote {
   basePricePerPerson: Decimal;
   pricePerPerson: Decimal;
@@ -42,6 +50,8 @@ export interface Quote {
   lines: QuoteLine[];
   /** What the kitchen cooks: the menu after swaps, plus extra dishes. */
   dishes: { dishId: string | null; dishName: string; categoryName: string }[];
+  /** null: no address was given. */
+  delivery: QuotedDelivery | null;
 }
 
 const refuse = (code: string, message: string) => new UnprocessableEntityException({ code, message });
@@ -122,5 +132,15 @@ export function quoteBooking(menu: PricedMenu, addons: PricedAddon[], selection:
     advanceAmount: totalAmount, // Paid in full. Only older bookings have an advance that is less.
     lines,
     dishes,
+    delivery: null,
   };
+}
+
+/** Adds the delivery to the food, by the same zones and charges as for snacks. */
+export function addDelivery(quote: Quote, destination: Destination): Quote {
+  const km = 'km' in destination ? destination.km : null;
+  if (destination.status !== 'READY') return { ...quote, delivery: { charge: null, km } };
+  const charge = deliveryCharge(destination.zone, destination.km, quote.totalAmount);
+  const totalAmount = quote.totalAmount.add(charge);
+  return { ...quote, additionalCharges: quote.additionalCharges.add(charge), totalAmount, advanceAmount: totalAmount, delivery: { charge, km } };
 }

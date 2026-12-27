@@ -2,6 +2,7 @@ import { rupees } from "@/lib/format";
 import { hasAdvance, type Price } from "./api";
 
 export function PriceSummary({ price, guestCount }: { price: Price; guestCount: number }) {
+  const { delivery } = price;
   const hasPerPersonExtras = price.pricePerPerson !== price.basePricePerPerson;
   return (
     <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-2">
@@ -24,7 +25,15 @@ export function PriceSummary({ price, guestCount }: { price: Price; guestCount: 
           <dd className="text-right text-muted">{rupees(price.pricePerPerson)}</dd>
         </>
       )}
-      <dt className="border-t border-line pt-3 text-xl font-semibold">Total</dt>
+      {delivery && (
+        <>
+          <dt>
+            Delivery{delivery.distanceKm !== null && `, ${delivery.distanceKm} km by road`}
+          </dt>
+          <dd className="text-right">{delivery.charge === null ? "Not known yet" : Number(delivery.charge) === 0 ? "Free" : rupees(delivery.charge)}</dd>
+        </>
+      )}
+      <dt className="border-t border-line pt-3 text-xl font-semibold">{delivery?.charge === null ? "Total without delivery" : "Total"}</dt>
       <dd className="border-t border-line pt-3 text-right text-xl font-semibold text-terracotta">{rupees(price.totalAmount)}</dd>
       {hasAdvance(price) && (
         <>

@@ -22,7 +22,7 @@ Base path `/api/v1`. Swagger UI is at `/docs` on the API host (off in production
 | `GET /bookings/availability?from&days&guests` | Which dates and meals are free |
 | `GET /places/status`; `POST /places/suggestions`, `/places/choice`, `/places/at` | Addresses in India while typing, the parts and point of a chosen one, and the address nearest to a pin. Up to 300 an hour for each customer or visitor |
 | `POST /bookings/check` | Whether an event can be booked: date, notice, capacity, guests and distance. Reserves nothing; `POST /bookings` checks it all again |
-| `POST /bookings/quote` | Price and dishes of a menu with its changes |
+| `POST /bookings/quote` | Price and dishes of a menu with its changes. With a PIN code, and best the exact point, also the delivery charge, as part of the total |
 | `POST /bookings`; `GET /bookings`, `/bookings/:number`; `POST /bookings/:number/cancel` | **Customer.** Request, see and withdraw their own bookings |
 | `GET /admin/bookings`, `/admin/bookings/:number`; `PATCH …/status`; `POST …/notes` | **Staff.** Handle bookings |
 | `GET /admin/availability` | **Staff.** Load and blocks by date |

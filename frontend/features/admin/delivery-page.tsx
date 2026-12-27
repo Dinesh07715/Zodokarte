@@ -56,9 +56,9 @@ function MapsUsage({ maps }: { maps: NonNullable<z.output<typeof adminDelivery>[
 }
 
 const MONEY_FIELDS = [
-  { key: "baseCharge", label: "Delivery charge", hint: "Per order. 0 if delivery is free. Empty: not decided" },
+  { key: "baseCharge", label: "Delivery charge", hint: "Per snack order and catering booking. 0 if delivery is free. Empty: not decided" },
   { key: "perKmCharge", label: "Extra charge per km", hint: "0 if there is none" },
-  { key: "freeAboveAmount", label: "Free delivery from", hint: "Order value. Empty: never free" },
+  { key: "freeAboveAmount", label: "Free delivery from", hint: "Value of the snacks, or of the catering food. Empty: never free" },
   { key: "minOrderAmount", label: "Minimum order", hint: "0 if there is none. Empty: not decided" },
 ] as const;
 

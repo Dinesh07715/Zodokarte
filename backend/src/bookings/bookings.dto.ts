@@ -21,6 +21,13 @@ export class QuoteDto {
   @ApiProperty({ type: [String] }) @IsArray() @ArrayMaxSize(50) @ArrayUnique() @IsUUID(undefined, { each: true }) addonIds!: string[];
 }
 
+export class PriceDto extends QuoteDto {
+  @ApiPropertyOptional({ example: '500050', description: 'Where it goes. Without it the price is that of the food alone' }) @IsOptional() @IsPincode() pincode?: string;
+  @ApiPropertyOptional() @IsOptional() @IsPlaceId() placeId?: string;
+  @ApiPropertyOptional({ description: 'The exact point, which wins over the place' }) @IsCoordinate(90) latitude?: number;
+  @ApiPropertyOptional() @IsCoordinate(180) longitude?: number;
+}
+
 const IsDeliverySlot = () => IsIn(ALL_DELIVERY_SLOTS, { message: 'Please choose one of the delivery slots offered for this meal.' });
 
 export class ReachDto {
@@ -81,6 +88,7 @@ export class BookingWindowResponse {
   @ApiProperty() isOpen!: boolean;
   @ApiProperty({ description: 'Today in the business time zone' }) today!: string;
   @ApiProperty({ example: DELIVERY_SLOTS, description: 'The delivery slots offered for each meal, on the kitchen’s clock' }) deliverySlots!: Record<MealSlot, DeliverySlot[]>;
+  @ApiProperty({ description: 'Always true: delivery is charged by itself, and /bookings/quote takes the address' }) chargesDelivery!: boolean;
 }
 
 export class CheckEventResponse {
@@ -102,12 +110,17 @@ export class QuoteLineResponse {
   @ApiProperty() unitPrice!: string;
   @ApiProperty() totalPrice!: string;
 }
+export class DeliveryPriceResponse {
+  @ApiProperty({ type: String, nullable: true, description: 'Part of the total. null: not known for this address, so not part of it' }) charge!: string | null;
+  @ApiProperty({ type: Number, nullable: true, description: 'By road from the kitchen' }) distanceKm!: number | null;
+}
 export class PriceResponse {
   @ApiProperty() basePricePerPerson!: string;
   @ApiProperty() pricePerPerson!: string;
-  @ApiProperty() additionalCharges!: string;
+  @ApiProperty({ description: 'Flat extras and delivery' }) additionalCharges!: string;
   @ApiProperty() totalAmount!: string;
   @ApiProperty({ description: 'What confirms the booking: the full amount. Less only on older bookings, made with an advance.' }) advanceAmount!: string;
+  @ApiProperty({ type: DeliveryPriceResponse, nullable: true, description: 'null: no address given, or booked while delivery was part of the menu price' }) delivery!: DeliveryPriceResponse | null;
   @ApiProperty({ type: [QuoteLineResponse] }) lines!: QuoteLineResponse[];
 }
 export class QuoteResponse extends PriceResponse {

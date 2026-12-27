@@ -220,6 +220,58 @@ test("a menu chosen on the homepage stays chosen, and the slots follow the meal"
   await expect(page.getByRole("region", { name: "Festive Veg Spread" }).filter({ visible: true })).toHaveCount(0);
 });
 
+test("delivery is charged by itself, and follows the address", async ({ page, isMobile }) => {
+  await page.goto("/catering/book?menu=festive-veg-spread");
+  await page.getByLabel("Number of guests").fill("20");
+  for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Next month" }).click();
+  await chooseDate(page, isMobile);
+  await chooseSlot(page);
+  const phone = newPhone();
+  await fillAddress(page, phone);
+  await page.getByLabel("PIN code").fill("506002");
+  await continueBooking(page);
+  const summary = page.getByRole("region", { name: "Order summary" });
+  await expect(summary.getByText("Delivery, 150 km by road")).toBeVisible();
+  for (const amount of ["₹4,800", "₹120", "₹4,920"]) await expect(summary.getByText(amount, { exact: true })).toBeVisible();
+  await expectAccessible(page);
+
+  // Nobody has entered the distance of this one, so no charge is made up.
+  await page.getByRole("button", { name: "Change event details" }).click();
+  await page.getByLabel("PIN code").fill("500050");
+  await continueBooking(page);
+  await expect(summary.getByText("Not known yet")).toBeVisible();
+  await expect(summary.getByText("Total without delivery")).toBeVisible();
+  await page.getByRole("button", { name: "Change event details" }).click();
+  await page.getByLabel("PIN code").fill("506002");
+  await continueBooking(page);
+
+  await enterCode(page, phone);
+  await page.getByLabel("I accept the cancellation policy").check();
+  const [sent] = await Promise.all([page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/v1/bookings")), page.getByRole("button", { name: "Confirm booking" }).click()]);
+  expect(sent.postDataJSON()).toMatchObject({ expectedTotal: "4920.00" });
+  await expect(page.getByRole("heading", { name: "We have your request" })).toBeVisible();
+  await expect(page.getByText("Delivery, 150 km by road")).toBeVisible();
+  await expect(page.getByText("Taxes are included in the price.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel request" }).click();
+  await page.getByRole("button", { name: "Yes, cancel it" }).click();
+});
+
+test("an API that does not charge delivery yet is asked as before", async ({ page, isMobile }) => {
+  await page.route("**/api/v1/bookings/window", async (route) => {
+    const answer = await route.fetch();
+    return route.fulfill({ response: answer, json: { ...((await answer.json()) as object), chargesDelivery: undefined } });
+  });
+  await page.goto("/catering/book?menu=festive-veg-spread");
+  await page.getByLabel("Number of guests").fill("20");
+  for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Next month" }).click();
+  await chooseDate(page, isMobile);
+  await chooseSlot(page);
+  await fillAddress(page, newPhone());
+  const [asked] = await Promise.all([page.waitForRequest("**/api/v1/bookings/quote"), continueBooking(page)]);
+  expect(asked.postDataJSON()).not.toHaveProperty("pincode");
+  await expect(page.getByRole("region", { name: "Order summary" }).getByText("₹4,800").first()).toBeVisible();
+});
+
 test("another menu can be chosen on purpose, and a reload keeps it", async ({ page, isMobile }) => {
   await page.goto("/catering/book?menu=festive-veg-spread");
   await page.getByLabel("Number of guests").fill("20");

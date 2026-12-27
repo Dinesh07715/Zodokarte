@@ -165,6 +165,39 @@ test.describe("Google Maps", () => {
     await page.getByRole("button", { name: "Yes, cancel it" }).click();
   });
 
+  for (const [where, moves, city, pin] of [["within the PIN code", 1, "Hyderabad", "500001"], ["to another PIN code", 8, "Warangal", "506002"]] as const) {
+    test(`a price that fails after the pin moved ${where} loses nothing, and one press goes on`, async ({ page }) => {
+      await simulateGoogle(page);
+      await goToCheckout(page);
+      await page.getByLabel("Name").fill("Browser Test");
+      await page.getByLabel("Mobile number").fill(newPhone());
+      await page.getByLabel("Email").fill("test@example.com");
+      await field(page).fill("7, test road");
+      await page.getByRole("option", { name: /Test Towers/ }).click();
+      await expect(address(page)).toHaveValue("7, Test Towers, Test Road, Test Nagar");
+      await page.getByLabel("Landmark").fill("Blue gate");
+      await page.getByLabel("I accept the cancellation policy").check();
+      await expect(page.getByRole("button", { name: "Review your order" })).toBeEnabled();
+
+      await page.route("**/api/v1/cart/pincode", (route) => route.fulfill({ status: 503, json: { error: { code: "INTERNAL_ERROR", message: "Please try again soon." } } }));
+      for (let i = 0; i < moves; i++) await dragPin(page, 0, -90);
+      await expect(page.getByText("Please try again soon.")).toBeVisible();
+      await expect(address(page)).toHaveValue("7, Test Towers, Test Road, Test Nagar");
+      await expect(page.getByLabel("City")).toHaveValue("Hyderabad");
+      await expect(page.getByLabel("Landmark")).toHaveValue("Blue gate");
+      // Still failing: nothing is lost, and the review does not open with an old price.
+      await page.getByRole("button", { name: "Review your order" }).click();
+      await expect(page.getByRole("button", { name: "Review your order" })).toBeEnabled();
+      await expect(address(page)).toHaveValue("7, Test Towers, Test Road, Test Nagar");
+
+      await page.unroute("**/api/v1/cart/pincode");
+      await address(page).fill("Flat 8, Test Towers");
+      await page.getByRole("button", { name: "Review your order" }).click();
+      await expect(page.getByRole("heading", { name: "Review and place order" })).toBeVisible();
+      await expect(page.getByText(new RegExp(`Flat 8, Test Towers.*${city}, Telangana ${pin}`))).toBeVisible();
+    });
+  }
+
   test("a booking checks the road to the pin, moved by keyboard or a tap on the map", async ({ page }) => {
     const { pins } = await simulateGoogle(page);
     await page.route("**/api/v1/bookings/reach", (route) => {

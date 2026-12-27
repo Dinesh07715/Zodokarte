@@ -56,7 +56,7 @@ const EVENT_PROBLEMS = ["TOO_FEW_GUESTS", "TOO_MANY_GUESTS", "OUTSIDE_SERVICE_AR
 const canChangeDishes = (options: z.output<typeof customization> | undefined, guests: number) =>
   !!options && [...options.swaps.flatMap((s) => s.options), ...options.addons].some((o) => guests >= o.minGuests);
 
-export function BookingWizard({ menus, rules, deliverySlots, today, initialMenu }: { menus: BookableMenu[]; rules: BookingRules; deliverySlots: DeliverySlots; today: string; initialMenu: string | null }) {
+export function BookingWizard({ menus, rules, deliverySlots, chargesDelivery, today, initialMenu }: { menus: BookableMenu[]; rules: BookingRules; deliverySlots: DeliverySlots; chargesDelivery: boolean; today: string; initialMenu: string | null }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const isOffered = (slug: string | null) => menus.some((m) => m.slug === slug);
@@ -122,9 +122,12 @@ export function BookingWizard({ menus, rules, deliverySlots, today, initialMenu 
   const usable = (ids: string[]) => ids.filter((id) => guests >= (offered.get(id) ?? Infinity)).sort();
   const choice = { menuSlug, guestCount: guests, swapOptionIds: usable(Object.values(swaps)), addonIds: usable(addonIds) };
 
+  const venue = event?.payload.venue;
+  // The same place as the booking will name, because the API prices the delivery again from that.
+  const destination = chargesDelivery && venue ? { pincode: venue.pincode, placeId: venue.placeId, latitude: venue.latitude, longitude: venue.longitude } : {};
   const price = useQuery({
-    queryKey: ["quote", choice],
-    queryFn: () => request(quote, "POST", "/bookings/quote", choice),
+    queryKey: ["quote", choice, destination],
+    queryFn: () => request(quote, "POST", "/bookings/quote", { ...choice, ...destination }),
     enabled: menuFits && options.isSuccess,
     placeholderData: (previous) => previous,
   });

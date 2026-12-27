@@ -5,7 +5,7 @@ import Link from "next/link";
 import { use, useState } from "react";
 import { ErrorNotice, Loading } from "@/components/form";
 import { TextLink } from "@/components/section";
-import { deliveredText, STATUS_NAMES, SLOT_NAMES, type BookingStatus } from "@/features/booking/api";
+import { type Booking, deliveredText, STATUS_NAMES, SLOT_NAMES, type BookingStatus } from "@/features/booking/api";
 import { PaymentState } from "@/features/payments/payment-state";
 import { BookingDetails } from "@/features/booking/booking-details";
 import { request } from "@/lib/browser-api";
@@ -66,6 +66,12 @@ const ACTIONS: Partial<Record<BookingStatus, string>> = {
   CANCELLED: "Cancel booking",
 };
 
+function deliveryNote(delivery: Booking["price"]["delivery"]) {
+  if (!delivery) return "Delivery is included in the price.";
+  if (delivery.charge === null) return "The delivery charge was not known when this was booked, so it is not in the total. Agree it with the customer.";
+  return Number(delivery.charge) === 0 ? "Delivery is free for this booking." : `The total includes ${rupees(delivery.charge)} for delivery.`;
+}
+
 export function AdminBookingPage({ params }: { params: Promise<{ number: string }> }) {
   const { number } = use(params);
   const path = `/admin/bookings/${encodeURIComponent(number)}` as const;
@@ -89,7 +95,7 @@ export function AdminBookingPage({ params }: { params: Promise<{ number: string 
       </StatusChange>
       <ContactCustomer {...booking.contact} about={`booking ${booking.bookingNumber}`} />
       <BookingDetails booking={booking} />
-      <p className="mt-8">{typeof booking.distanceKm === "number" ? `${booking.distanceKm} km by road from your kitchen. Delivery is included in the price.` : "The road distance is not known. Delivery is included in the price."}</p>
+      <p className="mt-8">{typeof booking.distanceKm === "number" ? `${booking.distanceKm} km by road from your kitchen.` : "The road distance is not known."} {deliveryNote(booking.price.delivery)}</p>
       <PaymentsFor reference={booking.bookingNumber} balance={booking.status === "CANCELLED" ? "0" : booking.balanceAmount} queryKey={queryKey} />
       <p className="mt-8"><TextLink href={mapLink(booking.venue)}>Open the address in Google Maps</TextLink></p>
       <NoteList notes={booking.notes} busy={addNote.isPending} error={addNote.error} onAdd={(body, done) => addNote.mutate({ method: "POST", path: `${path}/notes`, body: { body } }, { onSuccess: done })} />

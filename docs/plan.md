@@ -36,7 +36,7 @@ Snack ordering has its own switch in `/admin/settings`, which lists whatever is 
 | Needed | Where it goes | Now |
 |---|---|---|
 | The 12 real snacks: names, descriptions, ingredients, packs, prices, stock and how each is packed | Admin, Products | 12 unpublished placeholders. At least one product must be published |
-| Delivery charge and minimum order for each distance band (0 is a valid answer) | Admin, Delivery | Pending. A band without both takes no orders |
+| Delivery charge and minimum order for each distance band (0 is a valid answer) | Admin, Delivery | Pending. A band without both takes no orders. The charges, and free delivery from an order value, also apply to catering |
 | Cancellation policy for snack orders | Admin, Settings | Pending |
 | Road distances | Either PIN codes entered under Admin, Delivery, or a Google key (`MAPS_PROVIDER`, `GOOGLE_MAPS_API_KEY`) with the kitchen location under Admin, Settings | Pending |
 | A way for customers to sign in | As for booking, above | Pending |
