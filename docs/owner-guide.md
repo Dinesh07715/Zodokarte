@@ -5,7 +5,7 @@ For the owner and staff. Everything here is done at **your-website/admin**, on a
 ## Every day
 
 1. **Dashboard** shows what waits for you. The bell shows the same on every page.
-2. **Bookings:** open each new request, then confirm it or ask for the advance. Check the address too, unless you have set "Farthest event" under **Settings**. Confirm only what you can cook: a confirmation is a promise, and the customer gets a message.
+2. **Bookings:** open each new request, then ask for payment (the full amount, which confirms it) or confirm it yourself. Check the address too, unless you have set "Farthest event" under **Settings**. Confirm only what you can cook: a confirmation is a promise, and the customer gets a message.
 3. **Snack orders:** accept, pack, send, mark as delivered. The customer can follow each step.
 4. **Callbacks:** call back at the time the customer chose, then mark it as done.
 5. **Daily menu:** choose today's dishes and publish. When something runs out, mark it as sold out.

@@ -8,6 +8,7 @@ import { orderInclude } from '../orders/order.mapper.js';
 import { OrdersService } from '../orders/orders.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { GATEWAY, GatewayRefusal, type Charge, type PaymentGateway, type RefundReport } from './gateway.js';
+import { isPaidInFull } from './payment-rules.js';
 
 type Tx = Prisma.TransactionClient;
 type Target = Pick<Payment, 'bookingId' | 'orderId'>;
@@ -224,7 +225,7 @@ export class PaymentLedger {
     const booking = await tx.booking.findUniqueOrThrow({ where: { id: target.bookingId! }, include: bookingInclude });
     if (booking.status !== 'AWAITING_PAYMENT' || booking.amountPaid.lt(booking.advanceAmount)) return;
     try {
-      await this.bookings.applyStatus(tx, booking, 'CONFIRMED', { changedById, note: 'Advance received' });
+      await this.bookings.applyStatus(tx, booking, 'CONFIRMED', { changedById, note: isPaidInFull(booking) ? 'Full payment received' : 'Advance received' });
     } catch (error) {
       // For example, the date was closed meanwhile. The money is recorded, and staff decide.
       if (!(error instanceof ConflictException)) throw error;

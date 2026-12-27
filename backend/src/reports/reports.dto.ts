@@ -37,7 +37,7 @@ export class ActivityResponse {
 }
 class BookingCountsResponse {
   @ApiProperty() total!: number;
-  @ApiProperty({ description: 'Not yet looked at, or waiting for the advance' }) pending!: number;
+  @ApiProperty({ description: 'Not yet looked at, or waiting for the payment' }) pending!: number;
   @ApiProperty({ description: 'Confirmed and not yet delivered' }) confirmed!: number;
 }
 class OrderCountsResponse {

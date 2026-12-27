@@ -1,6 +1,6 @@
 import { money } from '../common/response.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import type { BookingResponse, BookingSummaryResponse, PriceResponse, ScheduleResponse } from './bookings.dto.js';
+import type { BookingResponse, BookingSummaryResponse, DeliverySlotResponse, PriceResponse, ScheduleResponse } from './bookings.dto.js';
 import type { Quote } from './pricing.js';
 
 export const bookingInclude = {
@@ -35,11 +35,16 @@ export const toPrice = (quote: Omit<Quote, 'dishes'>): PriceResponse => ({
 export const canWithdraw = (booking: Pick<BookingRow, 'status' | 'amountPaid'>): boolean =>
   booking.status === 'PENDING' || (booking.status === 'AWAITING_PAYMENT' && booking.amountPaid.isZero());
 
+/** Only new bookings have a delivery time without the start of the event: their slot is what `eventStartsAt` and `eventEndsAt` hold. */
+const toDeliverySlot = ({ functionStartsAt, deliveryAt, eventStartsAt, eventEndsAt }: Omit<BookingRow, keyof typeof bookingInclude>): DeliverySlotResponse | null =>
+  deliveryAt && !functionStartsAt ? { start: eventStartsAt.toISOString(), end: eventEndsAt.toISOString() } : null;
+
 export const toSummary = (booking: Omit<BookingRow, keyof typeof bookingInclude>): BookingSummaryResponse => ({
   bookingNumber: booking.bookingNumber,
   status: booking.status,
   eventDate: booking.eventDate.toISOString().slice(0, 10),
   slot: booking.slot,
+  deliverySlot: toDeliverySlot(booking),
   guestCount: booking.guestCount,
   menuName: booking.menuName,
   totalAmount: money(booking.totalAmount),

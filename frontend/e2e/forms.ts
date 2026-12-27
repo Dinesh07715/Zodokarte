@@ -1,15 +1,12 @@
 import { expect, type Page } from "@playwright/test";
 import { enterCode } from "./sign-in";
 
-const TIMES = { Lunch: ["11:00 am", "12:00 pm", "1:00 pm"], Dinner: ["6:30 pm", "7:00 pm", "8:00 pm"] };
-
-/** Ordinary times for a meal in the booking form. */
-export async function chooseTimes(page: Page, meal: keyof typeof TIMES = "Lunch") {
-  const [start, arrival, serving] = TIMES[meal] as [string, string, string];
-  await page.getByLabel("Event starts at").selectOption(start);
-  await page.getByLabel("Food should arrive at").selectOption(arrival);
-  await page.getByLabel("Food is served at").selectOption(serving);
+/** A delivery slot of a meal in the booking form. */
+export async function chooseSlot(page: Page, meal: "Lunch" | "Dinner" = "Lunch") {
+  await page.getByRole("radio", { name: meal === "Lunch" ? "12:00 pm to 12:30 pm" : "7:00 pm to 8:00 pm" }).check();
 }
+/** From the event details to the next step. */
+export const continueBooking = (page: Page) => page.getByRole("button", { name: "Continue", exact: true }).click();
 
 /** The checkout form, for somebody who is not signed in. */
 export async function fillCheckout(page: Page, phone: string) {
@@ -20,9 +17,10 @@ export async function fillCheckout(page: Page, phone: string) {
   await page.getByLabel("I accept the cancellation policy").check();
 }
 
-/** Asks for the order, signs in when told to, and is back at the same form. */
+/** Reviews the order and signs in there. Everything is still in place afterwards. */
 export async function signInToOrder(page: Page, phone: string) {
-  await page.getByRole("button", { name: /^Place order for/ }).click();
+  await page.getByRole("button", { name: "Review your order" }).click();
+  await expect(page.getByRole("heading", { name: "Review and place order" })).toBeFocused();
   await expect(page.getByRole("heading", { name: "Sign in to place your order" })).toBeVisible();
   await expect(page.getByLabel("Mobile number")).toHaveValue(phone);
   await enterCode(page, phone);

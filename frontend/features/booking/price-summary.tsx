@@ -1,5 +1,5 @@
 import { rupees } from "@/lib/format";
-import type { Price } from "./api";
+import { hasAdvance, type Price } from "./api";
 
 export function PriceSummary({ price, guestCount }: { price: Price; guestCount: number }) {
   const hasPerPersonExtras = price.pricePerPerson !== price.basePricePerPerson;
@@ -26,8 +26,12 @@ export function PriceSummary({ price, guestCount }: { price: Price; guestCount: 
       )}
       <dt className="border-t border-line pt-3 text-xl font-semibold">Total</dt>
       <dd className="border-t border-line pt-3 text-right text-xl font-semibold text-terracotta">{rupees(price.totalAmount)}</dd>
-      <dt>Advance</dt>
-      <dd className="text-right">{rupees(price.advanceAmount)}</dd>
+      {hasAdvance(price) && (
+        <>
+          <dt>Advance</dt>
+          <dd className="text-right">{rupees(price.advanceAmount)}</dd>
+        </>
+      )}
     </dl>
   );
 }

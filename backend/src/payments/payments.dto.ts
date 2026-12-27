@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsIn, IsString, Matches, MaxLength } from 'class-validator';
-import { PaymentPurpose } from '../generated/prisma/client.js';
+import { SHOWN_PURPOSES, type ShownPurpose } from './payment-rules.js';
 
 const IsReference = () => Matches(/^Z[BS]-?[\w-]{4,30}$/, { message: 'This is not a booking or order number.' });
 
@@ -21,10 +21,10 @@ export class PaymentAvailabilityResponse {
   @ApiProperty({ description: 'Customers can pay online' }) isAvailable!: boolean;
   @ApiProperty({ enum: ['LIVE', 'TEST', 'SIMULATED'], description: 'Anything but LIVE moves no money and must be labelled' }) mode!: 'LIVE' | 'TEST' | 'SIMULATED';
   @ApiProperty({ description: 'Minutes a new snack order waits for its payment' }) holdMinutes!: number;
-  @ApiProperty({ description: 'false: the advance is due as soon as a booking is sent' }) reviewBookingsFirst!: boolean;
+  @ApiProperty({ description: 'false: the full amount is due as soon as a booking is sent' }) reviewBookingsFirst!: boolean;
 }
 export class DueResponse extends PaymentAvailabilityResponse {
-  @ApiProperty({ enum: PaymentPurpose, nullable: true, description: 'null: nothing to pay now' }) purpose!: PaymentPurpose | null;
+  @ApiProperty({ enum: SHOWN_PURPOSES, nullable: true, description: 'null: nothing to pay now' }) purpose!: ShownPurpose | null;
   @ApiProperty({ type: String, nullable: true }) amount!: string | null;
   @ApiProperty({ type: String, nullable: true, description: 'Unpaid after this, the booking or order is cancelled' }) deadline!: string | null;
   @ApiProperty({ type: String, nullable: true, description: "The owner's own words on how to pay without online payment" }) instructions!: string | null;

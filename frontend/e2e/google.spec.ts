@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
-import { chooseTimes, fillCheckout } from "./forms";
+import { chooseSlot, continueBooking, fillCheckout } from "./forms";
 import { canSignIn, enterCode, newPhone } from "./sign-in";
 
 /** Needs the API started with its stand-in for Google; see "Checks" in the root README. */
@@ -38,7 +38,7 @@ test("a customer signs in with Google in the middle of a booking, and nothing th
   await page.goto("/catering/book?menu=festive-veg-spread");
   await page.getByLabel("Number of guests").fill("20");
   await page.getByLabel("Meal").selectOption("Dinner");
-  await chooseTimes(page, "Dinner");
+  await chooseSlot(page, "Dinner");
   for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Next month" }).click();
   const dates = page.getByRole("group", { name: /20\d\d/ }).getByRole("button", { disabled: false });
   await expect(dates.first()).toBeVisible();
@@ -48,8 +48,7 @@ test("a customer signs in with Google in the middle of a booking, and nothing th
   await page.getByLabel("Mobile number").fill(phone);
   await page.getByLabel("Address", { exact: true }).fill("7 Test Street");
   await page.getByLabel("PIN code", { exact: true }).fill("500050");
-  await page.getByRole("button", { name: "Check availability" }).click();
-  await page.getByRole("button", { name: "Continue" }).click();
+  await continueBooking(page);
 
   const google = page.getByRole("link", { name: "Continue with Google" });
   await expect(google).toBeVisible();
@@ -60,7 +59,7 @@ test("a customer signs in with Google in the middle of a booking, and nothing th
 
   await expect(page).toHaveURL(/\/catering\/book$/);
   const summary = page.getByRole("region", { name: "Order summary" });
-  for (const text of ["7:00 pm", "7 Test Street, Hyderabad 500050", "₹4,800"]) await expect(summary.getByText(text).first()).toBeVisible();
+  for (const text of ["7:00 pm to 8:00 pm", "7 Test Street, Hyderabad 500050", "₹4,800"]) await expect(summary.getByText(text).first()).toBeVisible();
   // Google knows no number, so it is asked for now, and never again.
   await expect(page.getByRole("heading", { name: "Verify your mobile number" })).toBeVisible();
   await expect(page.getByLabel("Mobile number")).toHaveValue(phone);
@@ -97,24 +96,22 @@ test("a visitor fills in the checkout, signs in with Google, and finds everythin
   const phone = newPhone();
   await fillCheckout(page, phone);
   await page.getByLabel("Delivery instructions (optional)").fill("Ring twice");
-  await page.getByRole("button", { name: /^Place order for/ }).click();
+  await page.getByRole("button", { name: "Review your order" }).click();
   await page.getByRole("link", { name: "Continue with Google" }).click();
   await page.getByRole("link", { name: "Agree" }).click();
   await expect(page).toHaveURL(/\/checkout$/);
-  await expect(page.getByLabel("Address", { exact: true })).toHaveValue("1 Test Street");
-  await expect(page.getByLabel("PIN code", { exact: true })).toHaveValue("500001");
-  await expect(page.getByLabel("Delivery instructions (optional)")).toHaveValue("Ring twice");
+  // Back at the review, with everything still in it.
+  const delivery = page.getByRole("region", { name: "Delivery" });
+  await expect(delivery.getByText("1 Test Street, Hyderabad 500001")).toBeVisible();
+  await expect(delivery.getByText("Ring twice")).toBeVisible();
   await expect(page.getByRole("banner").getByRole("link", { name: "Cart, 2 packs" })).toBeVisible();
-  await page.getByRole("button", { name: "Place order for ₹280" }).click();
   await expect(page.getByRole("heading", { name: "Verify your mobile number" })).toBeVisible();
   await expectAccessible(page);
   await enterCode(page, phone, "Verify number");
-  // Back at the form, with everything still in it.
-  await expect(page.getByLabel("Address", { exact: true })).toHaveValue("1 Test Street");
-  await expect(page.getByLabel("I accept the cancellation policy")).toBeChecked();
+  await expect(delivery.getByText("1 Test Street, Hyderabad 500001")).toBeVisible();
   await page.getByRole("button", { name: "Place order for ₹280" }).click();
   await expect(page.getByRole("heading", { name: "We have your order" })).toBeVisible();
-  await expect(page.getByText("Ring twice")).toBeVisible();
+  await expect(page.getByText("Ring twice").filter({ visible: true })).toBeVisible();
   await page.getByRole("button", { name: "Cancel order" }).click();
   await page.getByRole("button", { name: "Yes, cancel it" }).click();
 });

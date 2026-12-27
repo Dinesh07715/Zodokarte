@@ -18,22 +18,17 @@ const addons = [
   { id: 'other', menuId: 'other-menu', name: 'Other', isActive: true, minGuests: null, chargeType: 'FLAT', price: D('1'), dish: null, dishId: null },
 ] as unknown as PricedAddon[];
 const settings = {
-  'catering.minGuests': 10, 'catering.maxGuests': 200, 'catering.customizationMinGuests': 101, 'payments.advance': { type: 'PERCENTAGE', value: 33 },
+  'catering.minGuests': 10, 'catering.maxGuests': 200, 'catering.customizationMinGuests': 101,
 } as AllSettings;
-const quote = (swapOptionIds: string[] = [], addonIds: string[] = [], guestCount = 101, s = settings) => quoteBooking(menu, addons, { guestCount, swapOptionIds, addonIds }, s);
+const quote = (swapOptionIds: string[] = [], addonIds: string[] = [], guestCount = 101) => quoteBooking(menu, addons, { guestCount, swapOptionIds, addonIds }, settings);
 
 describe('quoteBooking', () => {
-  it('adds per-person and flat charges exactly, and rounds the advance to paise', () => {
+  it('adds per-person and flat charges exactly, and asks for all of it', () => {
     const result = quote(['s1'], ['flat']);
     expect(result.pricePerPerson.toFixed(2)).toBe('159.75');
     expect(result.totalAmount.toFixed(2)).toBe('16634.75');
-    expect(result.advanceAmount.toFixed(2)).toBe('5489.47');
+    expect(result.advanceAmount.toFixed(2)).toBe('16634.75');
     expect(result.dishes.map((d) => d.dishName)).toEqual(['C', 'B', 'Flat']);
-  });
-
-  it('never asks for a fixed advance above the total', () => {
-    const result = quote([], [], 10, { ...settings, 'payments.advance': { type: 'FIXED', value: 5000 } });
-    expect(result.advanceAmount.toFixed(2)).toBe('1495.00');
   });
 
   it.each([

@@ -3,14 +3,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { z } from "zod";
 import { Button, Checkbox, ErrorNotice, Loading, Select } from "@/components/form";
+import { Steps } from "@/components/steps";
 import { request, RequestError } from "@/lib/browser-api";
 import { draftStore } from "@/lib/draft";
 import { longDate, rupees } from "@/lib/format";
 import type { Image as Photo } from "@/lib/image";
-import { booking, customization, quote, SLOT_NAMES, type Slot } from "./api";
+import { booking, customization, quote, SLOT_NAMES, slotText, type DeliverySlots } from "./api";
 import { EventForm, type CheckedEvent } from "./event-form";
-import { fitsMenu, MenuChoice } from "./menu-step";
+import { ChosenMenu, fitsMenu, MenuChoice } from "./menu-step";
 import { PriceSummary } from "./price-summary";
 import { ReviewStep } from "./review-step";
 
@@ -29,8 +31,6 @@ export interface BookingRules {
   maxGuests: number;
   noticeHours: number;
   policy: string | null;
-  /** Delivery times of each meal, on the kitchen's clock. */
-  windows: Record<Slot, { start: string; end: string } | null>;
 }
 
 /** What the wizard knows, so that signing in, a reload or a look at another page loses nothing. */
@@ -38,32 +38,56 @@ const drafts = draftStore<{
   step: number;
   event: CheckedEvent;
   menuSlug: string | null;
+  isPicking: boolean;
   swaps: Record<string, string>;
   addonIds: string[];
   attempt: { body: string; key: string };
-}>("booking", 1);
+}>("booking", 2);
 const NEW_ATTEMPT = { body: "", key: "" };
 
+/** The menu step says "Your menu" once one has been chosen. */
 const STEPS = ["Event details", "Choose a menu", "Review and confirm"];
 /** Refusals that another date, number of guests or address can solve. */
 const EVENT_PROBLEMS = ["TOO_FEW_GUESTS", "TOO_MANY_GUESTS", "OUTSIDE_SERVICE_AREA", "DISTANCE_UNKNOWN"];
 
-export function BookingWizard({ menus, rules, today, initialMenu }: { menus: BookableMenu[]; rules: BookingRules; today: string; initialMenu: string | null }) {
+/** Whether any dish can be swapped or added for this many guests. */
+const canChangeDishes = (options: z.output<typeof customization> | undefined, guests: number) =>
+  !!options && [...options.swaps.flatMap((s) => s.options), ...options.addons].some((o) => guests >= o.minGuests);
+
+export function BookingWizard({ menus, rules, deliverySlots, today, initialMenu }: { menus: BookableMenu[]; rules: BookingRules; deliverySlots: DeliverySlots; today: string; initialMenu: string | null }) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const isOffered = (slug: string | null) => menus.some((m) => m.slug === slug);
   const [draft] = useState(() => {
     const kept = drafts.read();
-    const isOffered = (slug: string | null) => menus.some((m) => m.slug === slug);
     if (!kept || (kept.menuSlug === initialMenu || !isOffered(initialMenu)) && isOffered(kept.menuSlug)) return kept;
     // They have since pressed "Book Now" on another menu, or theirs is no longer offered.
-    return { ...kept, step: Math.min(kept.step, 1), menuSlug: isOffered(initialMenu) ? initialMenu : null, swaps: {}, addonIds: [] };
+    return { ...kept, step: Math.min(kept.step, 1), menuSlug: isOffered(initialMenu) ? initialMenu : null, isPicking: !isOffered(initialMenu), swaps: {}, addonIds: [] };
   });
   const [step, setStep] = useState(draft?.step ?? 0);
   const [event, setEvent] = useState<CheckedEvent | null>(draft?.event ?? null);
   const [menuSlug, setMenuSlug] = useState(draft ? draft.menuSlug : (menus.find((m) => m.slug === initialMenu)?.slug ?? null));
+  /** All menus are on offer. Not for those who chose theirs before coming here, until they ask to change it. */
+  const [isPicking, setIsPicking] = useState(draft ? draft.isPicking : menuSlug === null);
   /** Dish name → chosen option id. */
   const [swaps, setSwaps] = useState<Record<string, string>>(draft?.swaps ?? {});
   const [addonIds, setAddonIds] = useState<string[]>(draft?.addonIds ?? []);
+
+  const chooseMenu = (slug: string) => {
+    setMenuSlug(slug);
+    setSwaps({});
+    setAddonIds([]);
+  };
+  // "Book Now" on another menu, while this page was kept alive behind the one with the menus.
+  const [lastMenu, setLastMenu] = useState(initialMenu);
+  if (initialMenu !== lastMenu) {
+    setLastMenu(initialMenu);
+    if (isOffered(initialMenu) && initialMenu !== menuSlug) {
+      chooseMenu(initialMenu!);
+      setIsPicking(false);
+      setStep(Math.min(step, 1));
+    }
+  }
 
   const heading = useRef<HTMLHeadingElement>(null);
   const isFirstRender = useRef(true);
@@ -77,14 +101,15 @@ export function BookingWizard({ menus, rules, today, initialMenu }: { menus: Boo
   const menu = menus.find((m) => m.slug === menuSlug);
   const menuFits = !!menu && fitsMenu(menu, guests);
 
-  const options = useQuery({
+  const customizing = {
     queryKey: ["customization", menuSlug],
     queryFn: () => request(customization, "GET", `/catering/menus/${encodeURIComponent(menuSlug!)}/customization`),
-    enabled: !!menuSlug,
     staleTime: 60_000,
-  });
+  };
+  const options = useQuery({ ...customizing, enabled: !!menuSlug });
   // Choices made for more guests are dropped when the number falls below what they need.
   const offered = new Map([...(options.data?.swaps.flatMap((s) => s.options) ?? []), ...(options.data?.addons ?? [])].map((o) => [o.id, o.minGuests]));
+  const canChange = canChangeDishes(options.data, guests);
   const usable = (ids: string[]) => ids.filter((id) => guests >= (offered.get(id) ?? Infinity)).sort();
   const choice = { menuSlug, guestCount: guests, swapOptionIds: usable(Object.values(swaps)), addonIds: usable(addonIds) };
 
@@ -98,9 +123,9 @@ export function BookingWizard({ menus, rules, today, initialMenu }: { menus: Boo
   /** The same answers keep the same key, so pressing the button twice cannot book twice. */
   const attempt = useRef(draft?.attempt ?? NEW_ATTEMPT);
   const keepDraft = useCallback(() => {
-    if (event) drafts.save({ step, event, menuSlug, swaps, addonIds, attempt: attempt.current });
+    if (event) drafts.save({ step, event, menuSlug, isPicking, swaps, addonIds, attempt: attempt.current });
     else drafts.forget();
-  }, [step, event, menuSlug, swaps, addonIds]);
+  }, [step, event, menuSlug, isPicking, swaps, addonIds]);
   useEffect(keepDraft, [keepDraft]);
   /** The button only turns busy on the next render, which a double click can beat. */
   const isSending = useRef(false);
@@ -134,6 +159,8 @@ export function BookingWizard({ menus, rules, today, initialMenu }: { menus: Boo
       reset();
       isSending.current = false;
       setEvent(null);
+      setSwaps({});
+      setAddonIds([]);
       setStep(0);
     };
   }, [isSuccess, reset]);
@@ -144,48 +171,70 @@ export function BookingWizard({ menus, rules, today, initialMenu }: { menus: Boo
     setStep(next);
   };
 
+  const changeMenu = () => {
+    setIsPicking(true);
+    goTo(1);
+  };
+  /** A menu chosen before is not asked for again. Its own step appears only if this many guests can change its dishes. */
+  const afterEvent = async (checked: CheckedEvent) => {
+    const { guestCount } = checked.payload;
+    const isChosen = !isPicking && !!menu && fitsMenu(menu, guestCount);
+    // If the dishes cannot be read now, the review says so.
+    const dishes = isChosen ? await queryClient.ensureQueryData(customizing).catch(() => undefined) : undefined;
+    setEvent(checked);
+    if (!isChosen) setIsPicking(true);
+    goTo(isChosen && !canChangeDishes(dishes, guestCount) ? 2 : 1);
+  };
+
   const summary = event && (
     <p className="text-lg">
-      {SLOT_NAMES[event.payload.slot]} on {longDate(event.payload.eventDate)} for {guests} guests
+      {SLOT_NAMES[event.payload.slot]} on {longDate(event.payload.eventDate)} for {guests} guests, delivered {slotText(event.payload.deliverySlot)}
     </p>
   );
 
+  const steps = STEPS.map((name, i) => ({ name: i === 1 && !isPicking ? "Your menu" : name, i })).filter(({ i }) => i !== 1 || isPicking || canChange || step === 1);
+
   return (
     <div>
-      <ol className="mb-8 flex flex-wrap gap-x-8 gap-y-2">
-        {STEPS.map((name, i) => (
-          <li key={name} aria-current={i === step ? "step" : undefined} className={`border-b-2 pb-1 ${i === step ? "border-terracotta font-semibold" : "border-transparent text-muted"}`}>
-            {i + 1}. {name}
-          </li>
-        ))}
-      </ol>
-      <h2 ref={heading} tabIndex={-1} className="mb-6 text-3xl text-green outline-none">{STEPS[step]}</h2>
+      <Steps names={steps.map(({ name }) => name)} current={steps.findIndex(({ i }) => i === step)} />
+      <h2 ref={heading} tabIndex={-1} className="mb-6 text-3xl text-green outline-none">{steps.find(({ i }) => i === step)?.name}</h2>
 
       {step === 0 && (
         <EventForm
           rules={rules}
           today={today}
+          deliverySlots={deliverySlots}
+          menu={isPicking ? undefined : menu}
           event={event}
-          onAvailable={(checked) => {
-            setEvent(checked);
-            goTo(1);
-          }}
+          onAvailable={afterEvent}
         />
       )}
 
       {step === 1 && (
         <div className="grid gap-10 lg:grid-cols-[1.5fr_1fr]">
           <div className="min-w-0 space-y-8">
-            <MenuChoice
-              menus={menus}
-              guests={guests}
-              chosen={menuSlug}
-              onChoose={(slug) => {
-                setMenuSlug(slug);
-                setSwaps({});
-                setAddonIds([]);
-              }}
-            />
+            {isPicking || !menuFits ? (
+              <MenuChoice
+                menus={menus}
+                guests={guests}
+                chosen={menuSlug}
+                onChoose={(slug) => {
+                  chooseMenu(slug);
+                  // Loading the page again must not bring back the menu it was first opened with.
+                  window.history.replaceState(null, "", `?${new URLSearchParams({ menu: slug })}`);
+                }}
+              />
+            ) : (
+              <ChosenMenu
+                menu={menu}
+                guests={guests}
+                change={
+                  <Button variant="secondary" onClick={() => setIsPicking(true)}>
+                    Change menu
+                  </Button>
+                }
+              />
+            )}
 
             {menuFits && options.isPending && <Loading />}
             <ErrorNotice error={options.error} />
@@ -227,7 +276,12 @@ export function BookingWizard({ menus, rules, today, initialMenu }: { menus: Boo
             {menuFits ? price.data && <PriceSummary price={price.data} guestCount={guests} /> : <p>Choose a menu to see the price.</p>}
             <ErrorNotice error={price.error} />
             <div className="flex flex-wrap gap-3">
-              <Button disabled={!menuFits || !price.data || price.isFetching || price.isError} onClick={() => goTo(2)}>
+              <Button disabled={!menuFits || !price.data || price.isFetching || price.isError}
+                onClick={() => {
+                  setIsPicking(false);
+                  goTo(2);
+                }}
+              >
                 Continue
               </Button>
               <Button variant="secondary" onClick={() => goTo(0)}>
@@ -241,7 +295,7 @@ export function BookingWizard({ menus, rules, today, initialMenu }: { menus: Boo
       {step === 2 && !price.data && !price.error && !options.error && <Loading />}
       {step === 2 && !price.data && (
         <ErrorNotice error={price.error ?? options.error}>
-          <Button variant="secondary" className="mt-3" onClick={() => goTo(1)}>
+          <Button variant="secondary" className="mt-3" onClick={changeMenu}>
             Change menu
           </Button>
         </ErrorNotice>
@@ -255,7 +309,7 @@ export function BookingWizard({ menus, rules, today, initialMenu }: { menus: Boo
           // Stays busy until the booking's own page has opened.
           busy={submit.isPending || submit.isSuccess || price.isFetching}
           onEditEvent={() => goTo(0)}
-          onEditMenu={() => goTo(1)}
+          onEditMenu={changeMenu}
           onConfirm={() => {
             if (isSending.current) return;
             isSending.current = true;

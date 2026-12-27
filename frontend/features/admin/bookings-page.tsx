@@ -5,7 +5,7 @@ import Link from "next/link";
 import { use, useState } from "react";
 import { ErrorNotice, Loading } from "@/components/form";
 import { TextLink } from "@/components/section";
-import { STATUS_NAMES, SLOT_NAMES, type BookingStatus } from "@/features/booking/api";
+import { deliveredText, STATUS_NAMES, SLOT_NAMES, type BookingStatus } from "@/features/booking/api";
 import { PaymentState } from "@/features/payments/payment-state";
 import { BookingDetails } from "@/features/booking/booking-details";
 import { request } from "@/lib/browser-api";
@@ -33,7 +33,7 @@ export function BookingsPage() {
                 {longDate(b.eventDate)}
               </Link>
               <p>
-                {SLOT_NAMES[b.slot]}, {b.guestCount} guests
+                {SLOT_NAMES[b.slot]}{b.deliverySlot && `, ${deliveredText(b.deliverySlot)}`}, {b.guestCount} guests
               </p>
             </div>
             <div>
@@ -58,7 +58,7 @@ export function BookingsPage() {
 }
 
 const ACTIONS: Partial<Record<BookingStatus, string>> = {
-  AWAITING_PAYMENT: "Ask for the advance",
+  AWAITING_PAYMENT: "Ask for payment",
   CONFIRMED: "Confirm booking",
   PREPARING: "Start preparing",
   OUT_FOR_DELIVERY: "Out for delivery",
@@ -84,8 +84,8 @@ export function AdminBookingPage({ params }: { params: Promise<{ number: string 
         <p>{STATUS_NAMES[booking.status]}</p>
       </AdminTitle>
       <StatusChange statuses={booking.nextStatuses} actions={ACTIONS} busy={status.isPending} error={status.error} onChange={(body, done) => status.mutate({ method: "PATCH", path: `${path}/status`, body }, { onSuccess: done })}>
-        {booking.status === "PENDING" && "Ask for the advance, and the booking is confirmed as soon as it is paid. Or confirm without it. Confirming checks the date and the price again."}
-        {booking.status === "AWAITING_PAYMENT" && "Paying the advance confirms this booking by itself. If it is paid and still waiting, the date was closed meanwhile."}
+        {booking.status === "PENDING" && "Ask for payment, and the booking is confirmed as soon as it is paid. Or confirm without it. Confirming checks the date and the price again."}
+        {booking.status === "AWAITING_PAYMENT" && "The payment confirms this booking by itself. If it is paid and still waiting, the date was closed meanwhile."}
       </StatusChange>
       <ContactCustomer {...booking.contact} about={`booking ${booking.bookingNumber}`} />
       <BookingDetails booking={booking} />

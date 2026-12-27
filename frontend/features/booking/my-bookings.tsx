@@ -13,7 +13,7 @@ import { ContactButtons } from "@/features/contact/contact-buttons";
 import { PaymentState } from "@/features/payments/payment-state";
 import { request, RequestError } from "@/lib/browser-api";
 import { longDate, rupees } from "@/lib/format";
-import { booking, bookingSummary, SLOT_NAMES, STATUS_NAMES, type BookingStatus } from "./api";
+import { booking, bookingSummary, deliveredText, SLOT_NAMES, STATUS_NAMES, type BookingStatus } from "./api";
 import { BookingDetails } from "./booking-details";
 import { BookingPayment } from "./booking-payment";
 
@@ -52,7 +52,7 @@ function BookingList() {
             </Link>
           </h2>
           <p className="mt-2">
-            {SLOT_NAMES[b.slot]}, {b.menuName}, {b.guestCount} guests, {rupees(b.totalAmount)}
+            {SLOT_NAMES[b.slot]}{b.deliverySlot && `, ${deliveredText(b.deliverySlot)}`}, {b.menuName}, {b.guestCount} guests, {rupees(b.totalAmount)}
           </p>
           <PaymentState {...b} isCancelled={b.status === "CANCELLED"} />
           <p className="text-muted">{b.bookingNumber}</p>
@@ -64,7 +64,7 @@ function BookingList() {
 
 const HEADLINES: Record<BookingStatus, { title: string; text: string }> = {
   PENDING: { title: "We have your request", text: "Your date is held for you. The booking is final once we confirm it, and this page will show it." },
-  AWAITING_PAYMENT: { title: "Waiting for your payment", text: "Your booking is confirmed once the advance is received." },
+  AWAITING_PAYMENT: { title: "Waiting for your payment", text: "Your booking is confirmed once your payment is received." },
   CONFIRMED: { title: "Your booking is confirmed", text: "We look forward to cooking for you." },
   PREPARING: { title: "Your food is being prepared", text: "The kitchen is at work." },
   OUT_FOR_DELIVERY: { title: "Your food is on its way", text: "Please keep your phone close." },

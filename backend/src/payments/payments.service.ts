@@ -8,7 +8,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { GATEWAY, GatewayRefusal, isCheckoutSignature, toPaise, type Charge, type PaymentGateway } from './gateway.js';
 import { PaymentLedger } from './payment-ledger.service.js';
-import { bookingDue, canPayOnline, orderDue, type Due } from './payment-rules.js';
+import { bookingDue, canPayOnline, orderDue, type Due, shownPurpose } from './payment-rules.js';
 import type { ConfirmPaymentDto, DueResponse, PaymentAvailabilityResponse, PaymentRequestResponse, PaymentResultResponse } from './payments.dto.js';
 
 @Injectable()
@@ -34,9 +34,9 @@ export class PaymentsService {
   }
 
   async due(customerId: string, reference: string): Promise<DueResponse> {
-    const { due, deadline } = await this.find(customerId, reference);
+    const { due, deadline, booking } = await this.find(customerId, reference);
     const { 'payments.instructions': instructions } = await this.settings.getAll();
-    return { ...(await this.availability()), instructions, purpose: due?.purpose ?? null, amount: due ? money(due.amount) : null, deadline: deadline?.toISOString() ?? null };
+    return { ...(await this.availability()), instructions, purpose: due && shownPurpose(due.purpose, booking), amount: due ? money(due.amount) : null, deadline: deadline?.toISOString() ?? null };
   }
 
   /** Opens a payment for exactly what is due. The browser never says how much. */
@@ -163,10 +163,10 @@ export class PaymentsService {
     const target = await this.ledger.findTarget(reference, customerId);
     if (target.orderId) {
       const order = await this.prisma.snackOrder.findUniqueOrThrow({ where: { id: target.orderId } });
-      return { target, due: orderDue(order), deadline: order.holdExpiresAt };
+      return { target, booking: null, due: orderDue(order), deadline: order.holdExpiresAt };
     }
     const booking = await this.prisma.booking.findUniqueOrThrow({ where: { id: target.bookingId! } });
-    return { target, due: bookingDue(booking), deadline: booking.holdExpiresAt };
+    return { target, booking, due: bookingDue(booking), deadline: booking.holdExpiresAt };
   }
 
   private async mine(customerId: string, id: string): Promise<Payment> {

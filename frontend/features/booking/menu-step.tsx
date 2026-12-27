@@ -62,6 +62,29 @@ export function MenuChoice({ menus, guests, chosen, onChoose }: MenuChoiceProps)
   );
 }
 
+/** The menu that has been chosen, and nothing about the others. `change` leads to those. */
+export function ChosenMenu({ menu, guests, change }: { menu: BookableMenu; guests: number | null; change: ReactNode }) {
+  return (
+    <section aria-labelledby="chosen-menu" className="flex gap-4 rounded-lg border border-line bg-white p-5">
+      <div className="min-w-0 grow">
+        <p className="text-muted">Your menu</p>
+        <h3 id="chosen-menu" className="text-xl text-green">{menu.name}</h3>
+        <p className="mt-1">
+          <strong className="font-semibold text-terracotta">{rupees(menu.pricePerPerson)}</strong> per plate
+          {guests !== null && `, ${menuTotal(menu, guests)} for ${guests} guests`}
+        </p>
+        <p className="mt-1 text-muted">{menu.courses.flatMap((course) => course.dishes).join(", ")}</p>
+        <div className="mt-3">{change}</div>
+      </div>
+      {menu.image && (
+        <div className="relative hidden aspect-[4/3] w-32 shrink-0 self-start overflow-hidden rounded-md bg-sand sm:block">
+          <Image src={menu.image.url} alt={menu.image.alt} fill sizes="128px" className="object-cover" />
+        </div>
+      )}
+    </section>
+  );
+}
+
 /** One column for each menu that can feed the guests, one row for each course. */
 function CompareMenus({ menus, guests, chosen, onChoose }: MenuChoiceProps) {
   const courses = [...new Set(menus.flatMap((menu) => menu.courses.map((course) => course.name)))];

@@ -5,8 +5,9 @@ import { IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, Max
 import { CurrentUser, Roles, StaffOnly, type AuthUser } from '../auth/access.js';
 import { money, Paginated } from '../common/response.js';
 import { IsMoney, OptionalText, Text } from '../common/validators.js';
-import { PaymentProvider, PaymentPurpose, PaymentStatus, TransactionStatus, TransactionType, type Prisma } from '../generated/prisma/client.js';
+import { PaymentProvider, PaymentStatus, TransactionStatus, TransactionType, type Prisma } from '../generated/prisma/client.js';
 import { PaymentLedger } from '../payments/payment-ledger.service.js';
+import { SHOWN_PURPOSES, shownPurpose, type ShownPurpose } from '../payments/payment-rules.js';
 import { ReferenceDto } from '../payments/payments.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AuditService } from './audit.service.js';
@@ -41,7 +42,7 @@ class AdminPaymentResponse {
   @ApiProperty({ description: 'Booking or order number' }) reference!: string;
   @ApiProperty() contactName!: string;
   @ApiProperty() contactPhone!: string;
-  @ApiProperty({ enum: PaymentPurpose }) purpose!: PaymentPurpose;
+  @ApiProperty({ enum: SHOWN_PURPOSES }) purpose!: ShownPurpose;
   @ApiProperty({ enum: PaymentProvider }) provider!: PaymentProvider;
   @ApiProperty({ enum: PaymentStatus }) status!: PaymentStatus;
   @ApiProperty({ type: String, nullable: true }) method!: string | null;
@@ -60,7 +61,7 @@ class PaymentListResponse extends Paginated {
 const PAGE_SIZE = 25;
 const target = { contactName: true, contactPhone: true, totalAmount: true, amountPaid: true } as const;
 const include = {
-  booking: { select: { bookingNumber: true, ...target } },
+  booking: { select: { bookingNumber: true, advanceAmount: true, ...target } },
   order: { select: { orderNumber: true, ...target } },
   recordedBy: { select: { email: true } },
   transactions: { orderBy: { createdAt: 'asc' } },
@@ -73,7 +74,7 @@ function toResponse(p: Prisma.PaymentGetPayload<{ include: typeof include }>): A
     reference: p.booking?.bookingNumber ?? p.order?.orderNumber ?? '',
     contactName,
     contactPhone,
-    purpose: p.purpose,
+    purpose: shownPurpose(p.purpose, p.booking),
     provider: p.provider,
     status: p.status,
     method: p.method,

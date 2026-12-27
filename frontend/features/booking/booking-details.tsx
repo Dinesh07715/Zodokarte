@@ -1,6 +1,6 @@
 import { DetailBlock as Block, Timeline } from "@/components/details";
 import { clockTime, longDate, phoneNumber, rupees } from "@/lib/format";
-import { SLOT_NAMES, STATUS_NAMES, type Booking } from "./api";
+import { deliveredText, SLOT_NAMES, STATUS_NAMES, type Booking } from "./api";
 import { PriceSummary } from "./price-summary";
 
 export const venueText = ({ addressLine, landmark, city, state, pincode }: Booking["venue"]) => `${addressLine}${landmark ? `, near ${landmark}` : ""}, ${city}${state ? `, ${state}` : ""} ${pincode}`;
@@ -17,7 +17,7 @@ export const needsList = (needs: Booking["needs"]): string[] =>
 
 /** Shown to the customer and, with more around it, to staff. */
 export function BookingDetails({ booking }: { booking: Booking }) {
-  const { contact, venue, needs, schedule } = booking;
+  const { contact, venue, needs, schedule, deliverySlot } = booking;
   const requests = needsList(needs);
   return (
     <div className="grid gap-8 lg:grid-cols-2">
@@ -27,8 +27,13 @@ export function BookingDetails({ booking }: { booking: Booking }) {
       <Block title="Event">
         <p className="text-lg font-medium">{longDate(booking.eventDate)}</p>
         <p>
-          {SLOT_NAMES[booking.slot]}{!schedule && `, delivered between ${clockTime(booking.startsAt)} and ${clockTime(booking.endsAt)}`}, for {booking.guestCount} guests
+          {SLOT_NAMES[booking.slot]}{!schedule && !deliverySlot && `, delivered between ${clockTime(booking.startsAt)} and ${clockTime(booking.endsAt)}`}, for {booking.guestCount} guests
         </p>
+        {deliverySlot && (
+          <p className="mt-1">
+            Delivery slot: <strong className="font-semibold">{deliveredText(deliverySlot)}</strong>
+          </p>
+        )}
         {schedule && (
           <dl className="mt-2 grid grid-cols-[8rem_1fr] gap-x-4 gap-y-1">
             {([["Event starts", schedule.eventStart], ["Food arrives", schedule.delivery], ["Setting up", schedule.setup], ["Food is served", schedule.serving]] as const).map(

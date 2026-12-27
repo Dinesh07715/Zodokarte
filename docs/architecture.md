@@ -20,7 +20,7 @@ One Next.js app serves customers and the owner. One NestJS modular monolith owns
 | **Payments count only after server-side signature or webhook verification** | Provider ids are unique, so replays do nothing. The API will not start in production with mock payments. |
 | **Notifications go through a database outbox** | Queued in the same transaction as the change, sent afterwards, retried. A provider outage cannot lose or block an order. |
 | **Delivery rules are data** | A product goes to a zone if they share a packaging type. The owner edits both. |
-| **Settings have a typed registry with `null` for "not decided"** | The site never shows an invented phone number, advance amount or delivery charge. |
+| **Settings have a typed registry with `null` for "not decided"** | The site never shows an invented phone number, cancellation policy or delivery charge. |
 | **No Redis or queue service** | PostgreSQL covers sessions, holds, OTP limits and the outbox at this scale. |
 
 ## Backend layout
@@ -108,7 +108,11 @@ The website's Content-Security-Policy is in `frontend/next.config.ts`. A new out
 
 **Finding an address and delivering there are separate questions.** The search and the map cover all of India. Whether we cater at a PIN code is answered by `POST /bookings/reach`, and for snacks by the cart; both are checked again when the booking or order is saved.
 
-**Event times** (`function_starts_at`, `delivery_at`, `serving_at`, `setup_at`) are empty for bookings made before they were asked. `bookings.event_type` is no longer asked, returned or required; the column only keeps what older bookings hold.
+**Delivery slots.** Customers choose a meal and one of its fixed slots (`DELIVERY_SLOTS` in `booking-rules.ts`), offered only inside the owner's delivery times; `GET /bookings/window` lists them. The slot is kept in `event_starts_at` and `event_ends_at`, and its start in `delivery_at`. Older bookings also have `function_starts_at`, `serving_at` and `setup_at`, or none of these; they are shown as they were agreed. So are their floor, lift and parking, which are no longer asked.
+
+**Bookings are paid in full.** `advance_amount` is what confirms a booking. For new ones it equals `total_amount`, and their payment is stored as `BOOKING_ADVANCE` and shown as `BOOKING_FULL`. Older bookings keep their advance and balance. The setting `payments.advance` is no longer used.
+
+`bookings.event_type` is no longer asked, returned or required; the column only keeps what older bookings hold.
 
 **Unfinished forms** (`frontend/lib/draft.ts`) stay in `sessionStorage` for 30 minutes, so that signing in or reloading loses nothing. Signing out clears them.
 

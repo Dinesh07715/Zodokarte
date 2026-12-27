@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
-import { chooseTimes, fillCheckout, signInToOrder } from "./forms";
+import { chooseSlot, continueBooking, fillCheckout, signInToOrder } from "./forms";
 import { canSignIn, enterCode, newPhone } from "./sign-in";
 
 /**
@@ -86,20 +86,28 @@ test("a suggestion at checkout moves the delivery there and changes the price", 
   // The search through our API is for customers who are signed in.
   await page.goto("/login?next=/checkout");
   await enterCode(page, newPhone());
-  const button = page.getByRole("button", { name: /^Place order for/ });
-  const before = (await button.textContent())!;
+  const bill = page.getByRole("region", { name: "Your order" }).getByRole("definition").last();
+  await expect(bill).toHaveText("₹280");
+  const before = (await bill.textContent())!;
   await search(page).fill("test road");
   await page.getByRole("option", { name: /Warangal/ }).click();
   await expect(address(page)).toHaveValue("Test Road");
   await expect(page.getByLabel("PIN code", { exact: true })).toHaveValue("506002");
-  await expect(button).not.toHaveText(before);
+  await expect(bill).not.toHaveText(before);
   await page.getByLabel("House or flat number").fill("7");
   await page.getByLabel("Name").fill("Browser Test");
-  await page.getByLabel("Save this address in my account").check();
   await page.getByLabel("I accept the cancellation policy").check();
   await expectAccessible(page);
-  await button.click();
+  await page.getByRole("button", { name: "Review your order" }).click();
   await expect(page.getByText("7, Test Road, Warangal, Telangana 506002")).toBeVisible();
+  await page.getByLabel("Save this address in my account").check();
+  // Back and forth: the house number stands in front only once.
+  await page.getByRole("button", { name: "Change delivery details" }).click();
+  await page.getByRole("button", { name: "Review your order" }).click();
+  await page.getByRole("button", { name: /^Place order for/ }).click();
+  await expect(page).toHaveURL(/my-orders/);
+  await expect(page.getByRole("heading", { name: "We have your order" })).toBeVisible();
+  await expect(page.getByText("7, Test Road, Warangal, Telangana 506002").filter({ visible: true })).toBeVisible();
 });
 
 test("when suggestions fail, the address can still be typed", async ({ page }) => {
@@ -164,7 +172,7 @@ test.describe("suggestions from Geoapify, in the address field itself", () => {
     for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Next month" }).click();
     const dates = page.getByRole("group", { name: /20\d\d/ }).getByRole("button", { disabled: false });
     await (isMobile ? dates.first() : dates.last()).click();
-    await chooseTimes(page);
+    await chooseSlot(page);
     await field(page).pressSequentially("Flat 402, test tow", { delay: 30 });
     const found = page.getByRole("listbox", { name: "Matching addresses" }).getByRole("option");
     await expect(found).toHaveCount(3); // Not the whole state.
@@ -187,8 +195,7 @@ test.describe("suggestions from Geoapify, in the address field itself", () => {
     expect(searches).toHaveLength(before);
     await page.getByLabel("Name").fill("Browser Test");
     await page.getByLabel("Mobile number").fill(newPhone());
-    await page.getByRole("button", { name: "Check availability" }).click();
-    await page.getByRole("button", { name: "Continue" }).click();
+    await continueBooking(page);
     await enterCode(page, newPhone());
     await page.getByLabel("I accept the cancellation policy").check();
     const [sent] = await Promise.all([page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/v1/bookings")), page.getByRole("button", { name: "Confirm booking" }).click()]);
@@ -275,7 +282,7 @@ test.describe("suggestions from Geoapify, in the address field itself", () => {
     expect(last.get("lat")).not.toBe(first.get("lat"));
 
     await signInToOrder(page, phone);
-    await expect(map(page)).toBeVisible();
+    await expect(page.getByText("Your pin goes to the driver")).toBeVisible();
     const [sent] = await Promise.all([page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/v1/orders")), page.getByRole("button", { name: /^Place order for/ }).click()]);
     expect(sent.postDataJSON()).toMatchObject({ address: { addressLine: "Flat 3, Blue Gate House", pincode: "500001", latitude: Number(last.get("lat")), longitude: Number(last.get("lon")) } });
     await expect(page.getByRole("heading", { name: "We have your order" })).toBeVisible();
@@ -366,7 +373,7 @@ test.describe("suggestions from Geoapify, in the address field itself", () => {
     await map(page).focus();
     await page.keyboard.press("ArrowRight");
     await expect(page.getByRole("button", { name: "Please wait…" })).toBeDisabled();
-    await expect(page.getByRole("button", { name: "Check availability" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeEnabled();
     // A reload before the check keeps what was typed, and the map.
     await page.getByLabel("Number of guests").fill("35");
     await page.reload();
@@ -464,20 +471,18 @@ test.describe("suggestions from Geoapify, in the address field itself", () => {
     for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Next month" }).click();
     const dates = page.getByRole("group", { name: /20\d\d/ }).getByRole("button", { disabled: false });
     await (isMobile ? dates.nth(1) : dates.nth(-2)).click();
-    await chooseTimes(page);
+    await chooseSlot(page);
     await device(page, [here(10)]);
     await locateMe(page).click();
     await expect(address(page)).toHaveValue("9, Pin Street, Pin Nagar");
     await page.getByLabel("Name").fill("Browser Test");
     await page.getByLabel("Mobile number").fill(newPhone());
-    await page.getByRole("button", { name: "Check availability" }).click();
-    await page.getByRole("button", { name: "Continue" }).click();
+    await continueBooking(page);
     await enterCode(page, newPhone());
     await page.getByRole("button", { name: "Change event details" }).click();
     await expect(page.getByText("Pin: 17.412345, 78.456789")).toBeVisible();
     await address(page).fill("Blue Gate Hostel");
-    await page.getByRole("button", { name: "Check availability" }).click();
-    await page.getByRole("button", { name: "Continue" }).click();
+    await continueBooking(page);
     await page.getByLabel("I accept the cancellation policy").check();
     const [sent] = await Promise.all([page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/v1/bookings")), page.getByRole("button", { name: "Confirm booking" }).click()]);
     expect(sent.postDataJSON()).toMatchObject({ venue: { addressLine: "Blue Gate Hostel", latitude: 17.412345, longitude: 78.456789 } });

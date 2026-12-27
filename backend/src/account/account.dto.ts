@@ -2,7 +2,8 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEmail, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 import { VenueDto } from '../common/contact.dto.js';
 import { IsIndianMobile, OptionalText, Text } from '../common/validators.js';
-import { PaymentPurpose, PaymentStatus } from '../generated/prisma/client.js';
+import { PaymentStatus } from '../generated/prisma/client.js';
+import { SHOWN_PURPOSES, type ShownPurpose } from '../payments/payment-rules.js';
 
 export class SaveProfileDto {
   @ApiProperty() @Text() @IsNotEmpty() @MaxLength(100) name!: string;
@@ -27,7 +28,7 @@ export class AddressResponse extends SaveAddressDto {
 
 export class PaymentResponse {
   @ApiProperty({ description: 'Booking or order number' }) reference!: string;
-  @ApiProperty({ enum: PaymentPurpose }) purpose!: PaymentPurpose;
+  @ApiProperty({ enum: SHOWN_PURPOSES }) purpose!: ShownPurpose;
   @ApiProperty({ enum: PaymentStatus }) status!: PaymentStatus;
   @ApiProperty() amount!: string;
   @ApiProperty() refundedAmount!: string;

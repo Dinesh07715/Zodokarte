@@ -17,7 +17,9 @@ export function BookingEntry({ menus, rules, whatsapp }: { menus: BookableMenu[]
   const { data, isPending } = useQuery({ queryKey: ["booking-window"], queryFn: () => request(bookingWindow, "GET", "/bookings/window") });
   const { callbacks, requestCallback } = useContact();
   if (isPending) return <Loading />;
-  if (data?.isOpen) return <BookingWizard menus={menus} rules={rules} today={data.today} initialMenu={initialMenu} />;
+  // Without a delivery slot nothing can be booked, whatever else is open.
+  const isOpen = data?.isOpen && Object.values(data.deliverySlots).some((slots) => slots.length > 0);
+  if (isOpen) return <BookingWizard menus={menus} rules={rules} deliverySlots={data.deliverySlots} today={data.today} initialMenu={initialMenu} />;
 
   const menuName = menus.find((m) => m.slug === initialMenu)?.name;
   const details = [`Menu: ${menuName ?? ""}`, "Date:", "Lunch or dinner:", "Guests:", "Address:", "Notes:"].join("\n");
@@ -32,7 +34,7 @@ export function BookingEntry({ menus, rules, whatsapp }: { menus: BookableMenu[]
           Number of guests ({rules.minGuests} to {rules.maxGuests})
         </li>
         <li>Delivery address</li>
-        <li>Anything we should know: less spice, Jain food, lift access, parking</li>
+        <li>Anything we should know: less spice, Jain food</li>
       </ul>
       {menuName && (
         <p className="mb-4">

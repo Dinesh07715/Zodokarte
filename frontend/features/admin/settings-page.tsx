@@ -8,7 +8,7 @@ import { AdminTitle, PendingBadge } from "./admin-shell";
 import { settings, useChange } from "./api";
 import { PhotoField } from "./photo-field";
 
-type Kind = "number" | "text" | "longText" | "window" | "advance" | "location" | "hours" | "switch" | "logo" | "photo";
+type Kind = "number" | "text" | "longText" | "window" | "location" | "hours" | "switch" | "logo" | "photo";
 interface Setting {
   key: string;
   label: string;
@@ -24,10 +24,9 @@ const GROUPS: { title: string; settings: Setting[] }[] = [
     settings: [
       { key: "catering.maxBookingsPerSlot", label: "Bookings per meal", help: "How many events you can serve at one lunch or dinner.", kind: "number", optional: true },
       { key: "catering.maxGuestsPerSlot", label: "Guests per meal", help: "How many guests you can serve in total at one lunch or dinner.", kind: "number", optional: true },
-      { key: "payments.advance", label: "Advance payment", help: "Asked for each booking, as a share of the total or a fixed amount.", kind: "advance", optional: true },
       { key: "payments.cancellationPolicy", label: "Cancellation and refund policy", help: "Customers must accept this text. Each booking keeps the version it was made under.", kind: "longText", optional: true },
-      { key: "catering.lunchWindow", label: "Lunch delivery time", help: "Leave both empty if you do not serve lunch.", kind: "window", optional: true },
-      { key: "catering.dinnerWindow", label: "Dinner delivery time", help: "Leave both empty if you do not serve dinner.", kind: "window", optional: true },
+      { key: "catering.lunchWindow", label: "Lunch delivery time", help: "Customers choose a slot inside it: 11:30 to 12:00, 12:00 to 12:30 or 12:30 to 1:00. Leave both empty if you do not serve lunch.", kind: "window", optional: true },
+      { key: "catering.dinnerWindow", label: "Dinner delivery time", help: "Customers choose a slot inside it: 6:00 to 7:00 or 7:00 to 8:00. Leave both empty if you do not serve dinner.", kind: "window", optional: true },
     ],
   },
   {
@@ -51,11 +50,11 @@ const GROUPS: { title: string; settings: Setting[] }[] = [
   {
     title: "Online payment",
     settings: [
-      { key: "payments.onlineEnabled", label: "Let customers pay online", help: "Snack orders are then paid in full, and bookings by their advance. Without it, you record payments yourself.", kind: "switch" },
+      { key: "payments.onlineEnabled", label: "Let customers pay online", help: "Snack orders and bookings are then paid in full. Without it, you record payments yourself.", kind: "switch" },
       { key: "payments.instructions", label: "How to pay without online payment", help: "Such as your UPI ID or bank details. Shown only to signed-in customers with something to pay, while online payment is off.", kind: "longText", optional: true },
       { key: "payments.holdMinutes", label: "Minutes to pay for snacks", help: "An order that is not paid by then is cancelled and its packs go back on sale.", kind: "number" },
-      { key: "payments.reviewBookingsFirst", label: "Look at bookings before payment", help: "Yes: you check each request, then ask for the advance. No: customers pay the advance straight away, within the minutes above, and are confirmed.", kind: "switch" },
-      { key: "payments.advanceDeadlineHours", label: "Hours to pay the advance", help: "Counted from when you ask for it. Unpaid bookings are then cancelled and the date is free again. Empty: no limit.", kind: "number", optional: true },
+      { key: "payments.reviewBookingsFirst", label: "Look at bookings before payment", help: "Yes: you check each request, then ask for payment. No: customers pay straight away, within the minutes above, and are confirmed.", kind: "switch" },
+      { key: "payments.advanceDeadlineHours", label: "Hours to pay for a booking", help: "Counted from when you ask for it. Unpaid bookings are then cancelled and the date is free again. Empty: no limit.", kind: "number", optional: true },
     ],
   },
   {
@@ -177,7 +176,6 @@ type Draft = string[];
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const toDraft = (kind: Kind, value: unknown): Draft => {
   if (kind === "window") return value ? [(value as { start: string }).start, (value as { end: string }).end] : ["", ""];
-  if (kind === "advance") return value ? [(value as { type: string }).type, String((value as { value: number }).value)] : ["PERCENTAGE", ""];
   if (kind === "location") return value ? [String((value as { latitude: number }).latitude), String((value as { longitude: number }).longitude)] : ["", ""];
   if (kind === "photo") return value ? [(value as { url: string }).url, (value as { alt: string }).alt] : ["", ""];
   // Start and end of each day, Monday first.
@@ -190,7 +188,6 @@ const fromDraft = (kind: Kind, draft: Draft): unknown => {
   if (kind === "hours") return draft.some(Boolean) ? DAYS.map((_, i) => fromDraft("window", draft.slice(i * 2, i * 2 + 2))) : null;
   if (kind === "switch") return a === "true";
   if (kind === "window") return a || b ? { start: a, end: b } : null;
-  if (kind === "advance") return b.trim() ? { type: a, value: Number(b) } : null;
   // A half-filled pair must be refused, not read as 0.
   if (kind === "location") return a.trim() || b.trim() ? { latitude: a.trim() ? Number(a) : null, longitude: b.trim() ? Number(b) : null } : null;
   if (kind === "photo") return a ? { url: a, alt: b } : null;
@@ -263,15 +260,6 @@ function SettingRow({ setting, value }: { setting: Setting; value: unknown }) {
             <>
               <input inputMode="decimal" placeholder="Latitude" {...first} />
               <input inputMode="decimal" placeholder="Longitude" aria-label={`${label}, longitude`} {...second} />
-            </>
-          )}
-          {kind === "advance" && (
-            <>
-              <select {...first}>
-                <option value="PERCENTAGE">Percent of the total</option>
-                <option value="FIXED">Fixed amount in rupees</option>
-              </select>
-              <input inputMode="decimal" aria-label={`${label}, amount`} {...second} />
             </>
           )}
         </div>

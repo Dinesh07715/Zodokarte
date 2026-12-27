@@ -30,7 +30,7 @@ export default async function BookPage() {
               maxGuests,
               courses: byCourse(dishes).map((course) => ({ name: course.name, dishes: course.dishes.map((d) => (d.rotatesDaily ? `${d.name} (changes daily)` : d.name)) })),
             }))}
-            rules={{ minGuests: settings.minGuests, maxGuests: settings.maxGuests, noticeHours: settings.noticeHours, policy: settings.cancellationPolicy, windows: settings.deliveryWindows }}
+            rules={{ minGuests: settings.minGuests, maxGuests: settings.maxGuests, noticeHours: settings.noticeHours, policy: settings.cancellationPolicy }}
             whatsapp={settings.whatsapp}
           />
         </Suspense>

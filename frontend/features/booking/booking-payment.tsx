@@ -5,7 +5,7 @@ import { useDue } from "@/features/payments/api";
 import { PaymentPanel } from "@/features/payments/payment-panel";
 import { paymentStatus } from "@/features/payments/payment-state";
 import { rupees } from "@/lib/format";
-import type { Booking } from "./api";
+import { hasAdvance, type Booking } from "./api";
 
 /** All that concerns money, whether or not something is due. Every amount comes from the API. */
 export function BookingPayment({ booking, queryKey }: { booking: Booking; queryKey: unknown[] }) {
@@ -15,9 +15,9 @@ export function BookingPayment({ booking, queryKey }: { booking: Booking; queryK
     ["Booking number", booking.bookingNumber],
     ["Payment status", paymentStatus({ ...booking, advanceAmount: booking.price.advanceAmount, isCancelled })],
     ["Booking total", rupees(booking.totalAmount)],
-    ["Advance", rupees(booking.price.advanceAmount)],
+    ...(hasAdvance(booking.price) ? [["Advance", rupees(booking.price.advanceAmount)]] : []),
     ["Paid so far", rupees(booking.amountPaid)],
-    ...(isCancelled ? [] : [["Remaining balance", rupees(booking.balanceAmount)]]),
+    ...(isCancelled ? [] : [["Left to pay", rupees(booking.balanceAmount)]]),
     ...(due.data && !isCancelled ? [["To pay now", rupees(due.data.amount ?? 0)]] : []),
   ];
   const isOwed = !isCancelled && Number(booking.balanceAmount) > 0;
@@ -35,7 +35,7 @@ export function BookingPayment({ booking, queryKey }: { booking: Booking; queryK
         </dl>
       </div>
       {!due.data && <ErrorNotice error={due.error} />}
-      {isOwed && due.data?.isAvailable && !due.data.amount && booking.status === "PENDING" && <p className="max-w-2xl text-lg">There is nothing to pay yet. Once we have checked your request, you can pay the advance here.</p>}
+      {isOwed && due.data?.isAvailable && !due.data.amount && booking.status === "PENDING" && <p className="max-w-2xl text-lg">There is nothing to pay yet. Once we have checked your request, you pay {hasAdvance(booking.price) ? "the advance" : `the full amount of ${rupees(booking.totalAmount)}`} here.</p>}
       {isOwed && due.data?.isAvailable && <PaymentPanel reference={booking.bookingNumber} contact={booking.contact} queryKey={queryKey} />}
       {isOwed && due.data && !due.data.isAvailable && (
         <div className="max-w-2xl space-y-3 rounded-lg bg-sand p-6 text-lg">

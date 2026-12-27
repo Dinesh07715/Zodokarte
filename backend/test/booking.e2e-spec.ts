@@ -30,7 +30,7 @@ afterAll(async () => {
   await t.app.close();
 });
 
-const LUNCH = { eventStart: '11:00', delivery: '12:00', serving: '13:00' };
+const OLD_TIMES = { eventStart: '11:00', delivery: '12:00', serving: '13:00' };
 const request = (overrides: object = {}) => ({
   idempotencyKey: randomUUID(),
   menuSlug: 'festive-veg-spread',
@@ -39,10 +39,10 @@ const request = (overrides: object = {}) => ({
   addonIds: [] as string[],
   eventDate: DATE,
   slot: 'LUNCH',
-  schedule: LUNCH,
+  deliverySlot: '12:00-12:30',
   contact: { name: 'Test Customer', phone: '9000000001', email: '' },
   venue: { addressLine: '1 Test Street', city: 'Hyderabad', pincode: '500050' },
-  needs: { lessSpice: true, jainFood: false, hasLiftAccess: true, floorNumber: '3' },
+  needs: { lessSpice: true, jainFood: false },
   expectedTotal: '12000.00',
   acceptedPolicy: true,
   ...overrides,
@@ -57,17 +57,18 @@ describe('the complete journey', () => {
     const days = (await t.agent().get(`/api/v1/bookings/availability?from=${DATE}&days=1&guests=120`).expect(200)).body as DayResponse[];
     expect(days).toEqual([{ date: DATE, slots: [{ slot: 'LUNCH', status: 'AVAILABLE' }, { slot: 'DINNER', status: 'AVAILABLE' }] }]);
 
-    // 120 guests × (₹290 + ₹15 swap) + ₹1,500 flat extra = ₹38,100; a 25% advance is ₹9,525.
+    // 120 guests × (₹290 + ₹15 swap) + ₹1,500 flat extra = ₹38,100, all of it to be paid.
     const choice = { menuSlug: DEMO_MENU, guestCount: 120, swapOptionIds: [options.swap], addonIds: [options.addon] };
     const quote = (await t.agent().post('/api/v1/bookings/quote').send(choice).expect(200)).body as QuoteResponse;
-    expect(quote).toMatchObject({ pricePerPerson: '305.00', additionalCharges: '1500.00', totalAmount: '38100.00', advanceAmount: '9525.00', balanceAmount: '28575.00' });
+    expect(quote).toMatchObject({ pricePerPerson: '305.00', additionalCharges: '1500.00', totalAmount: '38100.00', advanceAmount: '38100.00', balanceAmount: '0.00' });
     expect(quote.dishes).toContain('Guthuvankaya Curry');
     expect(quote.dishes).not.toContain('Veg Curry');
 
     const booking = await book({ ...choice, expectedTotal: quote.totalAmount });
-    expect(booking).toMatchObject({ status: 'PENDING', canCancel: true, amountPaid: '0.00', needs: { lessSpice: true, floorNumber: '3' } });
-    // 11:00, 12:00 and 13:00 in Hyderabad.
-    expect(booking.schedule).toEqual({ eventStart: `${DATE}T05:30:00.000Z`, delivery: `${DATE}T06:30:00.000Z`, serving: `${DATE}T07:30:00.000Z`, setup: null });
+    expect(booking).toMatchObject({ status: 'PENDING', canCancel: true, amountPaid: '0.00', needs: { lessSpice: true }, schedule: null });
+    // 12:00 to 12:30 in Hyderabad.
+    const delivery = { start: `${DATE}T06:30:00.000Z`, end: `${DATE}T07:00:00.000Z` };
+    expect(booking.deliverySlot).toEqual(delivery);
     expect(booking).not.toHaveProperty('eventType');
     expect(booking.bookingNumber).toMatch(/^ZB-[2-9A-HJ-NP-Z]{8}$/);
     const dishes = booking.courses.flatMap((c) => c.dishes);
@@ -78,6 +79,7 @@ describe('the complete journey', () => {
 
     const staff = await t.signInStaff('STAFF');
     const path = `/api/v1/admin/bookings/${booking.bookingNumber}`;
+    expect((await staff.get(path).expect(200)).body).toMatchObject({ deliverySlot: delivery, totalAmount: '38100.00', balanceAmount: '38100.00' });
     await staff.post(`${path}/notes`).send({ body: 'Internal remark' }).expect(200);
     for (const status of ['CONFIRMED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED']) await staff.patch(`${path}/status`).send({ status }).expect(200);
 
@@ -138,7 +140,7 @@ describe('capacity', () => {
     const limits = { isBlocked: true, isHoliday: false, maxBookings: null, maxGuests: null };
     await admin.put(`/api/v1/admin/availability/${DATE}/LUNCH`).send(limits).expect(200);
     expect(refused(await book({}, 409))).toBe('SLOT_CLOSED');
-    await book({ slot: 'DINNER', schedule: { eventStart: '18:30', delivery: '19:00', serving: '20:00', setup: '19:15' } });
+    await book({ slot: 'DINNER', deliverySlot: '18:00-19:00' });
     await admin.put(`/api/v1/admin/availability/${DATE}/LUNCH`).send({ ...limits, isBlocked: false, maxGuests: 40 }).expect(200);
     expect(refused(await book({}, 409))).toBe('SLOT_FULL');
   });
@@ -150,11 +152,11 @@ describe('capacity', () => {
 });
 
 describe('checking an event before choosing a menu', () => {
-  const event = (overrides: object = {}) => ({ eventDate: DATE, slot: 'LUNCH', guestCount: 50, pincode: demoPincodes.local, ...overrides });
+  const event = (overrides: object = {}) => ({ eventDate: DATE, slot: 'LUNCH', deliverySlot: '12:00-12:30', guestCount: 50, pincode: demoPincodes.local, ...overrides });
   const check = (overrides: object = {}) => t.agent().post('/api/v1/bookings/check').send(event(overrides));
 
   it('says yes to an event that can be booked, without reserving anything', async () => {
-    expect((await check({ schedule: LUNCH }).expect(200)).body).toEqual({ isDeliveryChecked: false });
+    expect((await check().expect(200)).body).toEqual({ isDeliveryChecked: false });
     expect(await ledger()).toBeNull();
   });
 
@@ -164,7 +166,8 @@ describe('checking an event before choosing a menu', () => {
     ['too little notice', { eventDate: addDays(businessDay('Asia/Kolkata'), 1) }, 409, 'SLOT_TOO_SOON'],
     ['a date beyond the calendar', { eventDate: addDays(DATE, 400) }, 409, 'SLOT_TOO_FAR'],
     ['an invalid PIN code', { pincode: '012345' }, 400, 'VALIDATION_FAILED'],
-    ['impossible times', { schedule: { ...LUNCH, serving: '11:30' } }, 422, 'SCHEDULE_IMPOSSIBLE'],
+    ['no delivery slot', { deliverySlot: undefined }, 400, 'VALIDATION_FAILED'],
+    ['the delivery slot of another meal', { deliverySlot: '19:00-20:00' }, 422, 'DELIVERY_SLOT_INVALID'],
   ])('explains %s', async (_name, overrides, status, code) => {
     expect(refused((await check(overrides).expect(status)).body)).toBe(code);
   });
@@ -224,15 +227,12 @@ describe('rules checked on the server', () => {
     ['a date beyond the calendar', { eventDate: addDays(DATE, 400) }, 409, 'SLOT_TOO_FAR'],
     ['a date that does not exist', { eventDate: '2027-02-30' }, 400, 'VALIDATION_FAILED'],
     ['an unknown menu', { menuSlug: 'nope' }, 422, 'MENU_UNAVAILABLE'],
-    ['no times', { schedule: undefined }, 400, 'VALIDATION_FAILED'],
-    ['a time that does not exist', { schedule: { ...LUNCH, serving: '25:00' } }, 400, 'VALIDATION_FAILED'],
-    ['a missing time', { schedule: { ...LUNCH, delivery: undefined } }, 400, 'VALIDATION_FAILED'],
-    ['delivery before the delivery times', { schedule: { ...LUNCH, delivery: '10:59' } }, 422, 'SCHEDULE_IMPOSSIBLE'],
-    ['delivery after them', { schedule: { ...LUNCH, delivery: '14:01', serving: '15:00' } }, 422, 'SCHEDULE_IMPOSSIBLE'],
-    ['the times of another meal', { slot: 'DINNER' }, 422, 'SCHEDULE_IMPOSSIBLE'],
-    ['serving before the food arrives', { schedule: { ...LUNCH, serving: '11:59' } }, 422, 'SCHEDULE_IMPOSSIBLE'],
-    ['serving before the event starts', { schedule: { ...LUNCH, eventStart: '13:30' } }, 422, 'SCHEDULE_IMPOSSIBLE'],
-    ['setting up after serving', { schedule: { ...LUNCH, setup: '13:30' } }, 422, 'SCHEDULE_IMPOSSIBLE'],
+    ['no delivery slot', { deliverySlot: undefined }, 400, 'VALIDATION_FAILED'],
+    ['a slot that does not exist', { deliverySlot: '13:00-13:30' }, 400, 'VALIDATION_FAILED'],
+    ['a lunch slot for dinner', { slot: 'DINNER' }, 422, 'DELIVERY_SLOT_INVALID'],
+    ['a dinner slot for lunch', { deliverySlot: '18:00-19:00' }, 422, 'DELIVERY_SLOT_INVALID'],
+    ['the times asked before', { schedule: OLD_TIMES }, 400, 'VALIDATION_FAILED'],
+    ['only the times asked before', { schedule: OLD_TIMES, deliverySlot: undefined }, 400, 'VALIDATION_FAILED'],
     ['no guests', { guestCount: 0 }, 400, 'VALIDATION_FAILED'],
     ['part of a guest', { guestCount: 10.5 }, 400, 'VALIDATION_FAILED'],
     ['half a point on the map', { venue: { addressLine: 'x', city: 'y', pincode: '500050', latitude: 17 } }, 400, 'VALIDATION_FAILED'],
@@ -246,14 +246,22 @@ describe('rules checked on the server', () => {
     expect((await ledger())?.bookedCount ?? 0).toBe(0);
   });
 
-  it('no longer needs an event type, ignores one from an older page, and still shows bookings made before the times were asked', async () => {
+  it('no longer needs an event type, and ignores one from an older page', async () => {
     const { bookingNumber } = await book({ eventType: 'WEDDING' });
     expect(await t.prisma.booking.findUnique({ where: { bookingNumber } })).toMatchObject({ eventType: null });
-    const none = { functionStartsAt: null, deliveryAt: null, servingAt: null, setupAt: null };
-    await t.prisma.booking.update({ where: { bookingNumber }, data: { ...none, eventType: 'WEDDING' } });
-    expect((await customer.get(`/api/v1/bookings/${bookingNumber}`).expect(200)).body).toMatchObject({ bookingNumber, schedule: null });
+  });
+
+  it.each([
+    ['before any times were asked', { functionStartsAt: null, deliveryAt: null, servingAt: null }, null],
+    ['with the times asked before', { functionStartsAt: `${DATE}T05:30:00Z`, deliveryAt: `${DATE}T06:30:00Z`, servingAt: `${DATE}T07:30:00Z` },
+      { eventStart: `${DATE}T05:30:00.000Z`, delivery: `${DATE}T06:30:00.000Z`, serving: `${DATE}T07:30:00.000Z`, setup: null }],
+  ])('still shows and confirms bookings made %s, as they were agreed', async (_name, times, schedule) => {
+    const { bookingNumber } = await book();
+    await t.prisma.booking.update({ where: { bookingNumber }, data: { ...times, eventType: 'WEDDING', advanceAmount: '3000', hasLiftAccess: true, floorNumber: '3', parkingInfo: 'Gate 2' } });
+    const old = { bookingNumber, schedule, deliverySlot: null, advanceAmount: '3000.00', needs: { hasLiftAccess: true, floorNumber: '3', parkingInfo: 'Gate 2' } };
+    expect((await customer.get(`/api/v1/bookings/${bookingNumber}`).expect(200)).body).toMatchObject(old);
     const staff = await t.signInStaff('STAFF');
-    expect((await staff.get(`/api/v1/admin/bookings/${bookingNumber}`).expect(200)).body).toMatchObject({ schedule: null });
+    expect((await staff.get(`/api/v1/admin/bookings/${bookingNumber}`).expect(200)).body).toMatchObject(old);
     await staff.patch(`/api/v1/admin/bookings/${bookingNumber}/status`).send({ status: 'CONFIRMED' }).expect(200);
     expect(await t.prisma.booking.findUnique({ where: { bookingNumber } })).toMatchObject({ eventType: 'WEDDING' });
   });
@@ -382,7 +390,7 @@ describe('without a payment provider', () => {
       await admin.patch('/api/v1/admin/settings').send({ values: { 'payments.instructions': 'Test instructions' } }).expect(200);
       await admin.patch(`/api/v1/admin/bookings/${bookingNumber}/status`).send({ status: 'AWAITING_PAYMENT' }).expect(200);
       const due = await guest.get(`/api/v1/payments/due?reference=${bookingNumber}`).expect(200);
-      expect(due.body).toMatchObject({ isAvailable: false, purpose: 'BOOKING_ADVANCE', amount: '3000.00', instructions: 'Test instructions' });
+      expect(due.body).toMatchObject({ isAvailable: false, purpose: 'BOOKING_FULL', amount: '12000.00', instructions: 'Test instructions' });
       expect(refused((await guest.post('/api/v1/payments').send({ reference: bookingNumber }).expect(409)).body)).toBe('PAYMENT_CLOSED');
       expect((await guest.get(`/api/v1/bookings/${bookingNumber}`)).body).toMatchObject({ status: 'AWAITING_PAYMENT', amountPaid: '0.00' });
       await admin.patch('/api/v1/admin/settings').send({ values: { 'payments.instructions': null } }).expect(200);

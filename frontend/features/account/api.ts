@@ -25,7 +25,7 @@ export type AddressInput = Omit<Address, "id" | "isDefault">;
 export const payments = z.array(
   z.object({
     reference: z.string(),
-    purpose: z.enum(["BOOKING_ADVANCE", "BOOKING_BALANCE", "ORDER_FULL"]),
+    purpose: z.enum(["BOOKING_FULL", "BOOKING_ADVANCE", "BOOKING_BALANCE", "ORDER_FULL"]),
     status: z.enum(["PENDING", "SUCCEEDED", "FAILED", "PARTIALLY_REFUNDED", "REFUNDED"]),
     amount: z.string(),
     refundedAmount: z.string(),

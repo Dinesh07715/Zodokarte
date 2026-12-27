@@ -14,7 +14,9 @@ export function CartPage({ whatsapp }: { whatsapp: string | null }) {
   const cart = useCart();
   if (cart.isPending) return <Loading />;
   if (!cart.data) return <ErrorNotice error={cart.error} />;
-  const { items, isOpen, canCheckout, delivery } = cart.data;
+  const { items, isOpen, delivery } = cart.data;
+  // The address can also be given at the checkout, which works out the delivery from it.
+  const canContinue = cart.data.canCheckout || (isOpen && !delivery && !items.some((i) => i.problem));
   if (items.length === 0) {
     return (
       <div>
@@ -45,7 +47,7 @@ export function CartPage({ whatsapp }: { whatsapp: string | null }) {
         )}
         {items.some((i) => i.problem) && <p className="font-medium text-terracotta">Please change the items marked in your cart to continue.</p>}
         {!isOpen && <p>Online ordering is not open at the moment.</p>}
-        {canCheckout && (
+        {canContinue && (
           <ButtonLink href="/checkout" className="w-full">
             Continue to checkout
           </ButtonLink>
@@ -123,7 +125,7 @@ function PincodeForm({ delivery }: { delivery: Cart["delivery"] }) {
           Check
         </Button>
       </div>
-      <p role="status">{delivery ? deliveryText(delivery) : "We need it to work out what can be sent to you and the delivery charge."}</p>
+      <p role="status">{delivery ? deliveryText(delivery) : "See the delivery charge now, or continue and choose your address."}</p>
       <ErrorNotice error={change.error} />
     </form>
   );
