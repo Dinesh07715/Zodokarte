@@ -18,7 +18,7 @@ export const businessData = (s: Settings) => ({
   description: s.tagline,
   url: site,
   hasMenu: `${site}/catering`,
-  servesCuisine: ["Andhra", "South Indian", "Vegetarian"],
+  servesCuisine: ["South Indian", "Vegetarian"],
   ...(s.phone && { telephone: s.phone }),
   ...(s.email && { email: s.email }),
   ...(s.address && { address: postalAddress(s.address) }),

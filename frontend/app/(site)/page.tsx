@@ -24,7 +24,7 @@ export const metadata = {
   ...pageMetadata(
     "/",
     TITLE,
-    "Home-style South Indian and Andhra vegetarian catering in Hyderabad for weddings, house-warmings and office lunches, plus traditional snacks.",
+    "Home-style South Indian vegetarian catering in Hyderabad for weddings, house-warmings and office lunches, plus traditional snacks.",
   ),
   title: { absolute: TITLE },
 };

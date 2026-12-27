@@ -17,13 +17,10 @@ export function SiteHeader({ name, logoUrl }: { name: string; logoUrl: string | 
               <Image src={logoUrl} alt={name} fill sizes="144px" preload className="object-contain object-left" />
             </span>
           ) : (
-            <span className="flex items-center gap-2 max-[24.3rem]:gap-1.5 sm:gap-3 lg:gap-2">
-              <Image src={KITCHEN_LOGO} alt="" width={64} height={64} preload className="size-14 shrink-0 max-[24.3rem]:size-12 sm:size-16" />
-              <span>
-                <span className="block font-display text-xl text-green max-[24.3rem]:text-lg sm:text-2xl lg:text-xl">{name}</span>
-                <span className="mt-1 hidden text-sm whitespace-nowrap text-muted sm:block lg:hidden">by {KITCHEN}</span>
-              </span>
-            </span>
+            <>
+              <span className="block font-display text-xl text-green max-[24.3rem]:text-lg sm:text-2xl lg:text-xl">{name}</span>
+              <span className="mt-1 hidden text-sm whitespace-nowrap text-muted sm:block lg:hidden">by {KITCHEN}</span>
+            </>
           )}
         </Link>
         <DesktopNav />
@@ -40,6 +37,7 @@ export function SiteHeader({ name, logoUrl }: { name: string; logoUrl: string | 
             </span>
           </ButtonLink>
           <MobileNav />
+          {!logoUrl && <Image src={KITCHEN_LOGO} alt={`${KITCHEN} logo`} width={64} height={64} preload className="size-14 shrink-0 max-[24.3rem]:size-12 sm:size-16 lg:ml-2" />}
         </div>
       </div>
     </header>

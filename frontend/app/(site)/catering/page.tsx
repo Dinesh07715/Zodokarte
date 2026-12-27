@@ -10,8 +10,8 @@ import { pageMetadata } from "@/lib/metadata";
 
 export const metadata = pageMetadata(
   "/catering",
-  "Andhra vegetarian catering menus in Hyderabad",
-  "Compare Zodokarte's Andhra vegetarian catering menus, with the dishes, price per person and minimum guests for each.",
+  "South Indian vegetarian catering menus in Hyderabad",
+  "Compare Zodokarte's South Indian vegetarian catering menus, with the dishes, price per person and minimum guests for each.",
 );
 
 export default async function CateringPage() {
