@@ -1,7 +1,7 @@
 import { ButtonLink } from "@/components/button-link";
 import { BreadcrumbData, JsonLd } from "@/components/json-ld";
 import { PageHeader, Section } from "@/components/section";
-import { getMenus } from "@/features/catering/api";
+import { getMenus, noticeText } from "@/features/catering/api";
 import { MenuGrid } from "@/features/catering/menu-card";
 import { ContactButtons } from "@/features/contact/contact-buttons";
 import { getSettings } from "@/features/settings/api";
@@ -22,7 +22,7 @@ export default async function CateringPage() {
       {menus.length > 0 && <JsonLd data={menuListData(menus)} />}
       <PageHeader title="Catering menus">
         <p>
-          All vegetarian, for {settings.minGuests} to {settings.maxGuests} guests. Please book at least {settings.noticeHours} hours ahead.
+          All vegetarian, for {settings.minGuests} to {settings.maxGuests} guests. Please book at least {noticeText(menus, settings)}.
         </p>
       </PageHeader>
       <div className="container-page pb-16">

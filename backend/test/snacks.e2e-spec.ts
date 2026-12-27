@@ -48,7 +48,7 @@ const setting = (key: string, value: boolean | string) => t.prisma.businessSetti
 
 const orderRequest = (expectedTotal: string, pincode: string = demoPincodes.local, more: object = {}) => ({
   idempotencyKey: randomUUID(),
-  contact: { name: 'Test Customer', phone: '9000000011', email: '' },
+  contact: { name: 'Test Customer', phone: '9000000011', email: 'test@example.com' },
   address: { addressLine: '1 Test Street', city: 'Hyderabad', pincode },
   expectedTotal,
   acceptedPolicy: true,

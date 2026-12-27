@@ -46,6 +46,7 @@ test("a customer signs in with Google in the middle of a booking, and nothing th
   await page.getByLabel("Name").fill("Browser Test");
   const phone = newPhone();
   await page.getByLabel("Mobile number").fill(phone);
+  await page.getByLabel("Email").fill("test@example.com");
   await page.getByLabel("Address", { exact: true }).fill("7 Test Street");
   await page.getByLabel("PIN code", { exact: true }).fill("500050");
   await continueBooking(page);

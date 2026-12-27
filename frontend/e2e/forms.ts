@@ -12,6 +12,7 @@ export const continueBooking = (page: Page) => page.getByRole("button", { name: 
 export async function fillCheckout(page: Page, phone: string) {
   await page.getByLabel("Name").fill("Browser Test");
   await page.getByLabel("Mobile number").fill(phone);
+  await page.getByLabel("Email").fill("test@example.com");
   await page.getByLabel("Address", { exact: true }).fill("1 Test Street");
   await page.getByLabel("City").fill("Hyderabad");
   await page.getByLabel("I accept the cancellation policy").check();

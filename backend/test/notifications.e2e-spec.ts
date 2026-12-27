@@ -111,6 +111,35 @@ describe('sending', () => {
     expect(texts[3]![1]).toContain('Reason: Kitchen closed');
   });
 
+  it('tells the customer of every step, and sends the invoice with the delivery', async () => {
+    const number = await book();
+    for (const status of ['CONFIRMED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED']) await move(number, status);
+    await send();
+    const mails = sent.filter((s) => (s.body.to as string[])[0] === 'asha@example.com').map((s) => s.body as { subject: string; text: string; html: string });
+    expect(mails.map((m) => m.subject)).toEqual([
+      `We have your booking request ${number}`, `Your booking ${number} is confirmed`, `We are cooking for your booking ${number}`, 'Your food is on its way', `Delivered: your booking ${number} and its invoice`,
+    ]);
+    expect(mails.slice(0, 4).some((m) => m.text.includes('INVOICE'))).toBe(false);
+    const { text, html } = mails[4]!;
+    for (const part of [`INVOICE ${number}`, 'Festive Veg Spread (50 guests × ₹240): ₹12,000', 'Total: ₹12,000', 'Paid: ₹0', 'Left to pay: ₹12,000', '1 Test Street, Hyderabad 500050']) expect(text).toContain(part);
+    expect(html).toContain(`Invoice ${number}`);
+    expect(html).not.toContain('<b>');
+  });
+
+  it('tells the customer of every step of a snack order', async () => {
+    const { id } = await t.prisma.productVariant.findUniqueOrThrow({ where: { sku: 'sample-dry-mixture-250 g' } });
+    await customer.post(`${V1}/cart/items`).send({ variantId: id, quantity: 2 }).expect(200);
+    const cart = (await customer.put(`${V1}/cart/pincode`).send({ pincode: demoPincodes.local }).expect(200)).body as { total: string };
+    const order = { idempotencyKey: randomUUID(), contact: { name: 'Asha', phone: '9000000041', email: 'asha@example.com' }, address: { addressLine: '1 Test Street', city: 'Hyderabad', pincode: demoPincodes.local }, expectedTotal: cart.total, acceptedPolicy: true };
+    await customer.post(`${V1}/orders`).send({ ...order, contact: { name: 'Asha', phone: '9000000041' } }).expect(400);
+    const { orderNumber } = (await customer.post(`${V1}/orders`).send(order).expect(201)).body as { orderNumber: string };
+    for (const status of ['ACCEPTED', 'PREPARING', 'READY_FOR_DISPATCH', 'OUT_FOR_DELIVERY', 'DELIVERED']) await staff.patch(`${V1}/admin/orders/${orderNumber}/status`).send({ status }).expect(200);
+    expect((await history()).map((n) => n.event).filter((e) => e.startsWith('order.'))).toEqual(['order.received', 'order.accepted', 'order.preparing', 'order.ready', 'order.dispatched', 'order.delivered']);
+    await send();
+    const text = sent.map((s) => s.body.text as string).find((x) => x.includes('INVOICE'))!;
+    for (const part of [`INVOICE ${orderNumber}`, '(2 × ₹110): ₹220', 'Delivery: ₹60', 'Total: ₹280']) expect(text).toContain(part);
+  });
+
   it('uses approved wording on WhatsApp and SMS, and only once it is entered', async () => {
     const number = await book();
     expect((await history()).map((n) => n.channel)).toEqual(['EMAIL', 'EMAIL']);

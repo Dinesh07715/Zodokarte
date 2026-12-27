@@ -15,7 +15,7 @@ import { PlacesService } from '../places/places.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { bookingInclude, canWithdraw, toBooking, toPrice, toSummary, type BookingRow, type PolicySnapshot } from './booking.mapper.js';
-import { deliverySlots, deliveryTimes, isBookingOpen, NEXT_STATUSES, slotStatus, timeStatus, type BookingSettings, type SlotStatus } from './booking-rules.js';
+import { deliverySlots, deliveryTimes, isBookingOpen, isBoxed, MEAL_NAMES, NEXT_STATUSES, slotStatus, timeStatus, type BookingSettings, type SlotStatus } from './booking-rules.js';
 import type { BookingResponse, BookingSummaryResponse, CheckEventDto, CheckEventResponse, CreateBookingDto, DayResponse, QuoteDto, QuoteResponse, ReachDto, ReachResponse } from './bookings.dto.js';
 import { pricedMenuInclude, quoteBooking, type Quote } from './pricing.js';
 
@@ -30,11 +30,12 @@ interface StatusChange {
 const MESSAGES: Partial<Record<BookingStatus, NotificationEvent>> = {
   AWAITING_PAYMENT: 'booking.payment_due',
   CONFIRMED: 'booking.confirmed',
+  PREPARING: 'booking.preparing',
   OUT_FOR_DELIVERY: 'booking.dispatched',
   DELIVERED: 'booking.delivered',
   CANCELLED: 'booking.cancelled',
 };
-const SLOTS: MealSlot[] = ['LUNCH', 'DINNER'];
+const EVERY_DAY_MEALS: MealSlot[] = ['LUNCH', 'DINNER'];
 /** Unconfirmed requests hold real capacity, so one customer may not pile them up. */
 const MAX_PENDING_PER_CUSTOMER = 3;
 
@@ -49,7 +50,7 @@ const unavailable = (status: Exclude<SlotStatus, 'AVAILABLE'>) => new ConflictEx
 
 function timesOf(settings: BookingSettings, { eventDate, slot, deliverySlot }: Pick<CreateBookingDto, 'eventDate' | 'slot' | 'deliverySlot'>) {
   const times = deliveryTimes(settings, eventDate, slot, deliverySlot);
-  if (!times) throw new UnprocessableEntityException({ code: 'DELIVERY_SLOT_INVALID', message: `Please choose one of the delivery slots offered for ${slot === 'LUNCH' ? 'lunch' : 'dinner'}.` });
+  if (!times) throw new UnprocessableEntityException({ code: 'DELIVERY_SLOT_INVALID', message: `Please choose one of the delivery slots offered for ${MEAL_NAMES[slot]}.` });
   return times;
 }
 type Reach = 'REACHABLE' | 'CHECKED_BY_HAND' | 'OUTSIDE' | 'UNKNOWN';
@@ -72,8 +73,13 @@ export class BookingsService {
     return {
       isOpen: isBookingOpen(settings, await this.signIn.isPossible()),
       today: businessDay(settings['business.timezone']),
-      deliverySlots: { LUNCH: deliverySlots(settings, 'LUNCH'), DINNER: deliverySlots(settings, 'DINNER') },
+      deliverySlots: { BREAKFAST: (await this.hasBreakfast()) ? deliverySlots(settings, 'BREAKFAST') : [], LUNCH: deliverySlots(settings, 'LUNCH'), DINNER: deliverySlots(settings, 'DINNER') },
     };
+  }
+
+  /** Breakfast is offered once a menu for it is on sale. */
+  private async hasBreakfast(): Promise<boolean> {
+    return (await this.prisma.cateringMenu.count({ where: { isActive: true, deletedAt: null, meals: { has: 'BREAKFAST' } } })) > 0;
   }
 
   /** For display. `create` checks again, inside its transaction. */
@@ -83,9 +89,10 @@ export class BookingsService {
     const rows = await this.prisma.bookingAvailability.findMany({ where: { date: { gte: new Date(from), lt: new Date(addDays(from, days)) } } });
     const ledgers = new Map(rows.map((row) => [`${row.date.toISOString().slice(0, 10)} ${row.slot}`, row]));
     const now = new Date();
+    const meals: MealSlot[] = (await this.hasBreakfast()) ? ['BREAKFAST', ...EVERY_DAY_MEALS] : EVERY_DAY_MEALS;
     return dates.map((date) => ({
       date,
-      slots: SLOTS.map((slot) => ({ slot, status: slotStatus(settings, date, slot, guests, ledgers.get(`${date} ${slot}`), now) })),
+      slots: meals.map((slot) => ({ slot, status: slotStatus(settings, date, slot, guests, ledgers.get(`${date} ${slot}`), now) })),
     }));
   }
 
@@ -127,7 +134,7 @@ export class BookingsService {
 
   async quote(dto: QuoteDto): Promise<QuoteResponse> {
     const quote = await this.price(this.prisma, dto, await this.openSettings());
-    return { ...toPrice(quote), balanceAmount: money(quote.totalAmount.sub(quote.advanceAmount)), dishes: quote.dishes.map((dish) => dish.dishName) };
+    return { ...toPrice(quote), balanceAmount: money(quote.totalAmount.sub(quote.advanceAmount)), dishes: quote.dishes.map((dish) => dish.dishName), isBoxed: isBoxed(dto.guestCount) };
   }
 
   async create(customerId: string, dto: CreateBookingDto): Promise<BookingResponse> {
@@ -156,6 +163,9 @@ export class BookingsService {
       }
 
       const quote = await this.price(tx, dto, settings);
+      if (!quote.menu.meals.includes(dto.slot)) {
+        throw new UnprocessableEntityException({ code: 'MENU_NOT_FOR_MEAL', message: `${quote.menu.name} is not served for ${MEAL_NAMES[dto.slot]}. Please choose another menu or meal.` });
+      }
       if (money(quote.totalAmount) !== dto.expectedTotal) {
         throw new ConflictException({ code: 'PRICE_CHANGED', message: 'The price has changed since you saw it. Please review the new total.' });
       }
@@ -192,6 +202,7 @@ export class BookingsService {
           placeId: venue.placeId,
           latitude: venue.latitude,
           longitude: venue.longitude,
+          isBoxed: isBoxed(dto.guestCount),
           lessSpice: needs.lessSpice,
           jainFood: needs.jainFood,
           specialInstructions: needs.instructions,
@@ -323,7 +334,7 @@ export class BookingsService {
     throw unavailable(row.isBlocked || row.isHoliday ? 'CLOSED' : 'FULL');
   }
 
-  private async price(db: Tx, dto: QuoteDto, settings: BookingSettings): Promise<Quote & { menu: { id: string; name: string } }> {
+  private async price(db: Tx, dto: QuoteDto, settings: BookingSettings): Promise<Quote & { menu: { id: string; name: string; meals: MealSlot[] } }> {
     // One after the other: inside a transaction both use the same connection.
     const menu = await db.cateringMenu.findFirst({ where: { slug: dto.menuSlug, isActive: true, deletedAt: null }, include: pricedMenuInclude });
     const addons = await db.menuAddon.findMany({ where: { id: { in: dto.addonIds } }, include: { dish: { include: { category: true } } } });

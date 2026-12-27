@@ -110,6 +110,10 @@ The website's Content-Security-Policy is in `frontend/next.config.ts`. A new out
 
 **Delivery slots.** Customers choose a meal and one of its fixed slots (`DELIVERY_SLOTS` in `booking-rules.ts`), offered only inside the owner's delivery times; `GET /bookings/window` lists them. The slot is kept in `event_starts_at` and `event_ends_at`, and its start in `delivery_at`. Older bookings also have `function_starts_at`, `serving_at` and `setup_at`, or none of these; they are shown as they were agreed. So are their floor, lift and parking, which are no longer asked.
 
+**Breakfast** is offered once a menu on sale has `BREAKFAST` among its `meals`; it has its own notice (`catering.breakfastNoticeHours`). For more than 10 guests (`BOXED_ABOVE_GUESTS`) a booking is marked `is_boxed`. Neither changes the price, and delivery is included in it.
+
+**The invoice** is part of the email that says "delivered". It is fixed when the message is queued. An email address is required for new bookings and orders.
+
 **Bookings are paid in full.** `advance_amount` is what confirms a booking. For new ones it equals `total_amount`, and their payment is stored as `BOOKING_ADVANCE` and shown as `BOOKING_FULL`. Older bookings keep their advance and balance. The setting `payments.advance` is no longer used.
 
 `bookings.event_type` is no longer asked, returned or required; the column only keeps what older bookings hold.

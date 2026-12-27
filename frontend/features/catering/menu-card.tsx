@@ -27,6 +27,7 @@ export function MenuCard({ menu, heading: Heading = "h3" }: { menu: Menu; headin
         <p className="mt-1">
           <strong className="text-xl font-semibold text-terracotta">{rupees(menu.pricePerPerson)}</strong> per person, minimum {menu.minGuests} guests
         </p>
+        {menu.meals.includes("BREAKFAST") && <p className="mt-1 font-medium">{menu.meals.length > 1 ? "Also for breakfast" : "For breakfast"}</p>}
         {menu.category && <p className="mt-1 text-muted">{menu.category}</p>}
         {menu.description && <p className="mt-3 text-muted">{menu.description}</p>}
         <div className="mt-auto grid grid-cols-2 gap-3 pt-6">

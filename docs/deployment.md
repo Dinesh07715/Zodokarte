@@ -8,13 +8,13 @@ Nothing is deployed yet. The steps were rehearsed on a development machine in pr
 |---|---|
 | Root directory | `backend` |
 | Build | `npm ci --include=dev && npm run build` (with `NODE_ENV=production`, npm otherwise leaves out the build tools) |
-| Before each release | `npm run db:deploy` |
+| Before each release | `npm run db:deploy` (on Neon it leaves out the pooler by itself) |
 | Start | `node dist/main.js` |
 | Node.js | 22, as `package.json` says |
 | Region | As near to India as offered; database in the same region |
 | Health check | `/api/v1/health/ready` |
 
-Variables are listed in `backend/.env.example`. In production set `NODE_ENV=production`, `PAYMENT_PROVIDER=razorpay` with its three secrets, `CORS_ORIGINS` to the website's address, and `TRUST_PROXY_HOPS` to the real number of proxies. Set `OTP_HASH_SECRET` to a new random value (`openssl rand -hex 32`). For road distances from Google, set `MAPS_PROVIDER=google` and `GOOGLE_MAPS_API_KEY`: turn on billing, the Routes API and Places API (New), restrict the key to those two and to the API server's address if it is fixed, and set a daily quota, because visitors' PIN codes and typing cause paid lookups. A bad value stops startup with a message naming it.
+Variables are listed in `backend/.env.example`. In production set `NODE_ENV=production`, `PAYMENT_PROVIDER=razorpay` with its three secrets, `CORS_ORIGINS` to the website's address, and `TRUST_PROXY_HOPS` to the real number of proxies. Set `OTP_HASH_SECRET` to a new random value (`openssl rand -hex 32`). For road distances from Geoapify, set `MAPS_PROVIDER=geoapify` and `GEOAPIFY_API_KEY`: a second Geoapify key without allowed origins, kept on the API server only, because the website's key works only from the website. The kitchen location must be set under Admin, Settings. For road distances from Google, set `MAPS_PROVIDER=google` and `GOOGLE_MAPS_API_KEY`: turn on billing, the Routes API and Places API (New), restrict the key to those two and to the API server's address if it is fixed, and set a daily quota, because visitors' PIN codes and typing cause paid lookups. A bad value stops startup with a message naming it.
 
 Run `npm run db:seed` once on a new database. Never run `db:demo` there: its limits, products, prices, distances and terms are invented, and it refuses any database that is not local.
 

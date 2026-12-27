@@ -18,7 +18,7 @@ import { PAYMENT_STATUS_NAMES, PURPOSE_NAMES } from "@/features/payments/api";
 import { AddressField } from "@/features/places/address-field";
 import { useChosenPlace } from "@/features/places/use-chosen-place";
 import { request } from "@/lib/browser-api";
-import { contactFields, optionalText, pincodeText } from "@/lib/fields";
+import { contactFields, optionalEmail, optionalText, pincodeText } from "@/lib/fields";
 import { dateTime, phoneNumber, rupees } from "@/lib/format";
 import { detailsPath } from "@/lib/navigation";
 import { addressFields, addressName, localPhone, payments, profile, useAddressChange, useAddresses, type Address } from "./api";
@@ -57,7 +57,7 @@ function Profile() {
   );
 }
 
-const profileSchema = z.object({ name: contactFields.name, email: contactFields.email });
+const profileSchema = z.object({ name: contactFields.name, email: optionalEmail });
 
 function ProfileForm({ saved }: { saved: z.output<typeof profile> }) {
   const queryClient = useQueryClient();

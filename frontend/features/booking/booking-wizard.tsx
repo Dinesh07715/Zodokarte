@@ -10,7 +10,7 @@ import { request, RequestError } from "@/lib/browser-api";
 import { draftStore } from "@/lib/draft";
 import { longDate, rupees } from "@/lib/format";
 import type { Image as Photo } from "@/lib/image";
-import { booking, customization, quote, SLOT_NAMES, slotText, type DeliverySlots } from "./api";
+import { booking, customization, quote, SLOT_NAMES, slotText, type DeliverySlots, type Slot } from "./api";
 import { EventForm, type CheckedEvent } from "./event-form";
 import { ChosenMenu, fitsMenu, MenuChoice } from "./menu-step";
 import { PriceSummary } from "./price-summary";
@@ -24,12 +24,14 @@ export interface BookableMenu {
   pricePerPerson: string;
   minGuests: number;
   maxGuests: number;
+  /** When it can be booked for. */
+  meals: Slot[];
   courses: { name: string; dishes: string[] }[];
 }
 export interface BookingRules {
   minGuests: number;
   maxGuests: number;
-  noticeHours: number;
+  breakfastNoticeHours: number;
   policy: string | null;
 }
 
@@ -42,7 +44,7 @@ const drafts = draftStore<{
   swaps: Record<string, string>;
   addonIds: string[];
   attempt: { body: string; key: string };
-}>("booking", 2);
+}>("booking", 3);
 const NEW_ATTEMPT = { body: "", key: "" };
 
 /** The menu step says "Your menu" once one has been chosen. */
@@ -105,7 +107,8 @@ export function BookingWizard({ menus, rules, deliverySlots, today, initialMenu 
 
   const guests = event?.payload.guestCount ?? 0;
   const menu = menus.find((m) => m.slug === menuSlug);
-  const menuFits = !!menu && fitsMenu(menu, guests);
+  const meal = event?.payload.slot;
+  const menuFits = !!menu && fitsMenu(menu, guests) && !!meal && menu.meals.includes(meal);
 
   const customizing = {
     queryKey: ["customization", menuSlug],
@@ -186,8 +189,8 @@ export function BookingWizard({ menus, rules, deliverySlots, today, initialMenu 
   };
   /** A menu chosen before is not asked for again. Its own step appears only if this many guests can change its dishes. */
   const afterEvent = async (checked: CheckedEvent) => {
-    const { guestCount } = checked.payload;
-    const isChosen = !isPicking && !!menu && fitsMenu(menu, guestCount);
+    const { guestCount, slot } = checked.payload;
+    const isChosen = !isPicking && !!menu && fitsMenu(menu, guestCount) && menu.meals.includes(slot);
     // If the dishes cannot be read now, the review says so.
     const dishes = isChosen ? await queryClient.ensureQueryData(customizing).catch(() => undefined) : undefined;
     setEvent(checked);
@@ -225,7 +228,7 @@ export function BookingWizard({ menus, rules, deliverySlots, today, initialMenu 
           <div className="min-w-0 space-y-8">
             {isPicking || !menuFits ? (
               <MenuChoice
-                menus={menus}
+                menus={menus.filter((m) => meal && m.meals.includes(meal))}
                 guests={guests}
                 chosen={menuSlug}
                 onChoose={(slug) => {

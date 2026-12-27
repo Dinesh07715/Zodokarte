@@ -2,9 +2,9 @@ import { z } from "zod";
 import { plainTime } from "@/features/contact/hours";
 import { clockTime } from "@/lib/format";
 
-export const SLOTS = ["LUNCH", "DINNER"] as const;
+export const SLOTS = ["BREAKFAST", "LUNCH", "DINNER"] as const;
 export type Slot = (typeof SLOTS)[number];
-export const SLOT_NAMES: Record<Slot, string> = { LUNCH: "Lunch", DINNER: "Dinner" };
+export const SLOT_NAMES: Record<Slot, string> = { BREAKFAST: "Breakfast", LUNCH: "Lunch", DINNER: "Dinner" };
 
 /** A delivery slot as the API names it: "12:00-12:30", on the kitchen's clock. */
 export const slotText = (deliverySlot: string) => deliverySlot.split("-").map(plainTime).join(" to ");
@@ -26,7 +26,7 @@ export const STATUS_NAMES: Record<BookingStatus, string> = {
 
 const slotNames = z.array(z.string());
 /** `deliverySlots`: what each meal offers. Without any, the meal cannot be booked. */
-export const bookingWindow = z.object({ isOpen: z.boolean(), today: z.iso.date(), deliverySlots: z.object({ LUNCH: slotNames, DINNER: slotNames }).default({ LUNCH: [], DINNER: [] }) });
+export const bookingWindow = z.object({ isOpen: z.boolean(), today: z.iso.date(), deliverySlots: z.object({ BREAKFAST: slotNames.default([]), LUNCH: slotNames, DINNER: slotNames }).default({ BREAKFAST: [], LUNCH: [], DINNER: [] }) });
 export type DeliverySlots = z.output<typeof bookingWindow>["deliverySlots"];
 
 /** `isDeliveryChecked: false`: the owner set no distance limit, so staff look at the address. */
@@ -67,7 +67,7 @@ const price = z.object({
   ),
 });
 export type Price = z.output<typeof price>;
-export const quote = price.extend({ balanceAmount: z.string(), dishes: z.array(z.string()).default([]) });
+export const quote = price.extend({ balanceAmount: z.string(), dishes: z.array(z.string()).default([]), isBoxed: z.boolean().default(false) });
 export type Quote = z.output<typeof quote>;
 
 export const bookingSummary = z.object({
@@ -100,6 +100,7 @@ export const booking = bookingSummary.extend({
     parkingInfo: z.string().optional(),
     instructions: z.string().optional(),
   }),
+  isBoxed: z.boolean().default(false),
   courses: z.array(z.object({ name: z.string(), dishes: z.array(z.string()) })),
   price,
   amountPaid: z.string(),

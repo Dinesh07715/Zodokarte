@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { ImageResponse } from '../common/response.js';
-import { ChargeType } from '../generated/prisma/client.js';
+import { ChargeType, MealSlot } from '../generated/prisma/client.js';
 
 export class CourseResponse {
   @ApiProperty({ example: 'curries' }) slug!: string;
@@ -22,6 +22,7 @@ export class MenuResponse {
   @ApiProperty({ type: String, nullable: true }) description!: string | null;
   @ApiProperty({ example: '149.00' }) pricePerPerson!: string;
   @ApiProperty() minGuests!: number;
+  @ApiProperty({ enum: MealSlot, isArray: true, description: 'When it can be booked for' }) meals!: MealSlot[];
   @ApiProperty({ description: "The menu's own limit, or the business-wide one" }) maxGuests!: number;
   @ApiProperty({ type: ImageResponse, nullable: true }) image!: ImageResponse | null;
   @ApiProperty({ type: [DishResponse], description: 'In serving order, grouped by course' }) dishes!: DishResponse[];

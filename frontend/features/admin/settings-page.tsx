@@ -25,6 +25,7 @@ const GROUPS: { title: string; settings: Setting[] }[] = [
       { key: "catering.maxBookingsPerSlot", label: "Bookings per meal", help: "How many events you can serve at one lunch or dinner.", kind: "number", optional: true },
       { key: "catering.maxGuestsPerSlot", label: "Guests per meal", help: "How many guests you can serve in total at one lunch or dinner.", kind: "number", optional: true },
       { key: "payments.cancellationPolicy", label: "Cancellation and refund policy", help: "Customers must accept this text. Each booking keeps the version it was made under.", kind: "longText", optional: true },
+      { key: "catering.breakfastWindow", label: "Breakfast delivery time", help: "Customers choose a slot inside it: 7:00 to 8:00 or 8:00 to 9:00. Breakfast is offered once a menu is marked for it under Menus. Leave both empty if you do not serve breakfast.", kind: "window", optional: true },
       { key: "catering.lunchWindow", label: "Lunch delivery time", help: "Customers choose a slot inside it: 11:30 to 12:00, 12:00 to 12:30 or 12:30 to 1:00. Leave both empty if you do not serve lunch.", kind: "window", optional: true },
       { key: "catering.dinnerWindow", label: "Dinner delivery time", help: "Customers choose a slot inside it: 6:00 to 7:00 or 7:00 to 8:00. Leave both empty if you do not serve dinner.", kind: "window", optional: true },
     ],
@@ -34,7 +35,8 @@ const GROUPS: { title: string; settings: Setting[] }[] = [
     settings: [
       { key: "catering.minGuests", label: "Fewest guests", help: "For any menu.", kind: "number" },
       { key: "catering.maxGuests", label: "Most guests", help: "For one booking.", kind: "number" },
-      { key: "catering.advanceNoticeHours", label: "Notice in hours", help: "Counted to the start of the delivery time.", kind: "number" },
+      { key: "catering.advanceNoticeHours", label: "Notice in hours, lunch and dinner", help: "Counted to the start of the delivery time.", kind: "number" },
+      { key: "catering.breakfastNoticeHours", label: "Notice in hours, breakfast", help: "Counted to the start of the delivery time.", kind: "number" },
       { key: "catering.customizationMinGuests", label: "Guests needed for menu changes", help: "Dish swaps and extras are offered from this number.", kind: "number" },
       { key: "catering.maxDistanceKm", label: "Farthest event, in kilometres", help: "By road from your kitchen. Farther addresses are refused online, and so are PIN codes whose distance is not known (see Delivery). Empty: no limit, you check each address yourself.", kind: "number", optional: true },
       { key: "catering.bookingHorizonDays", label: "Days the calendar is open ahead", help: "Later dates cannot be booked yet.", kind: "number" },

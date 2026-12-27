@@ -58,7 +58,7 @@ test("a customer keeps their details and addresses, and booking starts from them
 
   await page.goto("/catering/book?menu=festive-veg-spread");
   await expect(page.getByLabel("Address", { exact: true })).toHaveValue("2 Test Street");
-  await expect(page.getByLabel("Email (optional)")).toHaveValue("test@example.com");
+  await expect(page.getByLabel("Email")).toHaveValue("test@example.com");
   await page.getByLabel("Saved address").selectOption("Home, 500050");
   await expect(page.getByLabel("Address", { exact: true })).toHaveValue("1 Test Street");
   await expect(page.getByLabel("Landmark (optional)")).toHaveValue("Temple");
