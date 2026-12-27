@@ -21,6 +21,12 @@ async function checkPincode(page: Page, pincode: string) {
   await page.getByRole("button", { name: "Check" }).click();
 }
 
+/** The page itself never sends an order elsewhere. The button at the bottom of every page and the footer stay. */
+async function staysOnSite(page: Page) {
+  await expect(main(page).locator('a[href*="wa.me"], a[href="/contact"], a[href^="tel:"]').filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "WhatsApp us" })).toBeVisible();
+}
+
 test("snacks can be searched, filtered and sorted, and the result can be shared", async ({ page }) => {
   await page.goto("/snacks");
   await page.getByLabel("Distance from our kitchen").selectOption("Beyond 200 km");
@@ -63,7 +69,8 @@ test("a customer orders snacks, and staff deliver them", async ({ page, browser 
   await expectAccessible(page);
   await checkPincode(page, "110001");
   await expect(page.getByText("We do not know the road distance to 110001 yet")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Ask us on WhatsApp" })).toHaveAttribute("href", /2%20%C3%97%20Sample%20dry%20mixture/);
+  await expect(page.getByText("Total without delivery")).toBeVisible();
+  await staysOnSite(page);
   await checkPincode(page, "500001");
   // 2 × ₹200 + ₹90, and ₹40 + 10 km × ₹2 for delivery.
   await expect(page.getByText("₹550")).toBeVisible();
@@ -128,6 +135,50 @@ test("a customer orders snacks, and staff deliver them", async ({ page, browser 
   await expect(page.getByRole("heading", { name: "Delivered", level: 1 })).toBeVisible();
   await expect(page.getByText("Arriving this evening")).toBeVisible();
   await expect(page.getByRole("button", { name: "Cancel order" })).toBeHidden();
+});
+
+test("problems are put right in the cart, and the order is paid and confirmed on the website", async ({ page }) => {
+  await addToCart(page, "sample-fresh-snack");
+  await page.getByRole("link", { name: "See your cart" }).click();
+  const next = page.getByRole("link", { name: "Continue to checkout" });
+
+  await checkPincode(page, "110001");
+  await expect(page.getByText("so we cannot deliver there. Please check the PIN code, or try another one.")).toBeVisible();
+  await expect(next).toBeHidden();
+  await staysOnSite(page);
+  await expectAccessible(page);
+
+  // One pack is ₹90, and ₹100 is the least for this area.
+  await checkPincode(page, "500001");
+  const minimum = page.getByText("The minimum order for your area is ₹100. Please add snacks for ₹10 more.").filter({ visible: true });
+  await expect(minimum).toBeVisible();
+  await expect(next).toBeHidden();
+  await staysOnSite(page);
+  await main(page).getByRole("link", { name: "Add more snacks" }).click();
+  await expect(page).toHaveURL(/\/snacks$/);
+  // The checkout says the same to somebody who goes straight there.
+  await page.goto("/checkout");
+  await expect(minimum).toBeVisible();
+  await expect(page.getByRole("button", { name: "Review your order" })).toBeDisabled();
+  await main(page).getByRole("alert").getByRole("link", { name: "Change your cart" }).click();
+  await page.getByRole("button", { name: "One more" }).click();
+  await expect(minimum).toBeHidden();
+  // 2 × ₹90, and ₹40 + 10 km × ₹2 for delivery.
+  for (const text of ["₹60", "₹240"]) await expect(page.getByRole("region", { name: "Delivery and total" }).getByText(text)).toBeVisible();
+  await staysOnSite(page);
+  await next.click();
+
+  const phone = newPhone();
+  await fillCheckout(page, phone);
+  await signInToOrder(page, phone);
+  await page.getByRole("button", { name: "Place order for ₹240" }).click();
+  await expect(page.getByRole("heading", { name: "We have your order" })).toBeVisible();
+  await page.getByRole("button", { name: "Pay ₹240" }).click();
+  await page.getByRole("button", { name: "Simulate a payment of ₹240" }).click();
+  await expect(page.getByRole("heading", { name: "Your payment has arrived" })).toBeVisible();
+  await expect(page.getByText("Order number").filter({ visible: true })).toContainText(new URL(page.url()).pathname.split("/").pop()!);
+  for (const text of ["2 × Sample fresh snack", "1 Test Street, Hyderabad 500001", "Your order is placed and paid in full.", "Paid so far: ₹240. Left to pay: ₹0."]) await expect(page.getByText(text).filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Pay / })).toBeHidden();
 });
 
 test("the address can wait until the checkout, which works out the delivery from it", async ({ page }) => {

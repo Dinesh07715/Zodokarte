@@ -16,7 +16,7 @@ import { useNeedsPhone, useSession } from "@/features/auth/api";
 import { CustomerSignIn } from "@/features/auth/customer-sign-in";
 import { OtpForm } from "@/features/auth/otp-form";
 import { useCart, useCartChange, type Cart } from "@/features/cart/api";
-import { deliveryText, OrderTotal } from "@/features/cart/cart-page";
+import { deliveryText, isShort, minimumText, OrderTotal } from "@/features/cart/cart-page";
 import { usePaymentStatus } from "@/features/payments/api";
 import { AddressField } from "@/features/places/address-field";
 import { useChosenPlace, type Chosen } from "@/features/places/use-chosen-place";
@@ -268,10 +268,12 @@ function CheckoutForm({ cart, user, policy, addresses }: CheckoutFormProps) {
   };
   const needsAttention = cart.delivery && !cart.canCheckout && !placing.isPending && !placing.isSuccess && (
     <p role="alert" className="font-medium text-terracotta">
-      {Number(cart.delivery.shortBy) > 0
-        ? `The minimum order for your area is ${rupees(cart.delivery.minOrder!)}. Please add snacks for ${rupees(cart.delivery.shortBy)} more.`
-        : "Something in your cart needs your attention."}{" "}
-      <TextLink href="/cart">Review your cart</TextLink>
+      {cart.delivery.status !== "READY"
+        ? "Please change the delivery address to continue."
+        : isShort(cart.delivery)
+          ? minimumText(cart.delivery)
+          : `${cart.items.filter((i) => i.problem).map((i) => i.name).join(", ")} cannot be ordered as it is now. Please change or remove it.`}{" "}
+      <TextLink href="/cart">Change your cart</TextLink>
     </p>
   );
   const top = (
