@@ -6,11 +6,11 @@ import { useState } from "react";
 import { ButtonLink } from "@/components/button-link";
 import { Button, ErrorNotice, Loading, TextField } from "@/components/form";
 import { TextLink } from "@/components/section";
-import { rupees, whatsappLink } from "@/lib/format";
+import { rupees } from "@/lib/format";
 import { useCart, useCartChange, type Cart, type CartItem } from "./api";
 import { Quantity } from "./quantity";
 
-export function CartPage({ whatsapp }: { whatsapp: string | null }) {
+export function CartPage() {
   const cart = useCart();
   if (cart.isPending) return <Loading />;
   if (!cart.data) return <ErrorNotice error={cart.error} />;
@@ -25,7 +25,6 @@ export function CartPage({ whatsapp }: { whatsapp: string | null }) {
       </div>
     );
   }
-  const message = ["Hi! I would like to order:", ...items.map((i) => `${i.quantity} × ${i.name}, ${i.pack}`), `PIN code: ${delivery?.pincode ?? ""}`].join("\n");
   const needsHelp = !isOpen || (delivery && delivery.status !== "READY");
   return (
     <div className="grid items-start gap-10 lg:grid-cols-[1.6fr_1fr]">
@@ -52,7 +51,7 @@ export function CartPage({ whatsapp }: { whatsapp: string | null }) {
             Continue to checkout
           </ButtonLink>
         )}
-        {needsHelp && (whatsapp ? <ButtonLink href={whatsappLink(whatsapp, message)}>Ask us on WhatsApp</ButtonLink> : <TextLink href="/contact">See how to contact us</TextLink>)}
+        {needsHelp && <TextLink href="/contact">See how to contact us</TextLink>}
       </section>
     </div>
   );

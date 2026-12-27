@@ -63,7 +63,8 @@ test("a customer orders snacks, and staff deliver them", async ({ page, browser 
   await expectAccessible(page);
   await checkPincode(page, "110001");
   await expect(page.getByText("We do not know the road distance to 110001 yet")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Ask us on WhatsApp" })).toHaveAttribute("href", /2%20%C3%97%20Sample%20dry%20mixture/);
+  await expect(page.getByRole("link", { name: "See how to contact us" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Ask us on WhatsApp" })).toHaveCount(0);
   await checkPincode(page, "500001");
   // 2 × ₹200 + ₹90, and ₹40 + 10 km × ₹2 for delivery.
   await expect(page.getByText("₹550")).toBeVisible();
