@@ -64,8 +64,8 @@ function OrderList() {
 }
 
 const HEADLINES: Record<OrderStatus, { title: string; text: string }> = {
-  PLACED: { title: "We have your order", text: "Your snacks are set aside." },
-  PAYMENT_CONFIRMED: { title: "Your payment has arrived", text: "We will accept your order next." },
+  PLACED: { title: "We have your order", text: "Thank you for ordering from us. Your snacks are set aside." },
+  PAYMENT_CONFIRMED: { title: "Your payment has arrived", text: "Thank you. Your order is placed and paid in full. We will accept it next." },
   ACCEPTED: { title: "Your order is accepted", text: "We will start on it soon." },
   PREPARING: { title: "Your snacks are being prepared", text: "The kitchen is at work." },
   READY_FOR_DISPATCH: { title: "Your order is packed", text: "It leaves our kitchen next." },

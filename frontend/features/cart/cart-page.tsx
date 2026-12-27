@@ -25,7 +25,6 @@ export function CartPage() {
       </div>
     );
   }
-  const needsHelp = !isOpen || (delivery && delivery.status !== "READY");
   return (
     <div className="grid items-start gap-10 lg:grid-cols-[1.6fr_1fr]">
       <ul className="divide-y divide-line border-y border-line">
@@ -39,19 +38,18 @@ export function CartPage() {
         </h2>
         <PincodeForm key={delivery?.pincode} delivery={delivery} />
         <OrderTotal subtotal={cart.data.subtotal} charge={delivery?.charge ?? null} total={cart.data.total} />
-        {delivery && Number(delivery.shortBy) > 0 && (
+        {isOpen && isShort(delivery) && (
           <p className="font-medium text-terracotta">
-            The minimum order for your area is {rupees(delivery.minOrder!)}. Please add snacks for {rupees(delivery.shortBy)} more.
+            {minimumText(delivery)} <TextLink href="/snacks">Add more snacks</TextLink>
           </p>
         )}
-        {items.some((i) => i.problem) && <p className="font-medium text-terracotta">Please change the items marked in your cart to continue.</p>}
+        {items.some((i) => i.problem) && <p className="font-medium text-terracotta">Please change or remove the items marked in your cart to continue.</p>}
         {!isOpen && <p>Online ordering is not open at the moment.</p>}
         {canContinue && (
           <ButtonLink href="/checkout" className="w-full">
             Continue to checkout
           </ButtonLink>
         )}
-        {needsHelp && <TextLink href="/contact">See how to contact us</TextLink>}
       </section>
     </div>
   );
@@ -101,11 +99,16 @@ function Item({ item, pincode, isOpen }: { item: CartItem; pincode?: string; isO
   );
 }
 
-export function deliveryText(delivery: NonNullable<Cart["delivery"]>): string {
-  if (delivery.status === "DISTANCE_UNKNOWN" && delivery.isTemporary) return "We cannot work out the road distance right now, so we cannot take this order online yet. Please try again in a few minutes, or ask us.";
-  if (delivery.status === "DISTANCE_UNKNOWN") return `We do not know the road distance to ${delivery.pincode} yet, so we cannot take this order online. Please check the PIN code, or ask us.`;
-  if (delivery.status === "OUT_OF_RANGE") return `We do not deliver online that far yet: it is ${delivery.distanceKm} km by road from our kitchen. Please ask us.`;
-  if (delivery.status !== "READY") return `Online delivery to ${delivery.pincode} is not available yet. Please ask us.`;
+type Delivery = NonNullable<Cart["delivery"]>;
+export const isShort = (delivery: Cart["delivery"]): delivery is Delivery => delivery !== null && Number(delivery.shortBy) > 0;
+export const minimumText = (delivery: Delivery) => `The minimum order for your area is ${rupees(delivery.minOrder!)}. Please add snacks for ${rupees(delivery.shortBy)} more.`;
+
+/** Says what is wrong and what the customer can do about it here: orders are never sent elsewhere. */
+export function deliveryText(delivery: Delivery): string {
+  if (delivery.status === "DISTANCE_UNKNOWN" && delivery.isTemporary) return "We cannot work out the road distance right now, so we cannot take this order yet. Your cart is kept: please check again in a few minutes.";
+  if (delivery.status === "DISTANCE_UNKNOWN") return `We do not know the road distance to ${delivery.pincode} yet, so we cannot deliver there. Please check the PIN code, or try another one.`;
+  if (delivery.status === "OUT_OF_RANGE") return `We do not deliver that far yet: ${delivery.pincode} is ${delivery.distanceKm} km by road from our kitchen. Please try another PIN code.`;
+  if (delivery.status !== "READY") return `We do not deliver snacks to ${delivery.pincode} yet. Please try another PIN code.`;
   return `${delivery.distanceKm} km by road from our kitchen.${delivery.freeAbove ? ` Delivery is free from ${rupees(delivery.freeAbove)}.` : ""}`;
 }
 
@@ -126,7 +129,7 @@ function PincodeForm({ delivery }: { delivery: Cart["delivery"] }) {
           Check
         </Button>
       </div>
-      <p role="status">{delivery ? deliveryText(delivery) : "See the delivery charge now, or continue and choose your address."}</p>
+      <p role="status" className={delivery && delivery.status !== "READY" ? "font-medium text-terracotta" : undefined}>{delivery ? deliveryText(delivery) : "See the delivery charge now, or continue and choose your address."}</p>
       <ErrorNotice error={change.error} />
     </form>
   );
@@ -141,7 +144,7 @@ export function OrderTotal({ subtotal, charge, total }: { subtotal: string; char
       <dd className="text-right">{charge === null ? "Not known yet" : Number(charge) === 0 ? "Free" : rupees(charge)}</dd>
       <dt>Taxes</dt>
       <dd className="text-right">Included in the price</dd>
-      <dt className="border-t border-line pt-3 text-xl font-semibold">Total</dt>
+      <dt className="border-t border-line pt-3 text-xl font-semibold">{charge === null ? "Total without delivery" : "Total"}</dt>
       <dd className="border-t border-line pt-3 text-right text-xl font-semibold text-terracotta">{rupees(total)}</dd>
     </dl>
   );
