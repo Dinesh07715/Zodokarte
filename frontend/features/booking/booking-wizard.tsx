@@ -129,7 +129,8 @@ export function BookingWizard({ menus, rules, deliverySlots, chargesDelivery, to
     queryKey: ["quote", choice, destination],
     queryFn: () => request(quote, "POST", "/bookings/quote", { ...choice, ...destination }),
     enabled: menuFits && options.isSuccess,
-    placeholderData: (previous) => previous,
+    // While dishes are changed, the last price stays until the next one is known. Never beside another address.
+    placeholderData: (previous, query) => (JSON.stringify(query?.queryKey[2]) === JSON.stringify(destination) ? previous : undefined),
   });
 
   /** The same answers keep the same key, so pressing the button twice cannot book twice. */

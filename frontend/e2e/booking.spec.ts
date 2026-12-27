@@ -238,7 +238,14 @@ test("delivery is charged by itself, and follows the address", async ({ page, is
   // Nobody has entered the distance of this one, so no charge is made up.
   await page.getByRole("button", { name: "Change event details" }).click();
   await page.getByLabel("PIN code").fill("500050");
+  // However long it takes, the old charge is not shown for the new address.
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/api/v1/bookings/quote", async (route) => { await held; await route.continue(); }, { times: 1 });
   await continueBooking(page);
+  await expect(page.getByRole("heading", { name: "Review and confirm" })).toBeVisible();
+  await expect(summary).toBeHidden();
+  answer();
   await expect(summary.getByText("Not known yet")).toBeVisible();
   await expect(summary.getByText("Total without delivery")).toBeVisible();
   await page.getByRole("button", { name: "Change event details" }).click();
