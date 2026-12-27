@@ -70,9 +70,12 @@ export async function getTodaysMenu() {
 }
 
 export const hasBreakfast = (menus: Menu[]) => menus.some((m) => m.meals.includes("BREAKFAST"));
-/** "48 hours", or both notices once breakfast is on sale. */
-export const noticeText = (menus: Menu[], { noticeHours, breakfastNoticeHours }: { noticeHours: number; breakfastNoticeHours: number }) =>
-  hasBreakfast(menus) && breakfastNoticeHours !== noticeHours ? `${noticeHours} hours ahead, breakfast ${breakfastNoticeHours} hours` : `${noticeHours} hours ahead`;
+/** The notice of the meals on sale: one, or both where they differ. */
+export function noticeText(menus: Menu[], { noticeHours, breakfastNoticeHours }: { noticeHours: number; breakfastNoticeHours: number }): string {
+  if (!hasBreakfast(menus) || breakfastNoticeHours === noticeHours) return `${noticeHours} hours ahead`;
+  const onlyBreakfast = menus.every((m) => m.meals.every((meal) => meal === "BREAKFAST"));
+  return onlyBreakfast ? `${breakfastNoticeHours} hours ahead` : `${noticeHours} hours ahead, breakfast ${breakfastNoticeHours} hours`;
+}
 
 /** Groups dishes that arrive in course order. */
 export function byCourse<T extends Dish>(dishes: T[]): { name: string; dishes: T[] }[] {
