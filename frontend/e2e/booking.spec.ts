@@ -257,8 +257,8 @@ test("delivery is charged by itself, and follows the address", async ({ page, is
   const [sent] = await Promise.all([page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/v1/bookings")), page.getByRole("button", { name: "Confirm booking" }).click()]);
   expect(sent.postDataJSON()).toMatchObject({ expectedTotal: "4920.00" });
   await expect(page.getByRole("heading", { name: "We have your request" })).toBeVisible();
-  await expect(page.getByText("Delivery, 150 km by road")).toBeVisible();
-  await expect(page.getByText("Taxes are included in the price.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Delivery, 150 km by road").filter({ visible: true })).toBeVisible();
+  await expect(page.getByText("Taxes are included in the price.", { exact: true }).filter({ visible: true })).toBeVisible();
   await page.getByRole("button", { name: "Cancel request" }).click();
   await page.getByRole("button", { name: "Yes, cancel it" }).click();
 });
