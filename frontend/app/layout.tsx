@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Hind, Young_Serif } from "next/font/google";
 import type { ReactNode } from "react";
 import { Providers } from "@/components/providers";
+import { SITE_NAME } from "@/lib/brand";
 import { env } from "@/lib/env";
 import "./globals.css";
 
@@ -10,7 +11,7 @@ const hind = Hind({ variable: "--font-hind", subsets: ["latin", "latin-ext"], we
 
 export const metadata: Metadata = {
   metadataBase: new URL(env.NEXT_PUBLIC_SITE_URL),
-  title: { default: "Zodokarte", template: "%s | Zodokarte" },
+  title: { default: SITE_NAME, template: "%s | Zodokarte" },
   robots: { index: env.ALLOW_INDEXING, follow: env.ALLOW_INDEXING },
 };
 

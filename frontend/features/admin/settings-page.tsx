@@ -63,7 +63,7 @@ const GROUPS: { title: string; settings: Setting[] }[] = [
     settings: [
       { key: "business.name", label: "Business name", help: "At the top and bottom of every page, and in messages.", kind: "text" },
       { key: "business.tagline", label: "One line about you", help: "At the start of the home page and at the bottom of every page.", kind: "text" },
-      { key: "business.logoUrl", label: "Logo", help: "Shown at the top instead of the name. Best wide, with a clear background.", kind: "logo", optional: true },
+      { key: "business.logoUrl", label: "Logo", help: "Replaces the built-in logo and the name at the top, and the logo at the bottom. Best wide, with a clear background.", kind: "logo", optional: true },
       { key: "business.heroImage", label: "Large photograph on the home page", help: "Your own food. Without one, the page draws a meal on a banana leaf.", kind: "photo", optional: true },
       { key: "business.instagramUrl", label: "Instagram", help: "The full address of your page, starting with https://.", kind: "text", optional: true },
       { key: "catering.startingPrice", label: "“Starting from” price", help: "Rupees per person, as announced on the home page. The price of each menu is set under Menus.", kind: "number" },

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SITE_NAME } from "./brand";
 import type { Image } from "./image";
 
 /** Search engines may follow the links of a page, but do not list it. */
@@ -11,7 +12,7 @@ export function pageMetadata(path: `/${string}`, title: string, description: str
     title,
     description,
     alternates: { canonical: path },
-    openGraph: { title, description, url: path, siteName: "Zodokarte", locale: "en_IN", type: "website", images },
+    openGraph: { title, description, url: path, siteName: SITE_NAME, locale: "en_IN", type: "website", images },
     twitter: { card: "summary_large_image", title, description, images },
   };
 }
