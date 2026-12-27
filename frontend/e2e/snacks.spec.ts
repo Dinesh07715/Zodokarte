@@ -225,6 +225,20 @@ test("while ordering is closed, snacks can be ordered on WhatsApp", async ({ pag
   await expect(page.getByRole("button", { name: "Add to cart" })).toBeHidden();
 });
 
+test("the checkout says so when ordering closes meanwhile", async ({ page }) => {
+  await addToCart(page, "sample-dry-mixture");
+  await page.goto("/cart");
+  await checkPincode(page, "500001");
+  await expect(page.getByRole("link", { name: "Continue to checkout" })).toBeVisible();
+  await page.route("**/api/v1/cart", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), isOpen: false, canCheckout: false } });
+  });
+  await page.goto("/checkout");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Online ordering is not open at the moment. Your cart is kept.");
+  await expect(page.getByRole("button", { name: "Review your order" })).toBeDisabled();
+});
+
 test("the owner adds a product, prices it, stocks it and publishes it", async ({ page }) => {
   const name = `Sample test ${randomUUID().slice(0, 8)}`;
   await page.goto("/admin/products");
