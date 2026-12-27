@@ -60,10 +60,13 @@ export const SETTINGS = {
   'catering.startingPrice': define(true, z.number().positive(), 149),
   'catering.minGuests': define(true, guests, 10),
   'catering.maxGuests': define(true, guests, 200),
+  /** For lunch and dinner. */
   'catering.advanceNoticeHours': define(true, z.int().min(0), 48),
+  'catering.breakfastNoticeHours': define(true, z.int().min(0), 24),
   /** "Above 100 guests" in the brief. */
   'catering.customizationMinGuests': define(true, guests, 101),
-  /** Delivery windows. null: that meal is not offered. */
+  /** Delivery windows. null: that meal is not offered. Breakfast also needs a menu for it. */
+  'catering.breakfastWindow': define(true, window.nullable(), { start: '07:00', end: '09:00' }),
   'catering.lunchWindow': define(true, window.nullable(), null),
   'catering.dinnerWindow': define(true, window.nullable(), null),
   /** How far ahead the calendar goes. */

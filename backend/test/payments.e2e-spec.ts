@@ -81,7 +81,7 @@ async function placeOrder(): Promise<OrderResponse> {
   const cart = (await customer.put(`${V1}/cart/pincode`).send({ pincode: demoPincodes.local }).expect(200)).body as { total: string };
   const body = {
     idempotencyKey: randomUUID(),
-    contact: { name: 'Test Customer', phone: '9000000031', email: '' },
+    contact: { name: 'Test Customer', phone: '9000000031', email: 'test@example.com' },
     address: { addressLine: '1 Test Street', city: 'Hyderabad', pincode: demoPincodes.local },
     expectedTotal: cart.total,
     acceptedPolicy: true,
@@ -98,7 +98,7 @@ async function book(): Promise<BookingResponse> {
     eventDate: addDays(businessDay('Asia/Kolkata'), 10),
     slot: 'LUNCH',
     deliverySlot: '12:00-12:30',
-    contact: { name: 'Test Customer', phone: '9000000031', email: '' },
+    contact: { name: 'Test Customer', phone: '9000000031', email: 'test@example.com' },
     venue: { addressLine: '1 Test Street', city: 'Hyderabad', pincode: '500050' },
     needs: { lessSpice: false, jainFood: false },
     expectedTotal: '12000.00',

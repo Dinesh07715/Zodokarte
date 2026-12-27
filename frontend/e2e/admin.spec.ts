@@ -58,6 +58,17 @@ test("a new menu is seen by visitors at once, and gone at once when hidden", asy
     expect(res.status()).toBe(200);
     expect(await res.text()).toContain("<h1");
   }
+  // Only for breakfast: the booking form offers that meal alone, with its own slots and notice.
+  await page.getByLabel("Breakfast", { exact: true }).check();
+  await page.getByLabel("Lunch", { exact: true }).uncheck();
+  await page.getByLabel("Dinner", { exact: true }).uncheck();
+  await page.getByRole("button", { name: "Save details" }).click();
+  await expect(async () => expect(await (await page.request.get("/catering")).text()).toContain("For breakfast")).toPass({ timeout: 8000 });
+  await page.goto(address.replace("/catering/", "/catering/book?menu="));
+  await expect(page.getByRole("combobox", { name: "Meal" }).getByRole("option")).toHaveText(["Breakfast"]);
+  for (const time of ["7:00 am to 8:00 am", "8:00 am to 9:00 am"]) await expect(page.getByRole("radio", { name: time })).toBeVisible();
+  await expect(page.getByText("Please book breakfast at least 24 hours ahead.")).toBeVisible();
+  await page.goto(address.replace("/catering/", "/admin/menus/"));
   await page.getByRole("button", { name: "Hide menu" }).click();
   await expect(page.getByText("Hidden from customers.")).toBeVisible();
   await page.goto(address);

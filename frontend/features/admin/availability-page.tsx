@@ -20,7 +20,7 @@ export function AvailabilityPage() {
 }
 
 type Choice = { date: string; slot: Slot };
-const LETTERS: Record<Slot, string> = { LUNCH: "L", DINNER: "D" };
+const LETTERS: Record<Slot, string> = { BREAKFAST: "B", LUNCH: "L", DINNER: "D" };
 
 function Dates({ today }: { today: string }) {
   const isOwner = useSession().data?.user?.role !== "STAFF";
@@ -59,7 +59,7 @@ function Dates({ today }: { today: string }) {
               return <Day key={date} date={date} column={i === 0 ? ((new Date(first).getUTCDay() + 6) % 7) + 1 : undefined} isToday={date === today} rows={rows?.filter((row) => row.date === date) ?? []} isChosen={isOwner && editing.date === date} onPick={isOwner ? () => setEditing({ ...editing, date }) : undefined} />;
             })}
           </div>
-          <p className="mt-3 text-muted">L is lunch and D is dinner, with the number of bookings.</p>
+          <p className="mt-3 text-muted">B is breakfast, L is lunch and D is dinner, with the number of bookings.</p>
 
           <h2 className="mt-10 text-2xl text-green">In detail</h2>
           {query.isPending && <Loading />}
@@ -104,7 +104,7 @@ function Dates({ today }: { today: string }) {
 function Day({ date, column, isToday, rows, isChosen, onPick }: { date: string; column?: number; isToday: boolean; rows: Ledger[]; isChosen: boolean; onPick?: () => void }) {
   const isClosed = (row: Ledger) => row.isBlocked || row.isHoliday;
   const summary = rows.map((row) => `${SLOT_NAMES[row.slot].toLowerCase()} ${[row.bookedCount > 0 && `${row.bookedCount} booked`, isClosed(row) && (row.isHoliday ? "holiday" : "closed")].filter(Boolean).join(", ") || "own limits"}`);
-  const className = `flex min-h-16 w-full flex-col items-center rounded-md border p-1 text-center ${isChosen ? "border-2 border-green" : "border-line"} ${rows.length === 2 && rows.every(isClosed) ? "bg-sand" : "bg-white"} ${onPick ? "hover:border-green" : ""}`;
+  const className = `flex min-h-16 w-full flex-col items-center rounded-md border p-1 text-center ${isChosen ? "border-2 border-green" : "border-line"} ${rows.length > 1 && rows.every(isClosed) ? "bg-sand" : "bg-white"} ${onPick ? "hover:border-green" : ""}`;
   const content = (
     <>
       <span className="sr-only">
@@ -157,7 +157,8 @@ function RangeForm({ today }: { today: string }) {
         <TextField label="First day" type="date" required value={draft.from} onChange={(e) => change({ from: e.target.value, to: e.target.value > draft.to ? e.target.value : draft.to })} />
         <TextField label="Last day" type="date" required min={draft.from} value={draft.to} onChange={(e) => change({ to: e.target.value })} />
         <Select label="Meals" value={draft.meals} onChange={(e) => change({ meals: e.target.value })}>
-          <option value="BOTH">Lunch and dinner</option>
+          <option value="BOTH">All meals</option>
+          <option value="BREAKFAST">Only breakfast</option>
           <option value="LUNCH">Only lunch</option>
           <option value="DINNER">Only dinner</option>
         </Select>

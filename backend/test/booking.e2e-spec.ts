@@ -40,7 +40,7 @@ const request = (overrides: object = {}) => ({
   eventDate: DATE,
   slot: 'LUNCH',
   deliverySlot: '12:00-12:30',
-  contact: { name: 'Test Customer', phone: '9000000001', email: '' },
+  contact: { name: 'Test Customer', phone: '9000000001', email: 'test@example.com' },
   venue: { addressLine: '1 Test Street', city: 'Hyderabad', pincode: '500050' },
   needs: { lessSpice: true, jainFood: false },
   expectedTotal: '12000.00',
@@ -414,4 +414,32 @@ it('keeps the point on the map of a chosen address, and refuses half of one', as
   await book({ venue: { ...venue, longitude: undefined } }, 400);
   await book({ venue: { ...venue, latitude: 91 } }, 400);
   await book({ venue: { ...venue, latitude: '17.4' } }, 400);
+});
+
+describe('breakfast', () => {
+  const window = async () => (await t.agent().get('/api/v1/bookings/window').expect(200)).body as { deliverySlots: Record<string, string[]> };
+  const setMeals = (meals: ('BREAKFAST' | 'LUNCH' | 'DINNER')[]) => t.prisma.cateringMenu.update({ where: { slug: 'festive-veg-spread' }, data: { meals } });
+  const morning = { slot: 'BREAKFAST', deliverySlot: '07:00-08:00' };
+  afterAll(() => setMeals(['LUNCH', 'DINNER']));
+
+  it('is offered only once a menu is for it, and only with such a menu', async () => {
+    const guest = await t.signInCustomer('9000000077');
+    expect((await window()).deliverySlots.BREAKFAST).toEqual([]);
+    expect(refused(await book(morning, 422, guest))).toBe('MENU_NOT_FOR_MEAL');
+    await setMeals(['BREAKFAST']);
+    expect((await window()).deliverySlots.BREAKFAST).toEqual(['07:00-08:00', '08:00-09:00']);
+    expect(refused(await book({}, 422, guest))).toBe('MENU_NOT_FOR_MEAL');
+    expect(refused(await book({ ...morning, deliverySlot: '12:00-12:30' }, 422, guest))).toBe('DELIVERY_SLOT_INVALID');
+    const days = (await t.agent().get(`/api/v1/bookings/availability?from=${DATE}&days=1&guests=50`).expect(200)).body as DayResponse[];
+    expect(days[0]!.slots[0]).toEqual({ slot: 'BREAKFAST', status: 'AVAILABLE' });
+    expect(await book(morning, 201, guest)).toMatchObject({ slot: 'BREAKFAST', isBoxed: true, deliverySlot: { start: `${DATE}T01:30:00.000Z`, end: `${DATE}T02:30:00.000Z` } });
+  });
+});
+
+describe('who is booking', () => {
+  it('must give an email address, and food is boxed only above 10 guests', async () => {
+    const guest = await t.signInCustomer('9000000078');
+    for (const email of [undefined, '', 'nobody']) await book({ contact: { name: 'Test', phone: '9000000078', email } }, 400, guest);
+    expect(await book({ guestCount: 10, expectedTotal: '2400.00' }, 201, guest)).toMatchObject({ isBoxed: false, contact: { email: 'test@example.com' } });
+  });
 });

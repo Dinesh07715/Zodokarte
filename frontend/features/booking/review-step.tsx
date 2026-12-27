@@ -42,6 +42,7 @@ export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price,
     ["Meal", SLOT_NAMES[payload.slot]],
     ["Delivery slot", slotText(deliverySlot)],
     ["Guests", String(guestCount)],
+    ...(price.isBoxed ? [["Packing", "Food packed in boxes"]] : []),
     ["Deliver to", venueText(venue)],
     ...(venue.latitude !== undefined ? [["Map", "Your pin goes to the driver"]] : []),
     ["Contact", [contact.name, phoneNumber(contact.phone), contact.email].filter(Boolean).join(", ")],
@@ -82,7 +83,7 @@ export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price,
             <dt>Taxes</dt>
             <dd className="text-right">Included in the price</dd>
             <dt>Delivery</dt>
-            <dd className="text-right">Arranged after booking</dd>
+            <dd className="text-right">Included in the price</dd>
           </dl>
         </div>
       </section>

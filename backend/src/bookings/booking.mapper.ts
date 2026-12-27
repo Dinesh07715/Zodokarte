@@ -66,6 +66,7 @@ export function toBooking(booking: BookingRow): BookingResponse {
     schedule: toSchedule(booking),
     contact: { name: booking.contactName, phone: booking.contactPhone, email: booking.contactEmail ?? undefined },
     venue: { addressLine: booking.addressLine, landmark: booking.landmark ?? undefined, city: booking.city, state: booking.state ?? undefined, pincode: booking.pincode, placeId: booking.placeId ?? undefined, latitude: booking.latitude?.toNumber(), longitude: booking.longitude?.toNumber() },
+    isBoxed: booking.isBoxed,
     needs: {
       lessSpice: booking.lessSpice,
       jainFood: booking.jainFood,

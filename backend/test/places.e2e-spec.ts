@@ -66,7 +66,7 @@ it('prices delivery to the chosen place, and orders only to that place', async (
   expect(cart.delivery).toMatchObject({ placeId: 'near' });
 
   const address = { addressLine: 'Flat 2, Test Towers', city: 'Hyderabad', state: 'Telangana', pincode: demoPincodes.local, placeId: 'near', latitude: 17.495123, longitude: 78.325456 };
-  const order = (body: object) => guest.post(`${V1}/orders`).send({ idempotencyKey: randomUUID(), contact: { name: 'Test', phone: PHONE }, address, expectedTotal: cart.total, acceptedPolicy: true, ...body });
+  const order = (body: object) => guest.post(`${V1}/orders`).send({ idempotencyKey: randomUUID(), contact: { name: 'Test', phone: PHONE, email: 'test@example.com' }, address, expectedTotal: cart.total, acceptedPolicy: true, ...body });
   expect(code(await order({ address: { ...address, placeId: undefined } }).expect(409))).toBe('PINCODE_CHANGED');
   const placed = (await order({}).expect(201)).body as OrderResponse;
   expect(placed).toMatchObject({ distanceKm: 4, deliveryCharge: '48.00', address });

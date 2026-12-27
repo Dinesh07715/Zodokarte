@@ -48,7 +48,7 @@ interface Limits {
 }
 type Schema = ReturnType<typeof eventSchema>;
 type Input = z.input<Schema>;
-const drafts = draftStore<{ typed: Input; place?: Chosen }>("event", 2);
+const drafts = draftStore<{ typed: Input; place?: Chosen }>("event", 3);
 
 /** The API's shape of the same answers. */
 const toPayload = (v: z.output<Schema>) => ({
@@ -97,7 +97,8 @@ export function EventForm(props: EventFormProps) {
 
 function Fields({ rules, deliverySlots, menu, today, event, onAvailable, user, addresses }: EventFormProps & { user: { name: string | null; phone: string | null; email: string | null } | null; addresses: Address[] }) {
   const queryClient = useQueryClient();
-  const offered = SLOTS.filter((s) => deliverySlots[s].length > 0);
+  const offered = SLOTS.filter((s) => deliverySlots[s].length > 0 && (!menu || menu.meals.includes(s)));
+  const hours = rules.breakfastNoticeHours;
   const { minGuests, maxGuests } = menu ?? rules;
   const [draft] = useState(drafts.read);
   const usual = draft || event ? undefined : addresses.find((a) => a.isDefault);
@@ -105,7 +106,7 @@ function Fields({ rules, deliverySlots, menu, today, event, onAvailable, user, a
     resolver: zodResolver(eventSchema({ minGuests, maxGuests }, deliverySlots)) as never,
     defaultValues: draft?.typed ?? event?.typed ?? {
       guests: "",
-      slot: offered[0] ?? "LUNCH",
+      slot: offered.includes("LUNCH") ? "LUNCH" : (offered[0] ?? "LUNCH"),
       date: "",
       deliverySlot: null,
       name: user?.name ?? "",
@@ -124,6 +125,14 @@ function Fields({ rules, deliverySlots, menu, today, event, onAvailable, user, a
   });
   const { errors, isSubmitted } = formState;
   const [guestText, slot, date, pincode] = useWatch({ control, name: ["guests", "slot", "date", "pincode"] });
+  // The menu may have been changed since to one for other meals.
+  const isServed = offered.includes(slot);
+  useEffect(() => {
+    if (isServed || !offered[0]) return;
+    setValue("slot", offered[0]);
+    setValue("date", "");
+    setValue("deliverySlot", null);
+  });
   const guests = /^\d+$/.test(guestText.trim()) ? Number(guestText) : 0;
   const guestsAreValid = guests >= minGuests && guests <= maxGuests;
 
@@ -200,6 +209,8 @@ function Fields({ rules, deliverySlots, menu, today, event, onAvailable, user, a
             ))}
           </Select>
         </div>
+        {slot === "BREAKFAST" && <p>Please book breakfast at least {hours} hours ahead.</p>}
+        {offered.length === 0 && <p className="font-medium text-terracotta">This menu cannot be booked online at the moment. Please choose another, or contact us.</p>}
         {guestsAreValid ? (
           <Calendar
             today={today}
@@ -254,7 +265,7 @@ function Fields({ rules, deliverySlots, menu, today, event, onAvailable, user, a
         <legend className="mb-3 font-display text-2xl text-green">Contact person</legend>
         <TextField label="Name" autoComplete="name" error={errors.name?.message} {...register("name")} />
         <TextField label="Mobile number" hint="For calls and messages about this booking." type="tel" autoComplete="tel-national" error={errors.phone?.message} {...register("phone")} />
-        <TextField label="Email (optional)" type="email" autoComplete="email" error={errors.email?.message} {...register("email")} />
+        <TextField label="Email" hint="For the confirmation, updates and your invoice." type="email" autoComplete="email" error={errors.email?.message} {...register("email")} />
       </fieldset>
       <fieldset>
         <legend className="mb-3 font-display text-2xl text-green">Food needs</legend>

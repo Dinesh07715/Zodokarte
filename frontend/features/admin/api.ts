@@ -37,6 +37,7 @@ export const adminMenu = menuSummary.extend({
   description: z.string().nullable(),
   categoryId: z.string().nullable(),
   minGuests: z.number(),
+  meals: z.array(z.enum(SLOTS)).default(["LUNCH", "DINNER"]),
   maxGuests: z.number().nullable(),
   sortOrder: z.number(),
   imageUrl: z.string().nullable(),

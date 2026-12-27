@@ -38,7 +38,7 @@ Snack ordering has its own switch in `/admin/settings`, which lists whatever is 
 | The 12 real snacks: names, descriptions, ingredients, packs, prices, stock and how each is packed | Admin, Products | 12 unpublished placeholders. At least one product must be published |
 | Delivery charge and minimum order for each distance band (0 is a valid answer) | Admin, Delivery | Pending. A band without both takes no orders |
 | Cancellation policy for snack orders | Admin, Settings | Pending |
-| Road distances | Either PIN codes entered under Admin, Delivery, or a Google Maps key (`MAPS_PROVIDER`, `GOOGLE_MAPS_API_KEY`) with the kitchen location under Admin, Settings | Pending |
+| Road distances | Either PIN codes entered under Admin, Delivery, or a Geoapify or Google key (`MAPS_PROVIDER`, `GEOAPIFY_API_KEY` or `GOOGLE_MAPS_API_KEY`) with the kitchen location under Admin, Settings | Pending |
 | A way for customers to sign in | As for booking, above | Pending |
 
 Optional: free delivery from an order value, an extra charge per km, and photographs. Products without a photograph are shown without one.

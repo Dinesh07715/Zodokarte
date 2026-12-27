@@ -39,6 +39,7 @@ export interface Ledger {
 
 /** When catering is delivered, on the kitchen's clock. Customers choose one of these; no other time is accepted. */
 export const DELIVERY_SLOTS = {
+  BREAKFAST: ['07:00-08:00', '08:00-09:00'],
   LUNCH: ['11:30-12:00', '12:00-12:30', '12:30-13:00'],
   DINNER: ['18:00-19:00', '19:00-20:00'],
 } as const satisfies Record<MealSlot, readonly string[]>;
@@ -46,7 +47,14 @@ export type DeliverySlot = (typeof DELIVERY_SLOTS)[MealSlot][number];
 export const ALL_DELIVERY_SLOTS: readonly DeliverySlot[] = Object.values(DELIVERY_SLOTS).flat();
 
 const ends = (slot: DeliverySlot) => slot.split('-') as [start: string, end: string];
-const mealWindow = (settings: AllSettings, meal: MealSlot) => settings[meal === 'LUNCH' ? 'catering.lunchWindow' : 'catering.dinnerWindow'];
+export const MEAL_NAMES: Record<MealSlot, string> = { BREAKFAST: 'breakfast', LUNCH: 'lunch', DINNER: 'dinner' };
+const WINDOWS = { BREAKFAST: 'catering.breakfastWindow', LUNCH: 'catering.lunchWindow', DINNER: 'catering.dinnerWindow' } as const satisfies Record<MealSlot, keyof AllSettings>;
+const mealWindow = (settings: AllSettings, meal: MealSlot) => settings[WINDOWS[meal]];
+const noticeHours = (settings: AllSettings, meal: MealSlot) => settings[meal === 'BREAKFAST' ? 'catering.breakfastNoticeHours' : 'catering.advanceNoticeHours'];
+
+/** For more guests than this, the food comes packed in boxes. */
+export const BOXED_ABOVE_GUESTS = 10;
+export const isBoxed = (guests: number) => guests > BOXED_ABOVE_GUESTS;
 
 /** The slots of a meal that lie inside the delivery times the owner has set. None: the meal is not offered. */
 export function deliverySlots(settings: AllSettings, meal: MealSlot): DeliverySlot[] {
@@ -66,7 +74,7 @@ export function deliveryTimes(settings: AllSettings, day: string, meal: MealSlot
 export function timeStatus(settings: AllSettings, day: string, slot: MealSlot, now: Date): SlotStatus {
   const window = mealWindow(settings, slot);
   if (!window || deliverySlots(settings, slot).length === 0) return 'NOT_OFFERED';
-  if (businessInstant(settings['business.timezone'], day, window.start).getTime() - now.getTime() < settings['catering.advanceNoticeHours'] * 3_600_000) return 'TOO_SOON';
+  if (businessInstant(settings['business.timezone'], day, window.start).getTime() - now.getTime() < noticeHours(settings, slot) * 3_600_000) return 'TOO_SOON';
   if (day > addDays(businessDay(settings['business.timezone'], now), settings['catering.bookingHorizonDays'])) return 'TOO_FAR';
   return 'AVAILABLE';
 }

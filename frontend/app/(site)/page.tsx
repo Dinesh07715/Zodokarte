@@ -133,7 +133,7 @@ function Hero({ settings, menu }: { settings: Settings; menu?: Menu }) {
 
 function HowItWorks({ settings: { noticeHours, customizationMinGuests } }: { settings: Settings }) {
   const steps = [
-    ["Select Event Date", `Choose lunch or dinner, at least ${noticeHours} hours ahead. We take only a few events a day.`],
+    ["Select Event Date", `Choose the meal and the day, at least ${noticeHours} hours ahead. We take only a few events a day.`],
     ["Choose Your Menu", `Pick a set menu. With more than ${customizationMinGuests - 1} guests, you can change its dishes.`],
     ["Confirm and Pay", "Check your order, choose when it is delivered, and pay the full amount."],
   ];

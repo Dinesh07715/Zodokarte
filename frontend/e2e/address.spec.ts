@@ -96,6 +96,7 @@ test("a suggestion at checkout moves the delivery there and changes the price", 
   await expect(bill).not.toHaveText(before);
   await page.getByLabel("House or flat number").fill("7");
   await page.getByLabel("Name").fill("Browser Test");
+  await page.getByLabel("Email").fill("test@example.com");
   await page.getByLabel("I accept the cancellation policy").check();
   await expectAccessible(page);
   await page.getByRole("button", { name: "Review your order" }).click();
@@ -195,6 +196,7 @@ test.describe("suggestions from Geoapify, in the address field itself", () => {
     expect(searches).toHaveLength(before);
     await page.getByLabel("Name").fill("Browser Test");
     await page.getByLabel("Mobile number").fill(newPhone());
+    await page.getByLabel("Email").fill("test@example.com");
     await continueBooking(page);
     await enterCode(page, newPhone());
     await page.getByLabel("I accept the cancellation policy").check();
@@ -226,6 +228,7 @@ test.describe("suggestions from Geoapify, in the address field itself", () => {
     const phone = newPhone();
     await page.getByLabel("Name").fill("Browser Test");
     await page.getByLabel("Mobile number").fill(phone);
+    await page.getByLabel("Email").fill("test@example.com");
     await page.getByLabel("I accept the cancellation policy").check();
     await signInToOrder(page, phone);
     const [sent] = await Promise.all([page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/v1/orders")), page.getByRole("button", { name: /^Place order for/ }).click()]);
@@ -477,6 +480,7 @@ test.describe("suggestions from Geoapify, in the address field itself", () => {
     await expect(address(page)).toHaveValue("9, Pin Street, Pin Nagar");
     await page.getByLabel("Name").fill("Browser Test");
     await page.getByLabel("Mobile number").fill(newPhone());
+    await page.getByLabel("Email").fill("test@example.com");
     await continueBooking(page);
     await enterCode(page, newPhone());
     await page.getByRole("button", { name: "Change event details" }).click();

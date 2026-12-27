@@ -5,7 +5,13 @@ import { IsCoordinate, IsIndianMobile, IsPincode, IsPlaceId, OptionalText, Text 
 export class ContactDto {
   @ApiProperty() @Text() @IsNotEmpty() @MaxLength(100) name!: string;
   @ApiProperty() @IsIndianMobile() phone!: string;
-  @ApiPropertyOptional() @OptionalText() @IsOptional() @IsEmail() @MaxLength(254) email?: string;
+  @ApiProperty({ description: 'Gets the confirmation, every update and the invoice' }) @Text() @IsEmail({}, { message: 'Please enter your email address.' }) @MaxLength(254) email!: string;
+}
+
+export class ContactResponse {
+  @ApiProperty() name!: string;
+  @ApiProperty() phone!: string;
+  @ApiPropertyOptional({ description: 'Missing on older bookings and orders, which did not have to give one' }) email?: string;
 }
 
 export class VenueDto {

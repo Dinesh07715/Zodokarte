@@ -22,14 +22,14 @@ export function BookingEntry({ menus, rules, whatsapp }: { menus: BookableMenu[]
   if (isOpen) return <BookingWizard menus={menus} rules={rules} deliverySlots={data.deliverySlots} today={data.today} initialMenu={initialMenu} />;
 
   const menuName = menus.find((m) => m.slug === initialMenu)?.name;
-  const details = [`Menu: ${menuName ?? ""}`, "Date:", "Lunch or dinner:", "Guests:", "Address:", "Notes:"].join("\n");
+  const details = [`Menu: ${menuName ?? ""}`, "Date:", "Meal:", "Guests:", "Address:", "Notes:"].join("\n");
   return (
     <div className="text-lg">
       <p className="mb-4">
         {data ? "Online booking is not open yet." : "Online booking cannot be reached right now."} Tell us these details, and we will tell you whether your date is free.
       </p>
       <ul className="mb-8 list-disc space-y-2 pl-5 marker:text-terracotta">
-        <li>Event date, and lunch or dinner</li>
+        <li>Event date and meal</li>
         <li>
           Number of guests ({rules.minGuests} to {rules.maxGuests})
         </li>

@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { Loading } from "@/components/form";
 import { PageHeader } from "@/components/section";
 import { BookingEntry } from "@/features/booking/booking-entry";
-import { byCourse, getMenus } from "@/features/catering/api";
+import { byCourse, getMenus, noticeText } from "@/features/catering/api";
 import { ContactButtons } from "@/features/contact/contact-buttons";
 import { getSettings } from "@/features/settings/api";
 import { pageMetadata, UNLISTED } from "@/lib/metadata";
@@ -15,12 +15,12 @@ export default async function BookPage() {
   return (
     <>
       <PageHeader title="Book an event">
-        <p>Please book at least {settings.noticeHours} hours ahead. Your booking is final once we confirm it.</p>
+        <p>Please book at least {noticeText(menus, settings)}. Your booking is final once we confirm it.</p>
       </PageHeader>
       <div className="container-page pb-20">
         <Suspense fallback={<Loading />}>
           <BookingEntry
-            menus={menus.map(({ slug, name, description, image, pricePerPerson, minGuests, maxGuests, dishes }) => ({
+            menus={menus.map(({ slug, name, description, image, pricePerPerson, minGuests, maxGuests, meals, dishes }) => ({
               slug,
               name,
               description,
@@ -28,9 +28,10 @@ export default async function BookPage() {
               pricePerPerson,
               minGuests: Math.max(minGuests, settings.minGuests),
               maxGuests,
+              meals,
               courses: byCourse(dishes).map((course) => ({ name: course.name, dishes: course.dishes.map((d) => (d.rotatesDaily ? `${d.name} (changes daily)` : d.name)) })),
             }))}
-            rules={{ minGuests: settings.minGuests, maxGuests: settings.maxGuests, noticeHours: settings.noticeHours, policy: settings.cancellationPolicy }}
+            rules={{ minGuests: settings.minGuests, maxGuests: settings.maxGuests, breakfastNoticeHours: settings.breakfastNoticeHours, policy: settings.cancellationPolicy }}
             whatsapp={settings.whatsapp}
           />
         </Suspense>

@@ -3,7 +3,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize, ArrayUnique, Equals, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
-import { ContactDto, VenueDto } from '../common/contact.dto.js';
+import { ContactDto, ContactResponse, VenueDto } from '../common/contact.dto.js';
 import { IsDay, IsPincode, IsPlaceId, OptionalText } from '../common/validators.js';
 import { ALL_DELIVERY_SLOTS, DELIVERY_SLOTS, type DeliverySlot } from './booking-rules.js';
 import { BookingStatus, ChargeType, CustomizationType, MealSlot } from '../generated/prisma/client.js';
@@ -107,6 +107,7 @@ export class PriceResponse {
 export class QuoteResponse extends PriceResponse {
   @ApiProperty() balanceAmount!: string;
   @ApiProperty({ type: [String], description: 'What is served, after the changes' }) dishes!: string[];
+  @ApiProperty({ description: 'So many guests get their food in boxes' }) isBoxed!: boolean;
 }
 
 export class TimelineEntryResponse {
@@ -145,7 +146,8 @@ export class BookingResponse extends BookingSummaryResponse {
   @ApiProperty() startsAt!: string;
   @ApiProperty() endsAt!: string;
   @ApiProperty({ type: ScheduleResponse, nullable: true, description: 'Instants. Older bookings only: these times are no longer asked' }) schedule!: ScheduleResponse | null;
-  @ApiProperty({ type: ContactDto }) contact!: ContactDto;
+  @ApiProperty({ type: ContactResponse }) contact!: ContactResponse;
+  @ApiProperty({ description: 'The food comes packed in boxes' }) isBoxed!: boolean;
   @ApiProperty({ type: VenueDto }) venue!: VenueDto;
   @ApiProperty({ type: NeedsResponse }) needs!: NeedsResponse;
   @ApiProperty({ type: [BookedCourseResponse] }) courses!: BookedCourseResponse[];

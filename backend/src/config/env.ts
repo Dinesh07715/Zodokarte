@@ -63,9 +63,11 @@ const envSchema = z
     EMAIL_FROM: optional,
     /** For links in messages. Defaults to the first of CORS_ORIGINS. */
     WEBSITE_URL: z.preprocess((v) => (v === '' ? undefined : v), z.string().refine(isOrigin, 'must be an origin such as https://example.com').optional()),
-    /** google: road distances from the Routes API. none: only those the owner enters. */
-    MAPS_PROVIDER: z.enum(['google', 'none']).default('none'),
+    /** google or geoapify: road distances from that provider. none: only those the owner enters. */
+    MAPS_PROVIDER: z.enum(['google', 'geoapify', 'none']).default('none'),
     GOOGLE_MAPS_API_KEY: optional,
+    /** Not the website's key, which only works from the website. */
+    GEOAPIFY_API_KEY: optional,
     /** All three or none. Without them, photographs are added by pasting their Cloudinary address. */
     CLOUDINARY_CLOUD_NAME: optional,
     CLOUDINARY_API_KEY: optional,
@@ -113,6 +115,9 @@ const envSchema = z
     }
     if (env.MAPS_PROVIDER === 'google' && !env.GOOGLE_MAPS_API_KEY) {
       ctx.addIssue({ code: 'custom', path: ['GOOGLE_MAPS_API_KEY'], message: 'required when MAPS_PROVIDER=google' });
+    }
+    if (env.MAPS_PROVIDER === 'geoapify' && !env.GEOAPIFY_API_KEY) {
+      ctx.addIssue({ code: 'custom', path: ['GEOAPIFY_API_KEY'], message: 'required when MAPS_PROVIDER=geoapify' });
     }
     const cloudinary = ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'] as const;
     if (cloudinary.some((key) => env[key])) {

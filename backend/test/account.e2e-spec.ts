@@ -107,7 +107,7 @@ describe('with an earlier order', () => {
     await customer.post(`${V1}/cart/items`).send({ variantId: packs.dry, quantity: 2 }).expect(200);
     await customer.post(`${V1}/cart/items`).send({ variantId: packs.fresh, quantity: 1 }).expect(200);
     const { total } = (await customer.put(`${V1}/cart/pincode`).send({ pincode: demoPincodes.local }).expect(200)).body as CartResponse;
-    const body = { idempotencyKey: randomUUID(), contact: { name: 'Test Customer', phone: PHONE }, address: { addressLine: '1 Test Street', city: 'Hyderabad', pincode: demoPincodes.local }, expectedTotal: total, acceptedPolicy: true };
+    const body = { idempotencyKey: randomUUID(), contact: { name: 'Test Customer', phone: PHONE, email: 'test@example.com' }, address: { addressLine: '1 Test Street', city: 'Hyderabad', pincode: demoPincodes.local }, expectedTotal: total, acceptedPolicy: true };
     order = (await customer.post(`${V1}/orders`).send(body).expect(201)).body as OrderResponse;
   });
 

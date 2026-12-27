@@ -22,6 +22,7 @@ async function chooseDate(page: Page, first: boolean): Promise<string> {
 async function fillAddress(page: Page, phone?: string) {
   await page.getByLabel("Name").fill("Browser Test");
   if (phone) await page.getByLabel("Mobile number").fill(phone);
+  await page.getByLabel("Email").fill("test@example.com");
   await page.getByLabel("Address", { exact: true }).fill("1 Test Street");
   await page.getByLabel("PIN code").fill("500050");
 }
@@ -40,7 +41,7 @@ test("a customer books a customised menu, and staff confirm it", async ({ page, 
   await page.getByLabel("Number of guests").fill("5");
   await expect(page.getByText(/Enter a number from \d+ to 200\./)).toBeVisible();
   await continueBooking(page);
-  for (const problem of ["Choose a date.", "Choose a delivery slot.", "Enter the address for delivery.", "Enter a 6-digit PIN code.", "Enter your name.", "Enter a 10-digit Indian mobile number."]) await expect(page.getByText(problem)).toBeVisible();
+  for (const problem of ["Choose a date.", "Choose a delivery slot.", "Enter the address for delivery.", "Enter a 6-digit PIN code.", "Enter your name.", "Enter a 10-digit Indian mobile number.", "Enter your email address."]) await expect(page.getByText(problem)).toBeVisible();
   await expectAccessible(page);
   for (const gone of ["Event type", "Event starts at", "Food should arrive at", "Food is served at", /^Setting up/, /^Floor/, "Is there a lift?", /^Parking/]) await expect(page.getByLabel(gone)).toHaveCount(0);
   await page.getByLabel("Number of guests").fill("120");
@@ -80,7 +81,7 @@ test("a customer books a customised menu, and staff confirm it", async ({ page, 
   await page.getByRole("button", { name: "Continue" }).click();
 
   const summary = page.getByRole("region", { name: "Order summary" });
-  for (const text of ["Lunch", "11:30 am to 12:00 pm", dayName, "1 Test Street, Hyderabad 500050", "Less spice", "Guthuvankaya Curry", "₹38,100", "Included in the price"]) await expect(summary.getByText(text, { exact: true }).first()).toBeVisible();
+  for (const text of ["Food packed in boxes", "Lunch", "11:30 am to 12:00 pm", dayName, "1 Test Street, Hyderabad 500050", "Less spice", "Guthuvankaya Curry", "₹38,100", "Included in the price"]) await expect(summary.getByText(text, { exact: true }).first()).toBeVisible();
   await expect(summary.getByText(/Advance|Balance/)).toHaveCount(0);
   await expect(page.getByText("you pay the full amount of ₹38,100 on this website")).toBeVisible();
   await expectAccessible(page);

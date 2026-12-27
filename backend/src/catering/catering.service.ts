@@ -130,6 +130,7 @@ const toMenu = (menu: MenuRow, businessMaxGuests: number): MenuResponse => ({
   description: menu.description,
   pricePerPerson: money(menu.pricePerPerson),
   minGuests: menu.minGuests,
+  meals: menu.meals,
   maxGuests: menu.maxGuests ?? businessMaxGuests,
   image: image(menu.coverImageUrl, menu.coverImageAlt ?? menu.name),
   dishes: menu.items.map((item) => toDish(item.dish)),

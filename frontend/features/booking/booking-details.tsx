@@ -47,6 +47,7 @@ export function BookingDetails({ booking }: { booking: Booking }) {
             )}
           </dl>
         )}
+        {booking.isBoxed && <p className="mt-1">Food packed in boxes</p>}
         <address className="mt-3 not-italic">{venueText(venue)}</address>
         <p className="mt-3">
           {contact.name}, {phoneNumber(contact.phone)}
@@ -72,7 +73,7 @@ export function BookingDetails({ booking }: { booking: Booking }) {
       </Block>
       <Block title="Price">
         <PriceSummary price={booking.price} guestCount={booking.guestCount} />
-        <p className="mt-3 text-muted">Taxes are included in the price. Delivery is arranged after booking.</p>
+        <p className="mt-3 text-muted">{deliverySlot ? "Taxes and delivery are included in the price." : "Taxes are included in the price. Delivery is arranged after booking."}</p>
         <p className="mt-3">
           Paid so far: {rupees(booking.amountPaid)}. Left to pay: {rupees(booking.balanceAmount)}.
         </p>
