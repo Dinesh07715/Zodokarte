@@ -80,12 +80,18 @@ export function BookingWizard({ menus, rules, deliverySlots, today, initialMenu 
   };
   // "Book Now" on another menu, while this page was kept alive behind the one with the menus.
   const [lastMenu, setLastMenu] = useState(initialMenu);
+  /** A booking was made here, and the next one has not begun. */
+  const [isAfresh, setIsAfresh] = useState(false);
   if (initialMenu !== lastMenu) {
     setLastMenu(initialMenu);
     if (isOffered(initialMenu) && initialMenu !== menuSlug) {
       chooseMenu(initialMenu!);
       setIsPicking(false);
       setStep(Math.min(step, 1));
+    } else if (!isOffered(initialMenu) && isAfresh) {
+      // The menu of the booking made before is not theirs for the next one.
+      setMenuSlug(null);
+      setIsPicking(true);
     }
   }
 
@@ -162,8 +168,11 @@ export function BookingWizard({ menus, rules, deliverySlots, today, initialMenu 
       setSwaps({});
       setAddonIds([]);
       setStep(0);
+      setMenuSlug(initialMenu);
+      setIsPicking(initialMenu === null);
+      setIsAfresh(true);
     };
-  }, [isSuccess, reset]);
+  }, [isSuccess, reset, initialMenu]);
   const isEventProblem = submit.error instanceof RequestError && (submit.error.code.startsWith("SLOT_") || EVENT_PROBLEMS.includes(submit.error.code));
   const goTo = (next: number) => {
     submit.reset();
@@ -182,6 +191,7 @@ export function BookingWizard({ menus, rules, deliverySlots, today, initialMenu 
     // If the dishes cannot be read now, the review says so.
     const dishes = isChosen ? await queryClient.ensureQueryData(customizing).catch(() => undefined) : undefined;
     setEvent(checked);
+    setIsAfresh(false);
     if (!isChosen) setIsPicking(true);
     goTo(isChosen && !canChangeDishes(dishes, guestCount) ? 2 : 1);
   };

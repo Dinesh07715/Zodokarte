@@ -94,6 +94,8 @@ test("a customer orders snacks, and staff deliver them", async ({ page, browser 
   await expect(page.getByText("You pay the full amount of ₹460 on the next page.")).toBeVisible();
   await expectAccessible(page);
   await page.getByRole("button", { name: "Change delivery details" }).click();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Delivery details" })).toBeVisible();
   await expect(page.getByLabel("Address", { exact: true })).toHaveValue("1 Test Street");
   await page.getByRole("button", { name: "Review your order" }).click();
   await expect(cartLink(page, "2 packs")).toBeVisible();

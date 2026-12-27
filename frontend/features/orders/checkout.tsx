@@ -187,6 +187,9 @@ function CheckoutForm({ cart, user, policy, addresses }: CheckoutFormProps) {
   const goTo = (review: boolean) => {
     placing.reset();
     setIsReviewing(review);
+    // Loading the page again must not skip the form they went back to.
+    const kept = drafts.read();
+    if (kept) drafts.save({ ...kept, isReviewing: review });
     // Takes keyboard and screen reader users to the new step.
     requestAnimationFrame(() => heading.current?.focus());
   };

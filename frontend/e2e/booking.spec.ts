@@ -209,6 +209,14 @@ test("a menu chosen on the homepage stays chosen, and the slots follow the meal"
   await expect(page.getByRole("heading", { name: "We have your request" })).toBeVisible();
   await page.getByRole("button", { name: "Cancel request" }).click();
   await page.getByRole("button", { name: "Yes, cancel it" }).click();
+  // The next booking starts without the menu of this one, unless they choose it again.
+  await page.goBack();
+  await expect(page.getByRole("region", { name: "Festive Veg Spread" })).toBeVisible();
+  await page.getByRole("contentinfo").getByRole("link", { name: "Catering" }).click();
+  await page.getByRole("banner").getByRole("link", { name: /^Book/ }).click();
+  await expect(page).toHaveURL(/\/catering\/book$/);
+  await expect(page.getByRole("heading", { name: "Event details" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Festive Veg Spread" }).filter({ visible: true })).toHaveCount(0);
 });
 
 test("another menu can be chosen on purpose, and a reload keeps it", async ({ page, isMobile }) => {
