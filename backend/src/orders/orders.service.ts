@@ -32,8 +32,6 @@ interface StatusChange {
 /** What the customer hears about. Payments have a message of their own. */
 const MESSAGES: Partial<Record<OrderStatus, NotificationEvent>> = {
   ACCEPTED: 'order.accepted',
-  PREPARING: 'order.preparing',
-  READY_FOR_DISPATCH: 'order.ready',
   OUT_FOR_DELIVERY: 'order.dispatched',
   DELIVERED: 'order.delivered',
   CANCELLED: 'order.cancelled',

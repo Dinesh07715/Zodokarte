@@ -33,7 +33,7 @@ const id = () => t.prisma.user.findFirstOrThrow({ where: { phone: '+919000000051
 async function book(): Promise<string> {
   const body = {
     idempotencyKey: randomUUID(), menuSlug: 'festive-veg-spread', guestCount: 50, swapOptionIds: [], addonIds: [],
-    eventDate: addDays(today, 10), slot: 'LUNCH', deliverySlot: '12:00-12:30', contact: { name: 'Asha', phone: '9000000051', email: 'test@example.com' },
+    eventDate: addDays(today, 10), slot: 'LUNCH', deliverySlot: '12:00-12:30', contact: { name: 'Asha', phone: '9000000051' },
     venue: { addressLine: '1 Test Street', city: 'Hyderabad', pincode: '500050' },
     needs: { lessSpice: false, jainFood: false }, expectedTotal: '12000.00', acceptedPolicy: true,
   };
@@ -43,7 +43,7 @@ async function order(): Promise<string> {
   const { id: variantId } = await t.prisma.productVariant.findUniqueOrThrow({ where: { sku: 'sample-dry-mixture-250 g' } });
   await customer.post(`${V1}/cart/items`).send({ variantId, quantity: 2 }).expect(200);
   const { total } = (await customer.put(`${V1}/cart/pincode`).send({ pincode: demoPincodes.local }).expect(200)).body as { total: string };
-  const body = { idempotencyKey: randomUUID(), contact: { name: 'Asha', phone: '9000000051', email: 'test@example.com' }, address: { addressLine: '1 Test Street', city: 'Hyderabad', pincode: demoPincodes.local }, expectedTotal: total, acceptedPolicy: true };
+  const body = { idempotencyKey: randomUUID(), contact: { name: 'Asha', phone: '9000000051' }, address: { addressLine: '1 Test Street', city: 'Hyderabad', pincode: demoPincodes.local }, expectedTotal: total, acceptedPolicy: true };
   return ((await customer.post(`${V1}/orders`).send(body).expect(201)).body as { orderNumber: string }).orderNumber;
 }
 const pay = (reference: string, amount: string) => staff.post(`${V1}/admin/payments`).send({ id: randomUUID(), reference, amount, method: 'cash' }).expect(200);
@@ -234,7 +234,7 @@ describe('orders', () => {
     const number = await order();
     const details = { name: 'Asha R', phone: '9000000052', addressLine: '2 Other Street', landmark: 'Near the temple', instructions: 'Ring twice' };
     const save = () => staff.put(`${V1}/admin/orders/${number}/delivery`).send(details);
-    expect((await save().expect(200)).body).toMatchObject({ canEditDelivery: true, contact: { name: 'Asha R', phone: '+919000000052', email: 'test@example.com' }, address: { addressLine: '2 Other Street', pincode: demoPincodes.local }, instructions: 'Ring twice' });
+    expect((await save().expect(200)).body).toMatchObject({ canEditDelivery: true, contact: { name: 'Asha R', phone: '+919000000052' }, address: { addressLine: '2 Other Street', pincode: demoPincodes.local }, instructions: 'Ring twice' });
     await staff.put(`${V1}/admin/orders/${number}/delivery`).send({ ...details, pincode: '530001' }).expect(400);
     await staff.patch(`${V1}/admin/orders/${number}/status`).send({ status: 'CANCELLED', note: 'Test' }).expect(200);
     expect(code(await save().expect(409))).toBe('ORDER_LEFT');

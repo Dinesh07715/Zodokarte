@@ -4,7 +4,7 @@ import { IsBoolean, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max
 import { CurrentUser, Roles, type AuthUser } from '../auth/access.js';
 import { money } from '../common/response.js';
 import { IsMoney, OptionalText, Text } from '../common/validators.js';
-import { ChargeType, MealSlot } from '../generated/prisma/client.js';
+import { ChargeType } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AdminMenusService } from './admin-menus.service.js';
 import { AuditService } from './audit.service.js';
@@ -61,7 +61,6 @@ class AdminMenuResponse extends AdminMenuSummaryResponse {
   @ApiProperty({ type: String, nullable: true }) description!: string | null;
   @ApiProperty({ type: String, nullable: true }) categoryId!: string | null;
   @ApiProperty() minGuests!: number;
-  @ApiProperty({ enum: MealSlot, isArray: true }) meals!: MealSlot[];
   @ApiProperty({ type: Number, nullable: true }) maxGuests!: number | null;
   @ApiProperty() sortOrder!: number;
   @ApiProperty({ type: String, nullable: true }) imageUrl!: string | null;
@@ -128,7 +127,6 @@ export class AdminMenusController {
       name: menu.name,
       description: menu.description,
       categoryId: menu.categoryId,
-      meals: menu.meals,
       pricePerPerson: money(menu.pricePerPerson),
       minGuests: menu.minGuests,
       maxGuests: menu.maxGuests,

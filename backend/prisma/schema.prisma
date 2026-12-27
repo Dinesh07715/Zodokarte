@@ -214,29 +214,27 @@ model Dish {
 }
 
 model CateringMenu {
-  id                     String     @id @default(uuid(7)) @db.Uuid
-  slug                   String     @unique
+  id                     String    @id @default(uuid(7)) @db.Uuid
+  slug                   String    @unique
   name                   String
   description            String?
-  categoryId             String?    @map("category_id") @db.Uuid
-  pricePerPerson         Decimal    @map("price_per_person") @db.Decimal(10, 2)
-  minGuests              Int        @map("min_guests")
+  categoryId             String?   @map("category_id") @db.Uuid
+  pricePerPerson         Decimal   @map("price_per_person") @db.Decimal(10, 2)
+  minGuests              Int       @map("min_guests")
   /// null: the business-wide guest limit applies.
-  maxGuests              Int?       @map("max_guests")
-  /// When it can be booked for.
-  meals                  MealSlot[] @default([LUNCH, DINNER])
-  coverImageUrl          String?    @map("cover_image_url")
-  coverImagePublicId     String?    @map("cover_image_public_id")
-  coverImageAlt          String?    @map("cover_image_alt")
-  isActive               Boolean    @default(true) @map("is_active")
-  isFeatured             Boolean    @default(false) @map("is_featured")
-  isCustomizable         Boolean    @default(false) @map("is_customizable")
+  maxGuests              Int?      @map("max_guests")
+  coverImageUrl          String?   @map("cover_image_url")
+  coverImagePublicId     String?   @map("cover_image_public_id")
+  coverImageAlt          String?   @map("cover_image_alt")
+  isActive               Boolean   @default(true) @map("is_active")
+  isFeatured             Boolean   @default(false) @map("is_featured")
+  isCustomizable         Boolean   @default(false) @map("is_customizable")
   /// null: the business-wide customisation threshold applies.
-  customizationMinGuests Int?       @map("customization_min_guests")
-  sortOrder              Int        @default(0) @map("sort_order")
-  createdAt              DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt              DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
-  deletedAt              DateTime?  @map("deleted_at") @db.Timestamptz(3)
+  customizationMinGuests Int?      @map("customization_min_guests")
+  sortOrder              Int       @default(0) @map("sort_order")
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt              DateTime? @map("deleted_at") @db.Timestamptz(3)
 
   category MenuCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   items    MenuItem[]
@@ -342,7 +340,6 @@ model DailyMenuItem {
 // ───────────────────────────── Bookings ─────────────────────────────
 
 enum MealSlot {
-  BREAKFAST
   LUNCH
   DINNER
 }
@@ -427,8 +424,6 @@ model Booking {
   latitude     Decimal? @db.Decimal(9, 6)
   longitude    Decimal? @db.Decimal(9, 6)
 
-  /// The food comes packed in boxes: see BOXED_ABOVE_GUESTS.
-  isBoxed             Boolean  @default(false) @map("is_boxed")
   lessSpice           Boolean  @default(false) @map("less_spice")
   jainFood            Boolean  @default(false) @map("jain_food")
   hasLiftAccess       Boolean? @map("has_lift_access")

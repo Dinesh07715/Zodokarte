@@ -9,16 +9,12 @@ import { SettingsService } from '../settings/settings.service.js';
 const REMEMBER_MS = 60 * 60 * 1000;
 const REMEMBER_AT_MOST = 5000;
 
-type Point = { latitude: number; longitude: number };
 type Target = { placeId: string } | { pincode: string };
 
 const routesResponse = z.object({
   routes: z.array(z.object({ distanceMeters: z.int().min(0).default(0) })).default([]),
   geocodingResults: z.object({ destination: z.object({ type: z.array(z.string()).default([]) }).optional() }).optional(),
 });
-
-const geocoded = z.object({ results: z.array(z.object({ lat: z.number(), lon: z.number(), postcode: z.string().nullish(), result_type: z.string().nullish() })).default([]) });
-const routed = z.object({ features: z.array(z.object({ properties: z.object({ distance: z.number().min(0) }) })).default([]) });
 
 /**
  * Kilometres by road from the kitchen: to the exact place the customer chose if the maps
@@ -41,7 +37,7 @@ export class RoadDistanceService {
 
   /** Whether any distance can be known at all. */
   async isAvailable(): Promise<boolean> {
-    if (this.env.MAPS_PROVIDER !== 'none' && (await this.settings.get('business.kitchenLocation'))) return true;
+    if (this.env.MAPS_PROVIDER === 'google' && (await this.settings.get('business.kitchenLocation'))) return true;
     return (await this.prisma.deliveryPincode.count()) > 0;
   }
 
@@ -54,8 +50,7 @@ export class RoadDistanceService {
   }
 
   private async route(to: Target): Promise<Prisma.Decimal | null> {
-    // Suggestions with a place id are Google's.
-    if (this.env.MAPS_PROVIDER === 'none' || (this.env.MAPS_PROVIDER === 'geoapify' && 'placeId' in to)) return null;
+    if (this.env.MAPS_PROVIDER === 'none') return null;
     const kitchen = await this.settings.get('business.kitchenLocation');
     if (!kitchen) return null;
 
@@ -63,7 +58,7 @@ export class RoadDistanceService {
     const known = this.recent.get(key);
     if (known && known.until > Date.now()) return known.km;
     try {
-      const km = 'pincode' in to && this.env.MAPS_PROVIDER === 'geoapify' ? await this.askGeoapify(kitchen, to.pincode) : await this.askGoogle(kitchen, to);
+      const km = await this.askGoogle(kitchen, to);
       if (km) {
         if (this.recent.size >= REMEMBER_AT_MOST) this.recent.clear();
         this.recent.set(key, { km, until: Date.now() + REMEMBER_MS });
@@ -75,22 +70,7 @@ export class RoadDistanceService {
     }
   }
 
-  /** Two steps: where the PIN code is, then the way there. */
-  private async askGeoapify(kitchen: Point, pincode: string): Promise<Prisma.Decimal | null> {
-    const get = async (path: string, params: Record<string, string>): Promise<unknown> => {
-      const res = await fetch(`https://api.geoapify.com/v1/${path}?${new URLSearchParams({ ...params, apiKey: this.env.GEOAPIFY_API_KEY ?? '' }).toString()}`, { signal: AbortSignal.timeout(5000) });
-      if (!res.ok) throw new Error(`the provider answered ${res.status}`);
-      return res.json();
-    };
-    const { results } = geocoded.parse(await get('geocode/search', { text: `${pincode}, India`, type: 'postcode', filter: 'countrycode:in', format: 'json' }));
-    // An unknown PIN code may be matched to something else entirely.
-    const there = results.find((r) => r.result_type === 'postcode' && r.postcode?.replace(/\s/g, '') === pincode);
-    if (!there) return null;
-    const { features } = routed.parse(await get('routing', { waypoints: `${kitchen.latitude},${kitchen.longitude}|${there.lat},${there.lon}`, mode: 'drive' }));
-    return features[0] ? new Prisma.Decimal(features[0].properties.distance).div(1000).toDecimalPlaces(2) : null;
-  }
-
-  private async askGoogle(kitchen: Point, to: Target): Promise<Prisma.Decimal | null> {
+  private async askGoogle(kitchen: { latitude: number; longitude: number }, to: Target): Promise<Prisma.Decimal | null> {
     const res = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
       method: 'POST',
       headers: {

@@ -3,15 +3,11 @@ import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
 import type { NotificationChannel, Prisma } from '../generated/prisma/client.js';
 import { SettingsService, type AllSettings } from '../settings/settings.service.js';
-import { MEAL_NAMES } from '../bookings/booking-rules.js';
-import type { Invoice } from './invoice.js';
 import { Channels, type Message } from './channels.js';
 import { definitionOf, isActiveByDefault, needsApproval, render, type NotificationEvent, type Variables } from './events.js';
 
 type Tx = Prisma.TransactionClient;
 type About = { bookingId: string } | { orderId: string } | { callbackId: string };
-/** The invoice comes with the food. */
-const WITH_INVOICE: NotificationEvent[] = ['booking.delivered', 'order.delivered'];
 const CHANNELS: NotificationChannel[] = ['EMAIL', 'WHATSAPP', 'SMS'];
 
 const rupees = (amount: Prisma.Decimal) => `₹${new Intl.NumberFormat('en-IN', { minimumFractionDigits: amount.isInteger() ? 0 : 2 }).format(amount.toNumber())}`;
@@ -21,7 +17,6 @@ interface Subject {
   customer: { email: string | null; phone: string | null };
   userId?: string;
   variables: Variables;
-  invoice?: () => Invoice;
 }
 
 /**
@@ -42,7 +37,7 @@ export class NotificationsService {
     if (open.length === 0) return;
     const { audience, subject: standardSubject, body: standardBody } = definitionOf(event);
     const settings = await this.settings.getAll(tx);
-    const { customer, userId, variables, invoice } = await this.describe(tx, about, settings, audience === 'STAFF');
+    const { customer, userId, variables } = await this.describe(tx, about, settings, audience === 'STAFF');
     variables.note = extra.note ?? variables.note ?? '';
     variables.business = settings['business.name'];
     if (extra.amount) variables.amount = rupees(extra.amount);
@@ -56,8 +51,8 @@ export class NotificationsService {
       if (!recipient || !(own?.isActive ?? isActiveByDefault(channel))) continue;
       if (needsApproval(channel) && !own?.providerTemplateId && this.channels.mode(channel) === 'LIVE') continue;
       const template = own?.body ?? standardBody;
-      const payload: Message = { subject: render(own?.subject ?? standardSubject, variables), text: render(template, variables), template, providerTemplateId: own?.providerTemplateId ?? null, variables, ...(channel === 'EMAIL' && WITH_INVOICE.includes(event) && { invoice: invoice?.() }) };
-      await tx.notification.create({ data: { event, channel, recipient, payload: { ...payload } as unknown as Prisma.InputJsonObject, templateId: own?.id, userId, ...('callbackId' in about ? {} : about) } });
+      const payload: Message = { subject: render(own?.subject ?? standardSubject, variables), text: render(template, variables), template, providerTemplateId: own?.providerTemplateId ?? null, variables };
+      await tx.notification.create({ data: { event, channel, recipient, payload: { ...payload }, templateId: own?.id, userId, ...('callbackId' in about ? {} : about) } });
     }
   }
 
@@ -65,17 +60,6 @@ export class NotificationsService {
     const timeZone = settings['business.timezone'];
     const time = (at: Date | null) => at?.toLocaleString('en-IN', { timeZone, dateStyle: 'medium', timeStyle: 'short' }) ?? '';
     const link = (customerPath: string, staffPath: string) => (this.env.WEBSITE_URL ?? this.env.CORS_ORIGINS[0] ?? '') + (isForStaff ? staffPath : customerPath);
-
-    const invoice = (of: { number: string; contactName: string; contactPhone: string; address: string; lines: Invoice['lines']; extra?: Invoice['totals']; total: Prisma.Decimal; paid: Prisma.Decimal }): Invoice => ({
-      number: of.number,
-      date: new Date().toLocaleDateString('en-IN', { timeZone, dateStyle: 'long' }),
-      from: [settings['business.name'], settings['business.address'], settings['business.phone'], settings['business.email']].filter((line) => line !== null),
-      to: [of.contactName, of.address, of.contactPhone],
-      lines: of.lines,
-      totals: [...(of.extra ?? []), { name: 'Total', amount: rupees(of.total) }, { name: 'Paid', amount: rupees(of.paid) }, { name: 'Left to pay', amount: rupees(of.total.sub(of.paid)) }],
-      note: 'Taxes are included in the prices.',
-    });
-    const place = (a: { addressLine: string; city: string; state: string | null; pincode: string }) => `${a.addressLine}, ${a.city}${a.state ? `, ${a.state}` : ''} ${a.pincode}`;
 
     if ('callbackId' in about) {
       const c = await tx.callbackRequest.findUniqueOrThrow({ where: { id: about.callbackId } });
@@ -99,19 +83,9 @@ export class NotificationsService {
           deadline: time(o.holdExpiresAt),
           link: link(`/my-orders/${o.orderNumber}`, `/admin/orders/${o.orderNumber}`),
         },
-        invoice: () =>
-          invoice({
-            ...o,
-            number: o.orderNumber,
-            address: place(o),
-            lines: o.items.map((i) => ({ name: `${i.productName}, ${i.variantLabel}`, detail: `${i.quantity} × ${rupees(i.unitPrice)}`, amount: rupees(i.lineTotal) })),
-            extra: [...(o.discountAmount.isZero() ? [] : [{ name: 'Discount', amount: `-${rupees(o.discountAmount)}` }]), { name: 'Delivery', amount: rupees(o.deliveryCharge) }],
-            total: o.totalAmount,
-            paid: o.amountPaid,
-          }),
       };
     }
-    const b = await tx.booking.findUniqueOrThrow({ where: { id: about.bookingId }, include: { customizations: true } });
+    const b = await tx.booking.findUniqueOrThrow({ where: { id: about.bookingId } });
     return {
       customer: { email: b.contactEmail, phone: b.contactPhone },
       userId: b.customerId,
@@ -119,7 +93,7 @@ export class NotificationsService {
         name: b.contactName,
         reference: b.bookingNumber,
         date: b.eventDate.toLocaleDateString('en-IN', { timeZone: 'UTC', dateStyle: 'full' }),
-        meal: MEAL_NAMES[b.slot],
+        meal: b.slot === 'LUNCH' ? 'lunch' : 'dinner',
         menu: b.menuName,
         guests: String(b.guestCount),
         total: rupees(b.totalAmount),
@@ -129,18 +103,6 @@ export class NotificationsService {
         deadline: time(b.holdExpiresAt),
         link: link(`/my-bookings/${b.bookingNumber}`, `/admin/bookings/${b.bookingNumber}`),
       },
-      invoice: () =>
-        invoice({
-          ...b,
-          number: b.bookingNumber,
-          address: place(b),
-          lines: [
-            { name: b.menuName, detail: `${b.guestCount} guests × ${rupees(b.basePricePerPerson)}`, amount: rupees(b.basePricePerPerson.mul(b.guestCount)) },
-            ...b.customizations.map((c) => ({ name: c.replacedName ? `${c.name} instead of ${c.replacedName}` : c.name, detail: c.chargeType === 'PER_PERSON' ? `${b.guestCount} guests × ${rupees(c.unitPrice)}` : '', amount: rupees(c.totalPrice) })),
-          ],
-          total: b.totalAmount,
-          paid: b.amountPaid,
-        }),
     };
   }
 }
