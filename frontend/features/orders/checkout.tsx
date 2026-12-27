@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { ButtonLink } from "@/components/button-link";
@@ -19,7 +19,7 @@ import { useCart, useCartChange, type Cart } from "@/features/cart/api";
 import { deliveryText, OrderTotal } from "@/features/cart/cart-page";
 import { usePaymentStatus } from "@/features/payments/api";
 import { AddressField } from "@/features/places/address-field";
-import { useChosenPlace } from "@/features/places/use-chosen-place";
+import { useChosenPlace, type Chosen } from "@/features/places/use-chosen-place";
 import { request } from "@/lib/browser-api";
 import { draftStore } from "@/lib/draft";
 import { contactFields, optionalText, pincodeText } from "@/lib/fields";
@@ -83,8 +83,10 @@ const Summary = ({ cart }: { cart: Cart }) => (
 );
 
 type Values = z.input<typeof schema>;
-/** What a visitor has filled in, while they sign in. */
-const drafts = draftStore<{ values: Values; place: { addressLine: string; placeId?: string; pincode: string; latitude?: number; longitude?: number; isPinned?: boolean }; isReviewing: boolean }>("checkout", 3);
+/** What has been filled in, while the customer signs in or looks at the cart again. `pincode`: where the cart was going. */
+const drafts = draftStore<{ values: Values; pincode: string; place?: Chosen; isReviewing: boolean }>("checkout", 4);
+/** A point as our API keeps it. */
+const pointKey = (at?: { latitude?: number | null; longitude?: number | null } | null) => (at?.latitude != null && at.longitude != null ? `${at.latitude.toFixed(6)},${at.longitude.toFixed(6)}` : "");
 const STEPS = ["Delivery details", "Review and place order"];
 
 const schema = z.object({ ...contactFields, pincode: pincodeText, instructions: optionalText(500), acceptedPolicy: z.literal(true, "Please accept the cancellation policy.") });
@@ -104,7 +106,7 @@ function CheckoutForm({ cart, user, policy, addresses }: CheckoutFormProps) {
   const [draft] = useState(() => {
     const kept = drafts.read();
     // Another PIN code chosen in the cart since then means another address.
-    return kept?.place.pincode === pincode ? kept : null;
+    return kept?.pincode === pincode ? kept : null;
   });
   // The default comes first. Without a PIN code in the cart yet, it also decides where to deliver.
   const usual = draft ? undefined : addresses.find((a) => (pincode ? a.pincode === pincode : a.isDefault));
@@ -139,15 +141,16 @@ function CheckoutForm({ cart, user, policy, addresses }: CheckoutFormProps) {
     defaultValues: draft?.values ?? { name: user?.name ?? "", phone: localPhone(user?.phone ?? null), email: user?.email ?? "", addressLine: "", landmark: "", city: "", state: "", pincode: usual?.pincode ?? pincode, instructions: "", ...(usual && addressFields(usual)) },
   });
   const { errors } = formState;
-  const typedPincode = useWatch({ control, name: "pincode" }).trim();
+  const typed = useWatch({ control }) as Values;
+  const typedPincode = typed.pincode.trim();
   const fill = (values: Partial<ReturnType<typeof addressFields>> & { pincode?: string }) => {
     for (const [field, value] of Object.entries(values)) setValue(field as keyof typeof values, value, { shouldValidate: formState.isSubmitted });
   };
   const empty = { addressLine: "", landmark: "", city: "", state: "" };
   // What can be sent and what it costs depend on where it goes, so the cart is worked out again.
   // The address follows only then: a street must never stand beside another place's PIN code.
-  const moveTo = (to: { pincode: string; placeId?: string }, values: Parameters<typeof fill>[0]) => {
-    if (to.pincode === pincode && (to.placeId ?? null) === placeId) return fill({ ...values, pincode });
+  const moveTo = (to: { pincode: string; placeId?: string; latitude?: number; longitude?: number }, values: Parameters<typeof fill>[0]) => {
+    if (to.pincode === pincode && (to.placeId ?? null) === placeId && pointKey(to) === pointKey(cart.delivery)) return fill({ ...values, pincode });
     fill({ ...empty, pincode });
     changeCart.mutate({ type: "pincode", ...to }, { onSuccess: () => fill({ ...values, pincode: to.pincode }) });
   };
@@ -155,14 +158,15 @@ function CheckoutForm({ cart, user, policy, addresses }: CheckoutFormProps) {
   const [isVague, setIsVague] = useState(false);
   const saved = useState(usual?.id ?? "");
   const [, setSavedId] = saved;
-  const place = useChosenPlace(usual ?? draft?.place, {
+  const place = useChosenPlace(draft ? draft.place : usual, {
     pincode: typedPincode,
     getAddressLine: () => getValues("addressLine"),
-    onChoose: ({ addressLine, city, state, ...to }) => {
+    onChoose: ({ addressLine, city, state, latitude, longitude, ...to }) => {
       setSavedId("");
       setIsVague(!to.pincode);
       const values = { addressLine, city: city ?? "", state: state ?? "" };
-      if (to.pincode) moveTo({ pincode: to.pincode, placeId: to.placeId }, values);
+      // The point says where it is, and without one it is only an area, which the PIN code says well enough.
+      if (to.pincode) moveTo({ pincode: to.pincode, latitude, longitude }, values);
       // Never beside the PIN code of another place.
       else fill({ ...values, pincode: "" });
     },
@@ -184,33 +188,49 @@ function CheckoutForm({ cart, user, policy, addresses }: CheckoutFormProps) {
     // Once, for the address the form starts with.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const at = place.destination({ addressLine: typed.addressLine, pincode });
+  const isPriced = !at || pointKey(at) === pointKey(cart.delivery);
+  const isWorking = changeCart.isPending || place.isPending;
+  /** The point last sent. One that failed is sent again only when the customer goes on. */
+  const sent = useRef<string>(undefined);
+  const priceAgain = useEffectEvent(() => {
+    sent.current = pointKey(at);
+    moveCart({ type: "pincode", pincode, ...at });
+  });
+  const wanted = isPriced || isWorking || !pincode || typedPincode !== pincode ? undefined : pointKey(at);
+  useEffect(() => {
+    // The pin was moved, or the address no longer belongs to it, so the road is another one.
+    if (wanted !== undefined && wanted !== sent.current) priceAgain();
+    if (isPriced) sent.current = undefined;
+  }, [wanted, isPriced]);
+
+  // Kept as it is typed, so that a look at the cart or a reload loses neither the address nor the pin.
+  const { chosen } = place;
+  const answers = JSON.stringify(typed);
+  const untouched = useRef(answers);
+  useEffect(() => {
+    if (draft || answers !== untouched.current) drafts.save({ values: JSON.parse(answers) as Values, pincode, place: chosen, isReviewing });
+  }, [draft, answers, pincode, chosen, isReviewing]);
   const goTo = (review: boolean) => {
     placing.reset();
     setIsReviewing(review);
-    // Loading the page again must not skip the form they went back to.
-    const kept = drafts.read();
-    if (kept) drafts.save({ ...kept, isReviewing: review });
     // Takes keyboard and screen reader users to the new step.
     requestAnimationFrame(() => heading.current?.focus());
   };
   const complete = (addressLine: string) => place.complete({ addressLine, pincode });
-  const review = (values: z.output<typeof schema>) => {
-    if (!cart.canCheckout) return;
-    // The house number is part of the address by now.
-    const { addressLine, latitude, longitude } = complete(values.addressLine);
-    setValue("addressLine", addressLine);
-    drafts.save({ values: { ...getValues(), addressLine }, place: { addressLine, placeId: placeId ?? undefined, pincode, latitude, longitude, isPinned: latitude !== undefined && place.chosen?.isPinned }, isReviewing: true });
-    goTo(true);
+  const review = () => {
+    if (!isPriced) return moveCart({ type: "pincode", pincode, ...at });
+    if (cart.canCheckout) goTo(true);
   };
   /** The button only turns busy on the next render, which a double click can beat. */
   const isSending = useRef(false);
   const submit = async (values: z.output<typeof schema>) => {
     if (isSending.current) return;
     isSending.current = true;
-    const { name, phone, landmark, city, state } = values;
-    const { addressLine, latitude, longitude } = complete(values.addressLine);
+    const { name, phone, addressLine, landmark, city, state } = values;
+    const { latitude, longitude } = complete(addressLine);
     const isKept = await choice.keep({ name, phone, addressLine, landmark, city, state, pincode, placeId: placeId ?? undefined, latitude, longitude });
-    if (isKept) await placing.mutateAsync({ ...values, addressLine, latitude, longitude }).catch(() => undefined); // Shown below.
+    if (isKept) await placing.mutateAsync({ ...values, latitude, longitude }).catch(() => undefined); // Shown below.
     isSending.current = false;
   };
   const needsAttention = cart.delivery && !cart.canCheckout && !placing.isPending && !placing.isSuccess && (
@@ -296,7 +316,6 @@ function CheckoutForm({ cart, user, policy, addresses }: CheckoutFormProps) {
       <fieldset className="grid gap-5 sm:grid-cols-2">
         <legend className="mb-3 font-display text-2xl text-green">Where to deliver</legend>
         {choice.picker}
-        {user && place.search}
         {isVague && (
           <p role="alert" className="font-medium text-terracotta sm:col-span-2">
             We do not know the PIN code of that address. Please choose a more exact one, or type yours below.
@@ -333,7 +352,7 @@ function CheckoutForm({ cart, user, policy, addresses }: CheckoutFormProps) {
       </section>
       <ErrorNotice error={changeCart.error} />
       {needsAttention}
-      <Button type="submit" busy={changeCart.isPending || place.isPending} disabled={!!cart.delivery && !cart.canCheckout}>
+      <Button type="submit" busy={isWorking} disabled={!!cart.delivery && !cart.canCheckout}>
         Review your order
       </Button>
     </form>

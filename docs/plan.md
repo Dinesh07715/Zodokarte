@@ -38,12 +38,12 @@ Snack ordering has its own switch in `/admin/settings`, which lists whatever is 
 | The 12 real snacks: names, descriptions, ingredients, packs, prices, stock and how each is packed | Admin, Products | 12 unpublished placeholders. At least one product must be published |
 | Delivery charge and minimum order for each distance band (0 is a valid answer) | Admin, Delivery | Pending. A band without both takes no orders |
 | Cancellation policy for snack orders | Admin, Settings | Pending |
-| Road distances | Either PIN codes entered under Admin, Delivery, or a Geoapify or Google key (`MAPS_PROVIDER`, `GEOAPIFY_API_KEY` or `GOOGLE_MAPS_API_KEY`) with the kitchen location under Admin, Settings | Pending |
+| Road distances | Either PIN codes entered under Admin, Delivery, or a Google key (`MAPS_PROVIDER`, `GOOGLE_MAPS_API_KEY`) with the kitchen location under Admin, Settings | Pending |
 | A way for customers to sign in | As for booking, above | Pending |
 
 Optional: free delivery from an order value, an extra charge per km, and photographs. Products without a photograph are shown without one.
 
-**Not tested live:** the Google Maps lookup is covered by tests with prepared answers only, because there is no key yet. Try several PIN codes on staging before relying on it.
+**Not tested live:** everything Google Maps does is covered by tests with prepared answers only, because there is no key yet. Follow the live check in [deployment.md](deployment.md) before relying on it.
 
 ## Phase 8 notes
 
@@ -87,7 +87,7 @@ Everything below is covered by tests against **simulated** providers. None has r
 |---|---|---|
 | WhatsApp and call buttons | Yes. Numbers come from Admin, Settings; without a number the button is not shown | Confirm the numbers |
 | Callback requests | Yes: form, spam limits, Admin, Callbacks | Business hours and callback settings under Admin, Settings |
-| Address suggestions and the map | Typing the address by hand | Geoapify key on the website (booking, checkout and saved addresses), or a Google Maps key with Places API (New) |
+| Address suggestions and the map | Typing the address by hand | Google Maps: a server key and a browser key, see [deployment.md](deployment.md). Until then a Geoapify key on the website |
 | Distance from the chosen address | Your own figures for PIN codes | The same key with Routes API, and the kitchen location |
 | Online payment | Staff record payments and refunds under Admin, Payments | Razorpay test keys, then live keys; "Let customers pay online" under Admin, Settings |
 | Email updates | Off | Resend account and a verified domain |

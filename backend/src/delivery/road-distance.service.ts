@@ -70,9 +70,8 @@ export class RoadDistanceService {
 
   private async route(to: Target): Promise<RoadDistance> {
     const kitchen = await this.settings.get('business.kitchenLocation');
-    if (!kitchen) return UNKNOWN;
-    // Not temporary for a PIN code nobody has entered, but a point then goes by its PIN code.
-    if (!this.maps.isAvailable) return 'pincode' in to ? UNKNOWN : FAILED;
+    // Without either, a point goes by its PIN code, and a PIN code nobody has entered stays unknown.
+    if (!kitchen || !this.maps.isAvailable) return 'pincode' in to ? UNKNOWN : FAILED;
 
     const key = JSON.stringify([to, kitchen]);
     const known = this.recent.get(key);

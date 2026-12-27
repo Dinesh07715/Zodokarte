@@ -124,6 +124,8 @@ describe('RoadDistanceService', () => {
       expect(km(await service({ entered: '12.5' }).find('500072', point))).toBe('12.5');
       expect(await service().find('500072', point)).toEqual({ km: null, isTemporary: true });
       expect(km(await service({ entered: '12.5', provider: 'none' }).find('500072', point))).toBe('12.5');
+      expect(km(await service({ entered: '12.5', location: null }).find('500072', point))).toBe('12.5');
+      expect(await service({ location: null }).find('500072', point)).toEqual({ km: null, isTemporary: false });
     });
   });
 });

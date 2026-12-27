@@ -103,7 +103,9 @@ function Item({ item, pincode, isOpen }: { item: CartItem; pincode?: string; isO
 }
 
 export function deliveryText(delivery: NonNullable<Cart["delivery"]>): string {
+  if (delivery.status === "DISTANCE_UNKNOWN" && delivery.isTemporary) return "We cannot work out the road distance right now, so we cannot take this order online yet. Please try again in a few minutes, or ask us.";
   if (delivery.status === "DISTANCE_UNKNOWN") return `We do not know the road distance to ${delivery.pincode} yet, so we cannot take this order online. Please check the PIN code, or ask us.`;
+  if (delivery.status === "OUT_OF_RANGE") return `We do not deliver online that far yet: it is ${delivery.distanceKm} km by road from our kitchen. Please ask us.`;
   if (delivery.status !== "READY") return `Online delivery to ${delivery.pincode} is not available yet. Please ask us.`;
   return `${delivery.distanceKm} km by road from our kitchen.${delivery.freeAbove ? ` Delivery is free from ${rupees(delivery.freeAbove)}.` : ""}`;
 }

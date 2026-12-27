@@ -7,6 +7,7 @@ import { request, type RequestError } from "@/lib/browser-api";
 import { AdminTitle, PendingBadge } from "./admin-shell";
 import { settings, useChange } from "./api";
 import { PhotoField } from "./photo-field";
+import { PointPicker } from "./point-picker";
 
 type Kind = "number" | "text" | "longText" | "window" | "location" | "hours" | "switch" | "logo" | "photo";
 interface Setting {
@@ -46,7 +47,7 @@ const GROUPS: { title: string; settings: Setting[] }[] = [
     title: "Snack ordering",
     settings: [
       { key: "snacks.cancellationPolicy", label: "Snack cancellation policy", help: "Customers must accept this text. Each order keeps the version it was made under.", kind: "longText", optional: true },
-      { key: "business.kitchenLocation", label: "Kitchen location", help: "Latitude and longitude, where road distances start. Used only with a maps provider. Never shown to customers.", kind: "location", optional: true },
+      { key: "business.kitchenLocation", label: "Kitchen location", help: "Where road distances start. Search for it and drag the pin to your gate, or enter latitude and longitude. Never shown to customers.", kind: "location", optional: true },
     ],
   },
   {
@@ -265,6 +266,7 @@ function SettingRow({ setting, value }: { setting: Setting; value: unknown }) {
             </>
           )}
         </div>
+        {kind === "location" && <PointPicker point={fromDraft(kind, draft)} onChange={({ latitude, longitude }) => setDraft([String(latitude), String(longitude)])} />}
         {isChanged && (
           <Button type="submit" aria-label={`Save ${label}`} busy={isPending}>
             Save

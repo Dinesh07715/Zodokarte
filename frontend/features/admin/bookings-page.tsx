@@ -89,6 +89,7 @@ export function AdminBookingPage({ params }: { params: Promise<{ number: string 
       </StatusChange>
       <ContactCustomer {...booking.contact} about={`booking ${booking.bookingNumber}`} />
       <BookingDetails booking={booking} />
+      <p className="mt-8">{typeof booking.distanceKm === "number" ? `${booking.distanceKm} km by road from your kitchen. Delivery is included in the price.` : "The road distance is not known. Delivery is included in the price."}</p>
       <PaymentsFor reference={booking.bookingNumber} balance={booking.status === "CANCELLED" ? "0" : booking.balanceAmount} queryKey={queryKey} />
       <p className="mt-8"><TextLink href={mapLink(booking.venue)}>Open the address in Google Maps</TextLink></p>
       <NoteList notes={booking.notes} busy={addNote.isPending} error={addNote.error} onAdd={(body, done) => addNote.mutate({ method: "POST", path: `${path}/notes`, body: { body } }, { onSuccess: done })} />

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
-import { usePausedInput, type Place } from "./api";
+import { usePausedInput, type AddressAt, type AddressOption, type Near, type Place } from "./api";
 import { fitsState } from "./pincodes";
 
 /** Next.js writes it into the page, so it is no secret: Geoapify limits it to our website instead. */
@@ -26,16 +26,12 @@ const OFFICE = /\s*\b(?:municipal|city) corporation\b.*$/i;
 /** How much of the map to show: an area as a whole, a building from close by. */
 const ZOOM: Record<string, number> = { state: 7, county: 10, city: 12, postcode: 14, district: 14, suburb: 15, street: 16 };
 
-export interface GeoapifySuggestion {
-  id: string;
-  title: string;
-  detail: string;
+interface GeoapifySuggestion extends AddressOption {
   isState: boolean;
-  place: Place;
 }
 
 /** Geoapify's address parts as our form fields. What it does not know stays null and is typed by the customer. */
-function toSuggestion(r: Result): GeoapifySuggestion[] {
+function toSuggestion(r: Result): (GeoapifySuggestion & { place: Place })[] {
   const type = r.result_type ?? "";
   const state = r.state ?? null;
   const isState = type === "state";
@@ -48,13 +44,15 @@ function toSuggestion(r: Result): GeoapifySuggestion[] {
   const isArea = AREAS.includes(type);
   const [title, ...rest] = isArea ? [...new Set([type === "postcode" ? pincode : null, ...parts, city, isState ? state : null])].filter((part) => part !== null) : parts;
   if (!title || type === "country") return [];
+  const place = { addressLine: isArea ? "" : parts.join(", "), city, district, state, pincode, latitude: r.lat, longitude: r.lon, zoom: ZOOM[type] ?? 17 };
   return [
     {
       id: r.place_id ?? `${r.lat},${r.lon}`,
       title,
       detail: [...new Set([...rest, city, district, isState ? "State" : state, pincode])].filter((part) => !!part && part !== title).join(", "),
       isState,
-      place: { addressLine: isArea ? "" : parts.join(", "), city, district, state, pincode, latitude: r.lat, longitude: r.lon, zoom: ZOOM[type] ?? 17 },
+      place,
+      find: () => Promise.resolve(place),
     },
   ];
 }
@@ -132,16 +130,15 @@ const isAnswered = (input: string, found: GeoapifySuggestion[]) => {
 };
 const unique = (found: GeoapifySuggestion[]) => found.filter(({ title, detail }, i) => found.findIndex((f) => f.title === title && f.detail === detail) === i);
 
-type Near = { latitude: number; longitude: number } | undefined;
 /** All of India. Whether we deliver there is a separate question, which only our API answers. */
-const lookFor = async (path: "autocomplete" | "search", text: string, near: Near, signal: AbortSignal, type?: "amenity") =>
+const lookFor = async (path: "autocomplete" | "search", text: string, near: Near | undefined, signal: AbortSignal, type?: "amenity") =>
   (await ask(path, { text, limit: String(SHOWN), filter: "countrycode:in", ...(type && { type }), ...(near && { bias: `proximity:${near.longitude.toFixed(2)},${near.latitude.toFixed(2)}` }) }, signal)).flatMap(toSuggestion);
 
 /**
  * Autocompletion guesses at unfinished words. The full search reads whole addresses, in any order,
  * and "amenity" looks for hostels, shops and offices by name, which streets otherwise crowd out.
  */
-async function searchFurther(input: string, near: Near, signal: AbortSignal): Promise<GeoapifySuggestion[]> {
+async function searchFurther(input: string, near: Near | undefined, signal: AbortSignal): Promise<GeoapifySuggestion[]> {
   const simpler = simplify(input);
   const more = await Promise.allSettled([
     lookFor("search", input, near, signal),
@@ -166,8 +163,7 @@ export function useGeoapify(text: string, enabled: boolean, near?: Near) {
 
 /** Metres. */
 const SAME_BUILDING = 20;
-/** The address nearest to a point and how many metres away it is, or null where nobody has written one down. The point itself stays as it is. */
-export async function addressAt({ latitude, longitude }: { latitude: number; longitude: number }): Promise<{ place: Place; distance: number } | null> {
+export const geoapifyAddressAt: AddressAt = async ({ latitude, longitude }) => {
   const [nearest] = await ask("reverse", { lat: String(latitude), lon: String(longitude), limit: "1" });
   if (!nearest) return null;
   const distance = nearest.distance ?? 0;
@@ -175,4 +171,4 @@ export async function addressAt({ latitude, longitude }: { latitude: number; lon
   const known = distance > SAME_BUILDING ? { ...nearest, name: null, housenumber: null } : nearest;
   const [found] = [known, { ...known, result_type: "postcode" }].flatMap(toSuggestion);
   return found ? { place: { ...found.place, latitude, longitude }, distance } : null;
-}
+};

@@ -81,7 +81,14 @@ One Next.js app serves customers and the owner. One NestJS modular monolith owns
 
 ## Addresses
 
-Suggestions come from Google Places through our API, so the key never reaches the browser. The server looks the chosen place up again instead of trusting coordinates from the page. Distance order: a road route to the chosen place, then the owner’s figure for the PIN code, then a route to the PIN code. A straight line is never used.
+Google Maps finds addresses, reads the address at a pin and measures the road. All of that goes through our API (`src/maps/google-maps.service.ts`), so the key never reaches the browser and one place counts and limits the requests. The browser itself only draws the map, with a key of its own.
+
+**What a distance is measured to** (`delivery/road-distance.service.ts`), always by road and never a straight line:
+1. The customer's pin, to the metre. The browser sends the point and never a distance or a charge.
+2. The API asks Google which PIN code the pin lies in. If that is not the PIN code of the address, the longer of the two ways counts, so naming a nearer one gains nothing.
+3. Without a pin, or while Google cannot be reached: the owner's distance for the PIN code, else Google's route to the PIN code. If neither is known the order cannot be placed online.
+
+The cart keeps the point as `geo:latitude,longitude` in `carts.place_id`, so no migration was needed. An order works the distance and the charge out again and refuses a total that differs. Answers are remembered in memory for an hour.
 
 Next.js keeps earlier pages alive in the background. A page that redirects visitors must therefore see a fresh session, and signing out reloads the site to drop personal data from memory.
 
@@ -89,7 +96,7 @@ Next.js keeps earlier pages alive in the background. A page that redirects visit
 
 `src/health/` holds what keeps the system healthy: readiness for the hosting service, `work-monitor.service.ts` (finds work that has waited over 30 minutes, for an uptime monitor) and `housekeeping.service.ts` (hourly, deletes expired codes, sessions and visitors' carts). `ops/` has the backup and restore scripts. Security is described in [security.md](security.md).
 
-The website's Content-Security-Policy is in `frontend/next.config.ts`. A new outside service needs its address there, or the browser blocks it. Address suggestions, the map's pictures and the address at a pin go from the browser straight to Geoapify.
+The website's Content-Security-Policy is in `frontend/next.config.ts`. A new outside service needs its address there, or the browser blocks it. Google's addresses are allowed only on a website built with a Google key. With Geoapify, suggestions, the map's pictures and the address at a pin go straight from the browser.
 
 
 **Signing in** (`backend/src/auth`): Google or a code to a mobile number, with no form to sign up. The first time makes the account.
@@ -100,11 +107,14 @@ The website's Content-Security-Policy is in `frontend/next.config.ts`. A new out
 **Codes from MSG91's widget** (`msg91-widget.service.ts`): the browser sends us the number and later the code, and never MSG91's verdict. The API has MSG91 check the code, then exchanges the access token it returns, with the secret auth key, for the number it was given for. Only the same number signs in, and MSG91 accepts each token once. `otp_verifications` keeps MSG91's request id in place of a hash, so our limits, expiry and count of tries work the same for every provider.
 
 **Address search and pin** (`frontend/features/places`), the same for bookings, checkout and saved addresses:
-- The search covers all of India. No place is preferred until the customer's device has said where it is, and then only in the order of the results.
-- The first results show at once. Where they do not contain every typed word, a full search and one for named places (hostels, shops) follow.
+- `provider.ts` decides who answers: Google wherever `GET /places/status` says the API is connected to it, otherwise Geoapify if its key is set, never both. Geoapify goes once Google has proven itself on the live site.
+- The search covers all of India. Google puts places near the customer's device first, or near the kitchen before the device has said where it is, and leaves none out.
+- An area (a town, a locality, a PIN code) is no address: the customer moves the pin, and until then the PIN code decides.
+- With Google the pin is dragged, or put down with a tap, or moved with the arrow keys. Geoapify's map moves under a fixed pin.
+- Geoapify: the first results show at once. Where they do not contain every typed word, a full search and one for named places (hostels, shops) follow.
 - A PIN code that cannot belong to its state (`pincodes.ts`) is left out, and the customer types it.
 - The device is listened to for up to 15 seconds and the best position kept (`locate.ts`). Beyond 100 metres it is not sent until the customer moves or confirms the pin. The pin is where the device or the customer put it, never where the address is.
-- Many hostels and buildings are not in OpenStreetMap. For those the customer places the pin.
+- Buildings the search does not know are typed, and the customer places the pin.
 
 **Finding an address and delivering there are separate questions.** The search and the map cover all of India. Whether we cater at a PIN code is answered by `POST /bookings/reach`, and for snacks by the cart; both are checked again when the booking or order is saved.
 

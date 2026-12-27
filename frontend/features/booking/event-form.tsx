@@ -124,7 +124,7 @@ function Fields({ rules, deliverySlots, menu, today, event, onAvailable, user, a
     },
   });
   const { errors, isSubmitted } = formState;
-  const [guestText, slot, date, pincode] = useWatch({ control, name: ["guests", "slot", "date", "pincode"] });
+  const [guestText, slot, date, pincode, addressLine] = useWatch({ control, name: ["guests", "slot", "date", "pincode", "addressLine"] });
   // The menu may have been changed since to one for other meals.
   const isServed = offered.includes(slot);
   useEffect(() => {
@@ -164,7 +164,7 @@ function Fields({ rules, deliverySlots, menu, today, event, onAvailable, user, a
 
   const check = useMutation({
     mutationFn: ({ payload: { eventDate, slot, deliverySlot, guestCount, venue } }: Omit<CheckedEvent, "isDeliveryChecked">) =>
-      request(eventCheck, "POST", "/bookings/check", { eventDate, slot, deliverySlot, guestCount, pincode: venue.pincode, placeId: venue.placeId }),
+      request(eventCheck, "POST", "/bookings/check", { eventDate, slot, deliverySlot, guestCount, pincode: venue.pincode, placeId: venue.placeId, ...place.destination(venue) }),
     onSuccess: ({ isDeliveryChecked }, checked) => {
       drafts.forget();
       return onAvailable({ ...checked, isDeliveryChecked });
@@ -251,14 +251,13 @@ function Fields({ rules, deliverySlots, menu, today, event, onAvailable, user, a
       <fieldset className="grid gap-5 sm:grid-cols-2">
         <legend className="mb-3 font-display text-2xl text-green">Where to deliver</legend>
         {choice.picker}
-        {user && place.search}
         <AddressField {...place.field} className="sm:col-span-2" label="Address" hint="House or flat, building, street and area" autoComplete="street-address" error={errors.addressLine?.message} {...register("addressLine")} />
         {place.map}
         <TextField label="Landmark (optional)" error={errors.landmark?.message} {...register("landmark")} />
         <TextField label="City" autoComplete="address-level2" error={errors.city?.message} {...register("city")} />
         <TextField label="State (optional)" autoComplete="address-level1" error={errors.state?.message} {...register("state")} />
         <TextField label="PIN code" inputMode="numeric" autoComplete="postal-code" error={errors.pincode?.message} {...register("pincode")} />
-        <Reach pincode={pincode.trim()} />
+        <Reach pincode={pincode.trim()} point={place.destination({ addressLine, pincode: pincode.trim() })} isWaiting={place.isPending} />
         {user && choice.keeper}
       </fieldset>
       <fieldset className="grid gap-5 sm:grid-cols-2">
@@ -283,12 +282,12 @@ function Fields({ rules, deliverySlots, menu, today, event, onAvailable, user, a
   );
 }
 
-/** Whether we cater there, as soon as the PIN code is known. Finding an address says nothing about that. */
-function Reach({ pincode }: { pincode: string }) {
+/** Whether we cater there, as soon as the PIN code is known, and again for each exact point. Finding an address says nothing about that. */
+function Reach({ pincode, point, isWaiting }: { pincode: string; point: { latitude?: number; longitude?: number } | undefined; isWaiting: boolean }) {
   const query = useQuery({
-    enabled: /^[1-9]\d{5}$/.test(pincode),
-    queryKey: ["reach", pincode],
-    queryFn: () => request(reach, "POST", "/bookings/reach", { pincode }),
+    enabled: /^[1-9]\d{5}$/.test(pincode) && !isWaiting,
+    queryKey: ["reach", pincode, point?.latitude, point?.longitude],
+    queryFn: () => request(reach, "POST", "/bookings/reach", { pincode, ...point }),
     staleTime: 60_000,
     // Sending the form asks again, and says so if it cannot be answered.
     retry: false,
