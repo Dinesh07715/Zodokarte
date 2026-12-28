@@ -511,6 +511,84 @@ test("a customer asks for menu changes, staff approve them, and the final price 
   await expect(page.getByRole("heading", { name: "This booking is cancelled" })).toBeVisible();
 });
 
+test("a customer makes a menu of their own, and sees its price only once staff have set it", async ({ page, browser, isMobile }) => {
+  test.setTimeout(75_000);
+  await page.goto("/catering/make-your-own");
+  const mine = page.getByRole("region", { name: "Your menu", exact: true });
+  await page.getByRole("button", { name: "Continue to booking" }).click();
+  await expect(page.getByText("Please choose at least one dish.")).toBeVisible();
+  await page.getByRole("checkbox", { name: "Paneer Curry", exact: true }).check();
+  await page.getByRole("checkbox", { name: "White Rice", exact: true }).check();
+  await page.getByRole("checkbox", { name: "Roti", exact: true }).check();
+  await mine.getByRole("button", { name: "Remove Roti" }).click();
+  const other = page.getByLabel("A dish that is not on our list");
+  await other.fill("Gongura Pappu");
+  await other.press("Enter");
+  // One of ours, typed by hand, is not a second dish.
+  await other.fill("white rice");
+  await other.press("Enter");
+  await expect(mine.getByRole("listitem")).toHaveText([/White Rice/, /Paneer Curry/, /Gongura Pappu/]);
+  // Not added with the button, and still not lost.
+  await other.fill("Ragi Sangati");
+  await page.getByLabel(/^Special food requirements/).fill("Less oil, please");
+  await expectAccessible(page);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await page.getByRole("button", { name: "Continue to booking" }).click();
+
+  await page.getByLabel("Number of guests").fill("20");
+  await page.getByLabel("Meal").selectOption("Dinner");
+  await page.getByRole("button", { name: "Next month" }).click();
+  await chooseDate(page, isMobile);
+  await chooseSlot(page, "Dinner");
+  const phone = newPhone();
+  await fillAddress(page, phone);
+  await continueBooking(page);
+  const summary = page.getByRole("region", { name: "Order summary" });
+  for (const dish of ["White Rice", "Paneer Curry", "Gongura Pappu", "Ragi Sangati"]) await expect(summary.getByRole("listitem").filter({ hasText: dish })).toBeVisible();
+  await expect(summary.getByText("Less oil, please")).toBeVisible();
+  await expect(summary.getByText("Not set yet")).toHaveCount(2);
+  await expect(page.getByText(/We check your dishes and set the price first/)).toBeVisible();
+  await enterCode(page, phone);
+  await page.getByLabel("I accept the cancellation policy").check();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Confirm booking" }).click();
+  await expect(page.getByRole("region", { name: "We are checking your menu" })).toBeVisible();
+  await expect(page.getByText("Once we have set the price of your menu, you see it and pay here.")).toBeVisible();
+  await expect(page.getByText(/₹0(?![\d,.])/).filter({ hasNotText: /Paid so far/ }).filter({ visible: true })).toHaveCount(2); // Paid so far, and to pay now.
+  await expectAccessible(page);
+  const number = new URL(page.url()).pathname.split("/").pop()!;
+
+  const staffContext = await browser.newContext({ viewport: page.viewportSize() });
+  const staff = await staffContext.newPage();
+  await staff.goto(`/admin/bookings/${number}`);
+  await staffSignIn(staff);
+  await expect(staff.getByRole("region", { name: "Own menu: set the price" })).toBeVisible();
+  await expect(staff.getByRole("button", { name: "Ask for payment" })).toHaveCount(0);
+  const decision = staff.getByRole("form", { name: "Your decision" });
+  await expect(decision.getByRole("button", { name: "Reject changes" })).toHaveCount(0);
+  await decision.getByRole("button", { name: "Approve menu" }).click();
+  await expect(decision.getByRole("alert")).toBeVisible();
+  await decision.getByLabel("Amount in ₹").fill("210");
+  await expectAccessible(staff);
+  await decision.getByRole("button", { name: "Approve menu" }).click();
+  await expect(staff.getByRole("region", { name: "Own menu: approved" })).toBeVisible();
+  await staff.getByRole("button", { name: "Ask for payment" }).click();
+  await expect(staff.getByRole("button", { name: "Ask for payment" })).toBeHidden();
+  await staffContext.close();
+
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Your final menu" }).getByText("₹4,200")).toBeVisible();
+  await expect(page.getByText("Not set yet")).toHaveCount(0);
+  await expectAccessible(page);
+  // The next menu starts empty.
+  await page.goto("/catering/make-your-own");
+  await expect(mine.getByText("No dishes yet.")).toBeVisible();
+  await page.goto(`/my-bookings/${number}`);
+  await page.getByRole("button", { name: "Cancel request" }).click();
+  await page.getByRole("button", { name: "Yes, cancel it" }).click();
+  await expect(page.getByRole("heading", { name: "This booking is cancelled" })).toBeVisible();
+});
+
 test("an API that does not charge delivery or take an onion preference yet is asked as before", async ({ page, isMobile }) => {
   await page.route("**/api/v1/bookings/window", async (route) => {
     const answer = await route.fetch();

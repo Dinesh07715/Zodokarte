@@ -169,3 +169,54 @@ describe('refusals', () => {
     await move(number, 'CONFIRMED').expect(200);
   });
 });
+
+describe('a menu of the customer’s own dishes', () => {
+  const ownMenu = { dishes: ['Paneer Curry', 'White Rice'], others: [' Gongura Pappu '] };
+  const own = (overrides: object = {}, status = 201) => book({ menuSlug: undefined, ownMenu, expectedTotal: '0.00', ...overrides }, status);
+
+  it('has no price, and cannot be paid or confirmed, until staff set one', async () => {
+    const window = (await t.agent().get(`${V1}/bookings/window`).expect(200)).body as object;
+    expect(window).toMatchObject({ takesOwnMenus: true });
+    const quote = (await t.agent().post(`${V1}/bookings/quote`).send({ ownMenu, guestCount: 50, swapOptionIds: [], addonIds: [] }).expect(200)).body as object;
+    expect(quote).toMatchObject({ totalAmount: '0.00', dishes: ['White Rice', 'Paneer Curry', 'Gongura Pappu'] });
+
+    const booking = await own({ menuRequest: { changes: [], requirements: 'Less oil' } });
+    const { bookingNumber: number } = booking;
+    expect(booking).toMatchObject({
+      status: 'PENDING', menuName: 'Own menu', isMenuWaiting: true, isPriceOpen: true, totalAmount: '0.00',
+      menuRequest: { state: 'PENDING', isOwn: true, asked: { changes: [], requirements: 'Less oil' } },
+      courses: [{ name: 'Rice', dishes: ['White Rice'] }, { name: 'Curries', dishes: ['Paneer Curry'] }, { name: 'Other dishes', dishes: ['Gongura Pappu'] }],
+    });
+    expect(await due(number)).toMatchObject({ amount: null });
+    for (const status of ['AWAITING_PAYMENT', 'CONFIRMED']) expect(codeOf((await move(number, status).expect(409)).body)).toBe('MENU_REQUEST_OPEN');
+
+    expect(codeOf((await decide(number, {}).expect(422)).body)).toBe('PRICE_REQUIRED');
+    expect(codeOf((await decide(number, { charges: [{ name: 'Menu', chargeType: 'PER_PERSON', price: '0.00' }] }).expect(422)).body)).toBe('PRICE_REQUIRED');
+    expect(codeOf((await decide(number, { decision: 'REJECTED', note: 'No' }).expect(409)).body)).toBe('NO_PACKAGE');
+    await decide(number, { changes: [{ dish: 'Gongura Pappu', replacement: 'Tomato Pappu' }], charges: [{ name: 'Your menu', chargeType: 'PER_PERSON', price: '180.00' }] }).expect(200);
+    const priced = await seen(number);
+    expect(priced).toMatchObject({ isPriceOpen: false, isMenuWaiting: false, totalAmount: '9000.00' });
+    expect(dishesOf(priced)).toEqual(['White Rice', 'Paneer Curry', 'Tomato Pappu']);
+    await move(number, 'AWAITING_PAYMENT').expect(200);
+    expect(await due(number)).toMatchObject({ amount: '9000.00' });
+
+    // What stands in for a menu is never on sale, nor listed for staff.
+    await own();
+    expect(await t.prisma.cateringMenu.count({ where: { slug: '_own' } })).toBe(1);
+    await t.agent().get(`${V1}/catering/menus/_own`).expect(404);
+    expect(JSON.stringify((await (await t.signInStaff('ADMIN')).get(`${V1}/admin/menus`).expect(200)).body)).not.toContain('Own menu');
+  });
+
+  it('is refused with a reason when it makes no sense', async () => {
+    const refused = async (overrides: object, status = 422) => codeOf(await own(overrides, status));
+    expect(await refused({ ownMenu: { dishes: ['Pizza'], others: [] } })).toBe('DISH_UNAVAILABLE');
+    expect(await refused({ ownMenu: { dishes: [], others: [] } })).toBe('MENU_EMPTY');
+    expect(await refused({ ownMenu: { dishes: ['White Rice'], others: ['white rice'] } })).toBe('DISH_CHOSEN_TWICE');
+    expect(await refused({ menuSlug: 'festive-veg-spread' })).toBe('MENU_CHOICE_INVALID');
+    expect(await refused({ guestCount: 1 })).toBe('TOO_FEW_GUESTS');
+    expect(await refused({ menuRequest: { changes: [{ dish: 'White Rice' }] } })).toBe('MENU_REQUEST_INVALID');
+    expect(await refused({ expectedTotal: '10.00' }, 409)).toBe('PRICE_CHANGED');
+    for (const wrong of [null, undefined, { dishes: ['White Rice'] }, { dishes: [], others: [' '] }]) await own({ ownMenu: wrong }, 400);
+    expect(await t.prisma.booking.count()).toBe(0);
+  });
+});

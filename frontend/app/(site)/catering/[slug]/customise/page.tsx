@@ -27,7 +27,7 @@ export default async function CustomisePage({ params }: PageProps<"/catering/[sl
       <TextLink href={`/catering/${menu.slug}`}>{menu.name}</TextLink>
       <h1 className="mt-6 text-4xl text-green sm:text-5xl">Customise your menu</h1>
       <p className="mt-3 mb-10 text-lg">
-        {menu.name}, for {menu.minGuests} to {menu.maxGuests} guests
+        {menu.name}, for {menu.minGuests} to {menu.maxGuests} guests. Want quite different dishes? <TextLink href="/catering/make-your-own">Make your own menu</TextLink>
       </p>
       <CustomiseMenu menu={{ slug: menu.slug, name: menu.name, pricePerPerson: menu.pricePerPerson, courses: byCourse(menu.dishes).map(({ name, dishes }) => ({ name, dishes: dishes.map((dish) => dish.name) })) }} />
       <section className="mt-14 border-t border-line pt-8">

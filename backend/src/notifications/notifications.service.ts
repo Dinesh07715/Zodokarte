@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { PolicySnapshot } from '../bookings/booking.mapper.js';
-import { menuRequestOf, wishesText } from '../bookings/menu-request.js';
+import { isPriceOpen, menuRequestOf, wishesText } from '../bookings/menu-request.js';
 import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
 import { Prisma, type NotificationChannel } from '../generated/prisma/client.js';
@@ -103,14 +103,14 @@ export class NotificationsService {
         meal: b.slot === 'LUNCH' ? 'lunch' : 'dinner',
         menu: b.menuName,
         guests: String(b.guestCount),
-        total: rupees(b.totalAmount),
+        total: isPriceOpen(b) ? 'not set yet, because we price your own menu first' : rupees(b.totalAmount),
         delivery: !agreed ? '' : agreed.charge === null ? 'not known yet, so not in the total' : inTotal(new Prisma.Decimal(agreed.charge)),
         advance: rupees(b.advanceAmount.sub(b.amountPaid).clampedTo(0, b.totalAmount)),
         paid: rupees(b.amountPaid),
         balance: rupees(b.totalAmount.sub(b.amountPaid)),
         deadline: time(b.holdExpiresAt),
         // Only while they wait. Afterwards the booking itself says what was agreed.
-        changes: request?.state === 'PENDING' ? wishesText(request.asked) : '',
+        changes: request?.state === 'PENDING' ? [...(request.isOwn ? [request.package.map((dish) => dish.dishName).join(', ')] : []), ...[wishesText(request.asked)].filter(Boolean)].join('; ') : '',
         link: link(`/my-bookings/${b.bookingNumber}`, `/admin/bookings/${b.bookingNumber}`),
       },
     };

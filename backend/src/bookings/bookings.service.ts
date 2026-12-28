@@ -20,7 +20,7 @@ import { bookingInclude, canWithdraw, deliveryLine, toBooking, toDelivery, toPri
 import { deliverySlots, deliveryTimes, isBookingOpen, NEXT_STATUSES, slotStatus, timeStatus, type BookingSettings, type SlotStatus } from './booking-rules.js';
 import type { BookingResponse, BookingSummaryResponse, CheckEventDto, CheckEventResponse, CreateBookingDto, DayResponse, MenuWishesDto, PriceDto, QuoteDto, QuoteResponse, ReachDto, ReachResponse } from './bookings.dto.js';
 import { changedDishes, isWaiting, strayChange, type MenuRequest } from './menu-request.js';
-import { addDelivery, pricedMenuInclude, quoteBooking, type Quote } from './pricing.js';
+import { addDelivery, pricedMenuInclude, OWN_MENU_NAME, quoteBooking, quoteOwnMenu, type Quote } from './pricing.js';
 
 type Tx = Prisma.TransactionClient;
 interface StatusChange {
@@ -37,6 +37,7 @@ const MESSAGES: Partial<Record<BookingStatus, NotificationEvent>> = {
   DELIVERED: 'booking.delivered',
   CANCELLED: 'booking.cancelled',
 };
+const OWN_MENU_SLUG = '_own';
 const SLOTS: MealSlot[] = ['LUNCH', 'DINNER'];
 /** Unconfirmed requests hold real capacity, so one customer may not pile them up. */
 const MAX_PENDING_PER_CUSTOMER = 3;
@@ -56,9 +57,14 @@ function timesOf(settings: BookingSettings, { eventDate, slot, deliverySlot }: P
   return times;
 }
 /** What the customer would like changed, checked against the dishes they get. null: nothing. */
-function menuRequestFor(wishes: MenuWishesDto | undefined, dishes: Quote['dishes']): MenuRequest | null {
+function menuRequestFor(wishes: MenuWishesDto | undefined, dishes: Quote['dishes'], isOwn: boolean): MenuRequest | null {
   const changes = (wishes?.changes ?? []).map(({ dish, replacement }) => ({ dish, replacement: replacement ?? null }));
   const requirements = wishes?.requirements ?? null;
+  if (isOwn) {
+    // They choose the dishes themselves, so there is nothing to change.
+    if (changes.length > 0) throw new UnprocessableEntityException({ code: 'MENU_REQUEST_INVALID', message: 'Please change the dishes of your own menu itself.' });
+    return { state: 'PENDING', isOwn, package: dishes, asked: { changes, requirements }, agreed: null, chargeIds: [], note: null, decidedAt: null };
+  }
   if (changes.length === 0 && !requirements) return null;
   const stray = strayChange(dishes, changes);
   if (stray) throw new UnprocessableEntityException({ code: 'MENU_REQUEST_OUTDATED', message: `${stray.dish} is not part of this menu any more, or was already changed. Please look at your menu changes again.` });
@@ -90,6 +96,7 @@ export class BookingsService {
       chargesDelivery: true,
       takesOnionPreference: true,
       takesMenuRequests: true,
+      takesOwnMenus: true,
     };
   }
 
@@ -206,7 +213,7 @@ export class BookingsService {
       const availabilityId = await this.reserve(tx, dto, settings);
 
       // Extras chosen at a set price come after the dishes of the package.
-      const menuRequest = menuRequestFor(dto.menuRequest, quote.dishes.slice(0, quote.dishes.length - dto.addonIds.length));
+      const menuRequest = menuRequestFor(dto.menuRequest, quote.dishes.slice(0, quote.dishes.length - dto.addonIds.length), !!dto.ownMenu);
       // Whoever asks for changes, or whose delivery has no price yet, sees the final price before paying.
       const paysNow = canPayOnline(settings, this.env) && !settings['payments.reviewBookingsFirst'] && !menuRequest && quote.delivery?.charge !== null;
       const status = paysNow ? 'AWAITING_PAYMENT' : 'PENDING';
@@ -240,7 +247,7 @@ export class BookingsService {
           lessSpice: needs.lessSpice,
           jainFood: needs.jainFood,
           specialInstructions: needs.instructions,
-          menuId: quote.menu.id,
+          menuId: quote.menu.id ?? (await this.ownMenuRow(tx)),
           menuName: quote.menu.name,
           basePricePerPerson: quote.basePricePerPerson,
           pricePerPerson: quote.pricePerPerson,
@@ -371,13 +378,32 @@ export class BookingsService {
     throw unavailable(row.isBlocked || row.isHoliday ? 'CLOSED' : 'FULL');
   }
 
-  private async price(db: Tx, dto: QuoteDto, settings: BookingSettings, destination: EventDelivery | null): Promise<Quote & { menu: { id: string; name: string } }> {
+  private async price(db: Tx, dto: QuoteDto, settings: BookingSettings, destination: EventDelivery | null): Promise<Quote & { menu: { id: string | null; name: string } }> {
+    if (dto.ownMenu) {
+      if (dto.menuSlug !== undefined || dto.swapOptionIds.length > 0 || dto.addonIds.length > 0) throw new UnprocessableEntityException({ code: 'MENU_CHOICE_INVALID', message: 'Choose either a menu or your own dishes.' });
+      const dishes = await db.dish.findMany({ where: { name: { in: dto.ownMenu.dishes }, isActive: true, deletedAt: null }, include: { category: true } });
+      const { _min: smallest } = await db.cateringMenu.aggregate({ where: { isActive: true, deletedAt: null }, _min: { minGuests: true } });
+      const own = quoteOwnMenu(dishes, dto.ownMenu, dto.guestCount, smallest.minGuests ?? 0, settings);
+      return { ...(destination ? addDelivery(own, destination) : own), menu: { id: null, name: OWN_MENU_NAME } };
+    }
     // One after the other: inside a transaction both use the same connection.
     const menu = await db.cateringMenu.findFirst({ where: { slug: dto.menuSlug, isActive: true, deletedAt: null }, include: pricedMenuInclude });
     const addons = await db.menuAddon.findMany({ where: { id: { in: dto.addonIds } }, include: { dish: { include: { category: true } } } });
     if (!menu) throw new UnprocessableEntityException({ code: 'MENU_UNAVAILABLE', message: 'This menu is no longer offered. Please choose another.' });
     const food = quoteBooking(menu, addons, dto, settings);
     return { ...(destination ? addDelivery(food, destination) : food), menu };
+  }
+
+  /**
+   * Every booking belongs to a menu. This one stands for "none of them": it is never on sale and, as a deleted menu,
+   * never listed. No name of a menu can lead to its slug.
+   */
+  private async ownMenuRow(tx: Tx): Promise<string> {
+    await tx.$executeRaw`
+      INSERT INTO catering_menus (id, slug, name, price_per_person, min_guests, is_active, deleted_at, updated_at)
+      VALUES (gen_random_uuid(), ${OWN_MENU_SLUG}, ${OWN_MENU_NAME}, 1, 1, false, now(), now())
+      ON CONFLICT (slug) DO NOTHING`;
+    return (await tx.cateringMenu.findUniqueOrThrow({ where: { slug: OWN_MENU_SLUG }, select: { id: true } })).id;
   }
 
   private async openSettings(): Promise<BookingSettings> {

@@ -73,7 +73,7 @@ export async function startApp(env: Record<string, string> = {}) {
       await prisma.auditLog.deleteMany();
       await prisma.user.deleteMany();
       await prisma.dailyMenu.deleteMany({ where: { note: 'test' } });
-      await prisma.cateringMenu.deleteMany({ where: { slug: { startsWith: 'test-' } } });
+      await prisma.cateringMenu.deleteMany({ where: { OR: [{ slug: { startsWith: 'test-' } }, { slug: '_own' }] } });
       await prisma.dish.deleteMany({ where: { slug: { startsWith: 'test-' } } });
       await prisma.dishCategory.deleteMany({ where: { slug: { startsWith: 'test-' } } });
       await prisma.menuCategory.deleteMany({ where: { slug: { startsWith: 'test-' } } });

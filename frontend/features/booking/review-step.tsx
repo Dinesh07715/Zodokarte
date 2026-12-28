@@ -12,7 +12,7 @@ import { usePaymentStatus } from "@/features/payments/api";
 import { longDate, phoneNumber, rupees } from "@/lib/format";
 import { SLOT_NAMES, slotText, type Quote } from "./api";
 import { WishList } from "./menu-request";
-import type { MenuRequestBody } from "./menu-wishes";
+import { OWN_MENU, type MenuRequestBody } from "./menu-wishes";
 import { needsList, venueText } from "./booking-details";
 import type { BookableMenu } from "./booking-wizard";
 import type { CheckedEvent } from "./event-form";
@@ -43,7 +43,8 @@ export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price,
   const user = session.data?.user;
   const needsPhone = useNeedsPhone(user);
   const isDeliveryUnknown = price.delivery?.charge === null;
-  const paysNext = payment.data?.isAvailable && !payment.data.reviewBookingsFirst && !menuRequest && !isDeliveryUnknown;
+  const paysNext = payment.data?.isAvailable && !payment.data.reviewBookingsFirst && !menuRequest && menu.slug !== OWN_MENU && !isDeliveryUnknown;
+  const isOwn = menu.slug === OWN_MENU;
   const total = rupees(price.totalAmount);
   const rows = [
     ["Event date", longDate(payload.eventDate)],
@@ -75,32 +76,32 @@ export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price,
         <div className="border-t border-line pt-6">
           <h3 className="text-xl text-green">{menu.name}</h3>
           {menu.description && <p className="mt-1 text-muted">{menu.description}</p>}
-          <h4 className="mt-3 font-semibold">{menuRequest ? "Original package" : "Dishes included"}</h4>
+          <h4 className="mt-3 font-semibold">{isOwn ? "Dishes you chose" : menuRequest ? "Original package" : "Dishes included"}</h4>
           <ul className="mt-1 mb-5 list-disc pl-5 marker:text-terracotta sm:columns-2">
             {price.dishes.map((dish) => (
               <li key={dish}>{dish}</li>
             ))}
           </ul>
           {menuRequest && (
-            <div role="group" aria-label="Your requested changes" className="mb-5 space-y-2 rounded-lg border border-spice p-4">
-              <h4 className="font-semibold">Your requested changes</h4>
+            <div role="group" aria-label={isOwn ? "Your requirements" : "Your requested changes"} className="mb-5 space-y-2 rounded-lg border border-spice p-4">
+              <h4 className="font-semibold">{isOwn ? "Your requirements" : "Your requested changes"}</h4>
               <WishList {...menuRequest} />
-              <p className="text-muted">Not approved yet. We check them after you book. The price below is for the original package.</p>
+              <p className="text-muted">Not approved yet. We check them after you book.{!isOwn && " The price below is for the original package."}</p>
             </div>
           )}
           <div className="flex flex-wrap gap-3">
             <Button variant="secondary" onClick={onEditMenu}>
               Change menu
             </Button>
-            {canAskForChanges && (
-              <ButtonLink href={`/catering/${menu.slug}/customise`} variant="secondary">
-                {menuRequest ? "Edit my changes" : "Customise menu"}
+            {(isOwn || canAskForChanges) && (
+              <ButtonLink href={isOwn ? `/catering/${OWN_MENU}` : `/catering/${menu.slug}/customise`} variant="secondary">
+                {isOwn ? "Change my dishes" : menuRequest ? "Edit my changes" : "Customise menu"}
               </ButtonLink>
             )}
           </div>
         </div>
         <div className="space-y-4 border-t border-line pt-6">
-          <PriceSummary price={price} guestCount={guestCount} />
+          <PriceSummary price={price} guestCount={guestCount} isPriceOpen={isOwn} />
           <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-2">
             <dt>Taxes</dt>
             <dd className="text-right">Included in the price</dd>
@@ -118,7 +119,9 @@ export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price,
         <div>
           <h3 id="confirm-title" className="text-2xl text-green">{paysNext ? "Payment comes next" : "Nothing to pay now"}</h3>
           <p className="mt-2">
-            {menuRequest
+            {isOwn
+              ? "We check your dishes and set the price first. You then see the final menu and price, and pay only after that."
+              : menuRequest
               ? "We check your menu changes first. You then see the final menu and price, and pay only after that."
               : isDeliveryUnknown
               ? "We work out the delivery charge first and add it to your booking. You pay only after that."

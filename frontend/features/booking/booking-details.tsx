@@ -80,10 +80,10 @@ export function BookingDetails({ booking }: { booking: Booking }) {
         </dl>
       </Block>
       <Block title="Price">
-        <PriceSummary price={booking.price} guestCount={booking.guestCount} />
+        <PriceSummary price={booking.price} guestCount={booking.guestCount} isPriceOpen={booking.isPriceOpen} />
         <p className="mt-3 text-muted">{taxesAndDelivery(booking)}</p>
         <p className="mt-3">
-          Paid so far: {rupees(booking.amountPaid)}. Left to pay: {rupees(booking.balanceAmount)}.
+          Paid so far: {rupees(booking.amountPaid)}.{!booking.isPriceOpen && ` Left to pay: ${rupees(booking.balanceAmount)}.`}
         </p>
       </Block>
       <div className="lg:col-span-2">

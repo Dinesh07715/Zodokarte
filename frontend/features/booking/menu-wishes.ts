@@ -9,7 +9,17 @@ export interface MenuWishes {
   /** By dish. null: leave it out. Text: serve this instead, "" while it is not written yet. */
   changes: Record<string, string | null>;
   requirements: string;
+  /** Under `OWN_MENU` only: the dishes chosen in place of a menu. */
+  own?: OwnDishes;
 }
+export interface OwnDishes {
+  dishes: { name: string; course: string }[];
+  /** Not on the kitchen's list. */
+  others: string[];
+}
+/** Stands where a menu's own address name would. */
+export const OWN_MENU = "make-your-own";
+export const NO_OWN: OwnDishes = { dishes: [], others: [] };
 export const NO_WISHES: MenuWishes = { changes: {}, requirements: "" };
 
 type ByMenu = Record<string, MenuWishes>;

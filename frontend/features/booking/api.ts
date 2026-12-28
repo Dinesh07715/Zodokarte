@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { plainTime } from "@/features/contact/hours";
-import { clockTime } from "@/lib/format";
+import { clockTime, rupees } from "@/lib/format";
 
 export const SLOTS = ["BREAKFAST", "LUNCH", "DINNER"] as const;
 export type Slot = (typeof SLOTS)[number];
@@ -39,6 +39,8 @@ export const bookingWindow = z.object({
   takesOnionPreference: z.boolean().default(false),
   /** An older API refuses a booking that asks for menu changes. */
   takesMenuRequests: z.boolean().default(false),
+  /** An older API books menus only. */
+  takesOwnMenus: z.boolean().default(false),
 });
 export type DeliverySlots = z.output<typeof bookingWindow>["deliverySlots"];
 
@@ -99,14 +101,21 @@ export const bookingSummary = z.object({
   amountPaid: z.string().optional(),
   /** Menu changes were asked for, and nobody has decided yet. */
   isMenuWaiting: z.boolean().default(false),
+  /** The customer chose the dishes, and their price is not set yet. The total is without them. */
+  isPriceOpen: z.boolean().default(false),
 });
 export type BookingSummary = z.output<typeof bookingSummary>;
+
+/** Never ₹0 for food that has no price yet. */
+export const totalText = ({ isPriceOpen, totalAmount }: Pick<BookingSummary, "isPriceOpen" | "totalAmount">) => (isPriceOpen ? "price not set yet" : rupees(totalAmount));
 
 const courses = z.array(z.object({ name: z.string(), dishes: z.array(z.string()) }));
 /** `replacement: null`: the dish is left out. */
 const wishes = z.object({ changes: z.array(z.object({ dish: z.string(), replacement: z.string().nullable() })), requirements: z.string().nullable() });
 const menuRequest = z.object({
   state: z.enum(["PENDING", "APPROVED", "REJECTED"]),
+  /** `package` is what the customer chose. There is no menu behind it. */
+  isOwn: z.boolean().default(false),
   /** The original package. The booking's own `courses` are what is served. */
   package: courses,
   asked: wishes,

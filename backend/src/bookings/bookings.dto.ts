@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
-  ArrayMaxSize, ArrayUnique, Equals, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested,
+  ArrayMaxSize, ArrayUnique, Equals, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateIf, ValidateNested,
 } from 'class-validator';
 import { ContactDto, VenueDto } from '../common/contact.dto.js';
 import { IsCoordinate, IsDay, IsMoney, IsPincode, IsPlaceId, OptionalText, Text } from '../common/validators.js';
@@ -16,8 +16,15 @@ export class AvailabilityQuery {
   @ApiProperty() @Type(() => Number) @IsInt() @Min(1) @Max(100_000) guests!: number;
 }
 
+/** Dishes of the customer's own choice, in place of a menu. Staff set the price. */
+export class OwnMenuDto {
+  @ApiProperty({ type: [String], description: 'Dishes of the kitchen, by name; see /catering/dishes' }) @IsArray() @ArrayMaxSize(100) @ArrayUnique() @IsString({ each: true }) @IsNotEmpty({ each: true }) @MaxLength(200, { each: true }) dishes!: string[];
+  @ApiProperty({ type: [String], description: 'Dishes that are not on the kitchen’s list' }) @IsArray() @ArrayMaxSize(20) @Transform(({ value }: { value: unknown }) => (Array.isArray(value) ? value.map((v: unknown) => (typeof v === 'string' ? v.trim() : v)) : value)) @IsString({ each: true }) @IsNotEmpty({ each: true }) @MaxLength(100, { each: true }) others!: string[];
+}
+
 export class QuoteDto {
-  @ApiProperty({ example: 'festive-veg-spread' }) @IsString() @MaxLength(200) menuSlug!: string;
+  @ApiPropertyOptional({ example: 'festive-veg-spread', description: 'Needed unless `ownMenu` is given' }) @ValidateIf((dto: QuoteDto) => !dto.ownMenu) @IsString() @MaxLength(200) menuSlug?: string;
+  @ApiPropertyOptional({ type: OwnMenuDto, description: 'In place of `menuSlug`. The food has no price until staff set one: the total is that of the delivery alone.' }) @IsOptional() @ValidateNested() @Type(() => OwnMenuDto) ownMenu?: OwnMenuDto;
   @ApiProperty() @IsInt() @Min(1) @Max(100_000) guestCount!: number;
   @ApiProperty({ type: [String] }) @IsArray() @ArrayMaxSize(50) @ArrayUnique() @IsUUID(undefined, { each: true }) swapOptionIds!: string[];
   @ApiProperty({ type: [String] }) @IsArray() @ArrayMaxSize(50) @ArrayUnique() @IsUUID(undefined, { each: true }) addonIds!: string[];
@@ -115,6 +122,7 @@ export class BookingWindowResponse {
   @ApiProperty({ description: 'Always true: delivery is charged by itself, and /bookings/quote takes the address' }) chargesDelivery!: boolean;
   @ApiProperty({ description: 'Always true: a booking may say whether the food is cooked with onions' }) takesOnionPreference!: boolean;
   @ApiProperty({ description: 'Always true: a booking may ask for changes to the menu' }) takesMenuRequests!: boolean;
+  @ApiProperty({ description: 'Always true: dishes can be chosen one by one in place of a menu' }) takesOwnMenus!: boolean;
 }
 
 export class CheckEventResponse {
@@ -175,6 +183,7 @@ export class BookingSummaryResponse {
   @ApiProperty() advanceAmount!: string;
   @ApiProperty({ description: 'Net of refunds. Only payments the server has verified, or staff have recorded.' }) amountPaid!: string;
   @ApiProperty({ description: 'The customer asked for menu changes, and staff have not decided yet' }) isMenuWaiting!: boolean;
+  @ApiProperty({ description: 'The customer chose the dishes, and staff have not set their price yet: the total is without the food' }) isPriceOpen!: boolean;
 }
 /** Older bookings only. */
 export class ScheduleResponse {
@@ -189,6 +198,7 @@ export class BookedCourseResponse {
 }
 export class MenuRequestResponse {
   @ApiProperty({ enum: MENU_REQUEST_STATES }) state!: MenuRequestState;
+  @ApiProperty({ description: 'The customer chose the dishes: `package` is that choice, and there is no menu to go back to' }) isOwn!: boolean;
   @ApiProperty({ type: [BookedCourseResponse], description: 'The original package' }) package!: BookedCourseResponse[];
   @ApiProperty({ type: MenuWishesDto }) asked!: MenuWishesDto;
   @ApiProperty({ type: MenuWishesDto, nullable: true, description: 'What staff approved, which may differ' }) agreed!: MenuWishesDto | null;

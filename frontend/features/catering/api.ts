@@ -62,6 +62,14 @@ export async function getPopularDishes(): Promise<Dish[]> {
   return apiGet("/catering/dishes?featured=true", z.array(dish));
 }
 
+/** Everything the kitchen cooks, in course order. */
+export async function getDishes(): Promise<Dish[]> {
+  "use cache";
+  cacheLife("content");
+  cacheTag("menus");
+  return apiGet("/catering/dishes", z.array(dish));
+}
+
 export async function getTodaysMenu() {
   "use cache: remote"; // Shared between server instances: this is read at request time.
   cacheLife("minutes");
