@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
-import { hasBreakfast } from "./forms";
+import { hasBreakfast, isLoaded } from "./forms";
 import { canSignIn, enterCode, newPhone, staffSignIn } from "./sign-in";
 
 test.skip(!canSignIn, "needs API_LOG, STAFF_EMAIL and STAFF_PASSWORD: see the root README");
@@ -13,7 +13,6 @@ async function openAdmin(page: Page, path: string) {
   await staffSignIn(page);
   await expect(page.getByRole("banner")).toBeVisible();
 }
-const isLoaded = (page: Page) => expect(page.getByText("Loading…")).toHaveCount(0);
 
 test("every new admin page loads and is accessible", async ({ page }) => {
   test.slow();

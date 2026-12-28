@@ -4,10 +4,10 @@ import { Bell, CircleUser, Menu, Search, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ErrorNotice, Loading } from "@/components/form";
 import { useSession } from "@/features/auth/api";
 import { SignOutButton } from "@/features/auth/login-page";
 import { useAttention, type Attention } from "./api";
+import { LoadingArea, LoadState } from "@/components/loading";
 
 type Role = "STAFF" | "ADMIN" | "SUPER_ADMIN";
 interface Item {
@@ -88,7 +88,13 @@ export function AdminShell({ name, children }: { name: string; children: ReactNo
     if (mustSignIn) router.replace(`/admin/login?next=${encodeURIComponent(pathname)}`);
   }, [mustSignIn, pathname, router]);
 
-  if (!isStaff) return <main id="main" className="container-page py-16">{session.error ? <ErrorNotice error={session.error} /> : <Loading />}</main>;
+  if (!isStaff) {
+    return (
+      <EmptyFrame name={name}>
+        {session.error ? <LoadState query={session} label="your account" /> : <LoadingArea label={mustSignIn ? "the sign-in page" : "your account"} />}
+      </EmptyFrame>
+    );
+  }
   return (
     <Frame name={name} role={user.role as Role} email={user.email}>
       {children}
@@ -96,11 +102,35 @@ export function AdminShell({ name, children }: { name: string; children: ReactNo
   );
 }
 
+/** The same frame before we know who is looking, without anything to use. */
+export const EmptyFrame = ({ name, children }: { name: string; children?: ReactNode }) => (
+  <div className="grow lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
+    <div aria-hidden className="bg-green px-3 py-5 text-white max-lg:hidden lg:sticky lg:top-0 lg:h-dvh">
+      <p className="mb-6 px-3 font-display text-2xl">{name}</p>
+      <div className="space-y-5 px-3 opacity-20">
+        {["w-24", "w-20", "w-28", "w-16", "w-20", "w-32", "w-24", "w-28", "w-20"].map((width, i) => (
+          <span key={i} className={`block h-3.5 rounded-sm bg-cream ${width}`} />
+        ))}
+      </div>
+    </div>
+    <div className="flex min-w-0 flex-col">
+      <div aria-hidden className="sticky top-0 z-20 flex h-18 items-center gap-4 border-b border-line bg-cream px-3 sm:px-8">
+        <span className="h-11 w-full max-w-md rounded-md border border-line bg-white" />
+        <span className="ml-auto size-8 shrink-0 rounded-full bg-line" />
+      </div>
+      <main id="main" className="w-full max-w-6xl grow px-5 py-8 sm:px-8">
+        {children}
+      </main>
+    </div>
+  </div>
+);
+
 const iconButton = "relative grid size-12 place-items-center rounded-md text-green hover:bg-sand";
 
 function Frame({ name, role, email, children }: { name: string; role: Role; email: string | null; children: ReactNode }) {
   const pathname = usePathname();
-  const waiting = useAttention().data;
+  const attention = useAttention();
+  const waiting = attention.data;
   const [isNavOpen, setIsNavOpen] = useState(false);
   return (
     <div className="grow lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
@@ -153,6 +183,7 @@ function Frame({ name, role, email, children }: { name: string; role: Role; emai
             {(close) => (
               <>
                 <h2 className="mb-2 text-xl text-green">Waiting for you</h2>
+                <LoadState query={attention} label="what is waiting" />
                 {waiting && <WaitingList waiting={waiting} onChoose={close} />}
               </>
             )}

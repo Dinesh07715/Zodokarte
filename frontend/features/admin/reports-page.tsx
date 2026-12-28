@@ -4,12 +4,14 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { z } from "zod";
-import { Button, ErrorNotice, Loading, TextField } from "@/components/form";
+import { Button, TextField } from "@/components/form";
 import { request } from "@/lib/browser-api";
 import { kitchenDay, longDate, monthName, phoneNumber, rupees, shiftMonth, shortDate } from "@/lib/format";
 import { adminPath } from "@/lib/navigation";
 import { AdminTitle } from "./admin-shell";
 import { MoneyChart } from "./chart";
+import { LoadState } from "@/components/loading";
+import { ReportsSkeleton } from "./skeletons";
 
 const moneyRow = z.object({ period: z.string(), catering: z.string().transform(Number), snacks: z.string().transform(Number) });
 const report = z.object({
@@ -58,8 +60,9 @@ export function ReportsPage() {
         <TextField label="From" type="date" max={to} value={from} onChange={(e) => e.target.value && setRange({ from: e.target.value, to })} />
         <TextField label="Until" type="date" min={from} value={to} onChange={(e) => e.target.value && setRange({ from, to: e.target.value })} />
       </div>
-      {query.isPending && <Loading />}
-      <ErrorNotice error={query.error} />
+      <LoadState query={query} label="reports">
+        <ReportsSkeleton />
+      </LoadState>
       {data && (
         <div className={`space-y-12 ${query.isPlaceholderData ? "opacity-60" : ""}`}>
           <dl className="grid gap-x-8 gap-y-6 sm:grid-cols-2">

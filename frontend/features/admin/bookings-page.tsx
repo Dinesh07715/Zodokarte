@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { use, useState } from "react";
-import { Button, ErrorNotice, Loading, TextField } from "@/components/form";
+import { Button, ErrorNotice, TextField } from "@/components/form";
 import { TextLink } from "@/components/section";
 import { type Booking, deliveredText, STATUS_NAMES, SLOT_NAMES, type BookingStatus } from "@/features/booking/api";
 import { PaymentState } from "@/features/payments/payment-state";
@@ -16,16 +16,19 @@ import { MenuDecision } from "./menu-decision";
 import { PaymentsFor } from "./payments-page";
 import { ContactCustomer, ListFilter, NoteList, Pager, StatusChange, toQuery } from "./list-parts";
 import { adminBooking, bookingList, useChange } from "./api";
+import { LoadState } from "@/components/loading";
+import { BookingSkeleton, RowsSkeleton } from "./skeletons";
 
 export function BookingsPage() {
   const [filter, setFilter] = useState({ status: "PENDING", search: "", page: "1" });
-    const query = useQuery({ queryKey: ["admin", "bookings", filter], queryFn: () => request(bookingList, "GET", `/admin/bookings?${toQuery(filter)}`), refetchInterval: 60_000 });
+  const query = useQuery({ queryKey: ["admin", "bookings", filter], queryFn: () => request(bookingList, "GET", `/admin/bookings?${toQuery(filter)}`), refetchInterval: 60_000 });
   return (
     <>
       <AdminTitle title="Bookings" />
       <ListFilter filter={filter} statuses={STATUS_NAMES} onChange={setFilter} />
-      {query.isPending && <Loading />}
-      <ErrorNotice error={query.error} />
+      <LoadState query={query} label="bookings">
+        <RowsSkeleton />
+      </LoadState>
       {query.data?.bookings.length === 0 && <p className="text-lg">No bookings match.</p>}
       <ul className="divide-y divide-line">
         {query.data?.bookings.map((b) => (
@@ -110,8 +113,17 @@ export function AdminBookingPage({ params }: { params: Promise<{ number: string 
   const delivery = useChange(adminBooking, queryKey);
   const addNote = useChange(adminBooking, queryKey);
 
-  if (query.isPending) return <Loading />;
-  if (!query.data) return <ErrorNotice error={query.error} />;
+  if (!query.data) {
+    return (
+      <>
+        <TextLink href="/admin/bookings">All bookings</TextLink>
+        <AdminTitle title={number} />
+        <LoadState query={query} label="booking details">
+          <BookingSkeleton />
+        </LoadState>
+      </>
+    );
+  }
   const booking = query.data;
   const isDeliveryOpen = booking.status === "PENDING" && booking.price.delivery?.charge === null;
   return (

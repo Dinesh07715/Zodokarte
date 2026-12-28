@@ -3,19 +3,29 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { z } from "zod";
-import { Button, Checkbox, ErrorNotice, Loading, TextField } from "@/components/form";
+import { Button, Checkbox, ErrorNotice, TextField } from "@/components/form";
 import { distance, PACKAGING_NAMES, PACKAGINGS } from "@/features/snacks/schemas";
 import { request } from "@/lib/browser-api";
 import { rupees } from "@/lib/format";
 import { AdminTitle, PendingBadge } from "./admin-shell";
 import { adminDelivery, requestChange, useChange, type AdminZone, type CategoryDelivery } from "./api";
+import { LoadState } from "@/components/loading";
+import { DeliverySkeleton } from "./skeletons";
 
 const KEY = ["admin", "delivery"];
 
 export function DeliveryPage() {
   const query = useQuery({ queryKey: KEY, queryFn: () => request(adminDelivery, "GET", "/admin/delivery") });
-  if (query.isPending) return <Loading />;
-  if (!query.data) return <ErrorNotice error={query.error} />;
+  if (!query.data) {
+    return (
+      <div className="max-w-4xl">
+        <AdminTitle title="Delivery Settings" />
+        <LoadState query={query} label="delivery settings">
+          <DeliverySkeleton />
+        </LoadState>
+      </div>
+    );
+  }
   const { catering, snacks, zones, pincodes, maps } = query.data;
   return (
     <div className="max-w-4xl">

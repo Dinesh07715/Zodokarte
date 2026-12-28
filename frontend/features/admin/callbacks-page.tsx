@@ -6,7 +6,7 @@ import Link from "next/link";
 import { use, useState } from "react";
 import { z } from "zod";
 import { ButtonLink } from "@/components/button-link";
-import { Button, ErrorNotice, Loading } from "@/components/form";
+import { Button, ErrorNotice } from "@/components/form";
 import { TextLink } from "@/components/section";
 import { callback, REASON_NAMES } from "@/features/contact/api";
 import { request } from "@/lib/browser-api";
@@ -14,6 +14,8 @@ import { dateTime, phoneNumber, whatsappLink } from "@/lib/format";
 import { AdminTitle } from "./admin-shell";
 import { useChange } from "./api";
 import { ListFilter, NoteList, Pager, toQuery } from "./list-parts";
+import { LoadState } from "@/components/loading";
+import { RecordSkeleton, RowsSkeleton } from "./skeletons";
 
 const STATUSES = ["NEW", "CONTACTED", "COMPLETED", "CANCELLED"] as const;
 type Status = (typeof STATUSES)[number];
@@ -32,8 +34,9 @@ export function CallbacksPage() {
         <p>These customers asked to be phoned. The website never calls them by itself.</p>
       </AdminTitle>
       <ListFilter filter={filter} statuses={STATUS_NAMES} searchLabel="Name or phone" onChange={setFilter} />
-      {query.isPending && <Loading />}
-      <ErrorNotice error={query.error} />
+      <LoadState query={query} label="callback requests">
+        <RowsSkeleton />
+      </LoadState>
       {query.data?.callbacks.length === 0 && <p className="text-lg">No requests match.</p>}
       <ul className="divide-y divide-line">
         {query.data?.callbacks.map((c) => (
@@ -71,8 +74,16 @@ export function AdminCallbackPage({ params }: { params: Promise<{ id: string }> 
   const query = useQuery({ queryKey, queryFn: () => request(detail, "GET", path) });
   const status = useChange(detail, queryKey);
   const note = useChange(detail, queryKey);
-  if (query.isPending) return <Loading />;
-  if (!query.data) return <ErrorNotice error={query.error} />;
+  if (!query.data) {
+    return (
+      <>
+        <TextLink href="/admin/callbacks">All callback requests</TextLink>
+        <LoadState query={query} label="callback request">
+          <RecordSkeleton />
+        </LoadState>
+      </>
+    );
+  }
   const c = query.data;
   return (
     <>

@@ -1,6 +1,9 @@
 import { expect, type Page } from "@playwright/test";
 import { enterCode } from "./sign-in";
 
+/** Nothing on an admin page is still to come. */
+export const isLoaded = (page: Page) => expect(page.locator("[data-loading]").filter({ visible: true })).toHaveCount(0);
+
 /** A delivery slot of a meal in the booking form. */
 export async function chooseSlot(page: Page, meal: "Lunch" | "Dinner" = "Lunch") {
   await page.getByRole("radio", { name: meal === "Lunch" ? "12:00 pm to 12:30 pm" : "7:00 pm to 8:00 pm" }).check();

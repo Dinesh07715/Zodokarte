@@ -2,7 +2,9 @@
 
 import { useState, type ReactNode } from "react";
 import { ButtonLink } from "@/components/button-link";
-import { Button, Checkbox, ErrorNotice, Loading } from "@/components/form";
+import { Button, Checkbox } from "@/components/form";
+import { LoadState } from "@/components/loading";
+import { ButtonBar, Lines } from "@/components/skeletons";
 import { useNeedsPhone, useSession } from "@/features/auth/api";
 import { CustomerSignIn } from "@/features/auth/customer-sign-in";
 import { OtpForm } from "@/features/auth/otp-form";
@@ -130,8 +132,10 @@ export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price,
         <p>
           We contact you on <strong className="font-semibold">{contact.phone}</strong>.
         </p>
-        {session.isPending && <Loading />}
-        <ErrorNotice error={session.error} />
+        <LoadState query={session} label="your account">
+          <Lines />
+          <ButtonBar className="mt-4 w-44" />
+        </LoadState>
         {session.data &&
           (!user ? (
             <>

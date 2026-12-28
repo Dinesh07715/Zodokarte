@@ -4,16 +4,23 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { ButtonLink } from "@/components/button-link";
-import { Button, ErrorNotice, Loading, TextField } from "@/components/form";
+import { Button, ErrorNotice, TextField } from "@/components/form";
+import { LoadState } from "@/components/loading";
 import { TextLink } from "@/components/section";
+import { CartSkeleton } from "@/components/site-skeletons";
 import { rupees } from "@/lib/format";
 import { useCart, useCartChange, type Cart, type CartItem } from "./api";
 import { Quantity } from "./quantity";
 
 export function CartPage() {
   const cart = useCart();
-  if (cart.isPending) return <Loading />;
-  if (!cart.data) return <ErrorNotice error={cart.error} />;
+  if (!cart.data) {
+    return (
+      <LoadState query={cart} label="your cart">
+        <CartSkeleton />
+      </LoadState>
+    );
+  }
   const { items, isOpen, delivery } = cart.data;
   // The address can also be given at the checkout, which works out the delivery from it.
   const canContinue = cart.data.canCheckout || (isOpen && !delivery && !items.some((i) => i.problem));

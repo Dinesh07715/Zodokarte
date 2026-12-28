@@ -5,8 +5,10 @@ import Link from "next/link";
 import { use } from "react";
 import { z } from "zod";
 import { ButtonLink } from "@/components/button-link";
-import { Button, ErrorNotice, Loading } from "@/components/form";
+import { Button, ErrorNotice } from "@/components/form";
+import { hasFailed, LoadingArea, LoadState } from "@/components/loading";
 import { PageHeader, TextLink } from "@/components/section";
+import { OwnListSkeleton, OwnOrderSkeleton } from "@/components/site-skeletons";
 import { AccountNav, CancelButton, CustomerOnly, OtherNumberHint } from "@/features/auth/customer-only";
 import { SignOutButton } from "@/features/auth/login-page";
 import { useReorder } from "@/features/cart/api";
@@ -19,21 +21,32 @@ import { order, ORDER_STATUS_NAMES, orderSummary, type OrderStatus } from "./api
 import { OrderDetails } from "./order-details";
 
 export const MyOrders = () => (
-  <CustomerOnly path="/my-orders">
-    <PageHeader title="My orders">
-      <AccountNav current="/my-orders" />
-    </PageHeader>
-    <div className="container-page space-y-8 pb-20">
-      <OrderList />
-      <SignOutButton to="/" />
-    </div>
+  <CustomerOnly
+    path="/my-orders"
+    loading={<LoadingArea label="your orders"><OwnListSkeleton /></LoadingArea>}
+    frame={(content) => (
+      <>
+        <PageHeader title="My orders">
+          <AccountNav current="/my-orders" />
+        </PageHeader>
+        <div className="container-page space-y-8 pb-20">{content}</div>
+      </>
+    )}
+  >
+    <OrderList />
+    <SignOutButton to="/" />
   </CustomerOnly>
 );
 
 function OrderList() {
   const query = useQuery({ queryKey: ["orders"], queryFn: () => request(z.array(orderSummary), "GET", "/orders") });
-  if (query.isPending) return <Loading />;
-  if (query.error) return <ErrorNotice error={query.error} />;
+  if (!query.data) {
+    return (
+      <LoadState query={query} label="your orders">
+        <OwnListSkeleton />
+      </LoadState>
+    );
+  }
   if (query.data.length === 0) {
     return (
       <div>
@@ -74,10 +87,22 @@ const HEADLINES: Record<OrderStatus, { title: string; text: string }> = {
   CANCELLED: { title: "This order is cancelled", text: "" },
 };
 
+/** Also shown while the number in the address is not known yet. */
+export const MyOrderLoading = () => (
+  <>
+    <PageHeader title="Your order" />
+    <div className="container-page pb-20">
+      <LoadingArea label="your order">
+        <OwnOrderSkeleton />
+      </LoadingArea>
+    </div>
+  </>
+);
+
 export function MyOrder({ params }: { params: Promise<{ number: string }> }) {
   const { number } = use(params);
   return (
-    <CustomerOnly path={`/my-orders/${number}`}>
+    <CustomerOnly path={`/my-orders/${number}`} loading={<MyOrderLoading />}>
       <OrderView number={number} />
     </CustomerOnly>
   );
@@ -99,12 +124,12 @@ function OrderView({ number }: { number: string }) {
 
   const reorder = useReorder(number);
 
-  if (query.isPending) return <div className="container-page py-16"><Loading /></div>;
+  if (query.isPending && !hasFailed(query)) return <MyOrderLoading />;
   if (!query.data) {
     return (
       <div className="container-page space-y-6 py-16">
         <h1 className="text-4xl text-green">Order {number}</h1>
-        <ErrorNotice error={query.error} />
+        <LoadState query={query} label="your order" />
         {query.error instanceof RequestError && query.error.status === 404 && <OtherNumberHint />}
         <TextLink href="/my-orders">All my orders</TextLink>
       </div>
@@ -121,7 +146,7 @@ function OrderView({ number }: { number: string }) {
         </p>
       </PageHeader>
       <div className="container-page space-y-10 pb-20">
-        <PaymentPanel reference={query.data.orderNumber} contact={query.data.contact} queryKey={queryKey} />
+        <PaymentPanel reference={query.data.orderNumber} contact={query.data.contact} queryKey={queryKey} isOwed={query.data.status !== "CANCELLED" && Number(query.data.balanceAmount) > 0} />
         <OrderDetails order={query.data} />
         <section className="border-t border-line pt-6">
           <h2 className="mb-4 text-2xl text-green">Questions about this order?</h2>

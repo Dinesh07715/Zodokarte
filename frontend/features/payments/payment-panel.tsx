@@ -4,6 +4,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { Button, ErrorNotice } from "@/components/form";
+import { LoadState } from "@/components/loading";
+import { ButtonBar, Card, Lines, Title } from "@/components/skeletons";
 import { request, RequestError } from "@/lib/browser-api";
 import { dateTime, rupees } from "@/lib/format";
 import { dueKey, paymentRequest, paymentResult, useDue, type Due, type PaymentRequest } from "./api";
@@ -16,10 +18,12 @@ interface Props {
   contact: { name: string; phone: string; email?: string };
   /** The booking or order on screen, which a payment changes. */
   queryKey: unknown[];
+  /** Something is still to be paid, so that there will be something to show. */
+  isOwed?: boolean;
 }
 
 /** What is due now and a way to pay it. The page says "paid" only when the API does. */
-export function PaymentPanel({ reference, contact, queryKey }: Props) {
+export function PaymentPanel({ reference, contact, queryKey, isOwed }: Props) {
   const queryClient = useQueryClient();
   const [simulated, setSimulated] = useState<PaymentRequest | null>(null);
   /** The customer finished paying, but the money is not visible yet. */
@@ -54,7 +58,19 @@ export function PaymentPanel({ reference, contact, queryKey }: Props) {
     },
   });
 
-  if (due.error) return <ErrorNotice error={due.error} />;
+  if (due.error || (isOwed && !due.data)) {
+    return (
+      <LoadState query={due} label="the payment details">
+        <div className="max-w-2xl">
+          <Card>
+            <Title className="w-56" />
+            <Lines />
+            <ButtonBar />
+          </Card>
+        </div>
+      </LoadState>
+    );
+  }
   if (!due.data?.amount || !due.data.purpose) return null;
   const { amount, purpose, deadline, isAvailable, mode } = due.data;
   if (!isAvailable) {

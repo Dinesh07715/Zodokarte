@@ -3,8 +3,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { ButtonLink } from "@/components/button-link";
-import { Button, Loading } from "@/components/form";
+import { Button } from "@/components/form";
+import { hasFailed, LoadingArea } from "@/components/loading";
 import { TextLink } from "@/components/section";
+import { BookingFormSkeleton } from "@/components/site-skeletons";
 import { useContact } from "@/features/contact/contact-provider";
 import { request } from "@/lib/browser-api";
 import { whatsappLink } from "@/lib/format";
@@ -14,9 +16,16 @@ import { BookingWizard, type BookableMenu, type BookingRules } from "./booking-w
 /** The online form while booking is open; otherwise a callback request that starts with the same details. */
 export function BookingEntry({ menus, rules, whatsapp }: { menus: BookableMenu[]; rules: BookingRules; whatsapp: string | null }) {
   const initialMenu = useSearchParams().get("menu");
-  const { data, isPending } = useQuery({ queryKey: ["booking-window"], queryFn: () => request(bookingWindow, "GET", "/bookings/window") });
+  const query = useQuery({ queryKey: ["booking-window"], queryFn: () => request(bookingWindow, "GET", "/bookings/window") });
   const { callbacks, requestCallback } = useContact();
-  if (isPending) return <Loading />;
+  const { data } = query;
+  if (query.isPending && !hasFailed(query)) {
+    return (
+      <LoadingArea label="the booking form">
+        <BookingFormSkeleton />
+      </LoadingArea>
+    );
+  }
   // Without a delivery slot nothing can be booked, whatever else is open.
   const isOpen = data?.isOpen && Object.values(data.deliverySlots).some((slots) => slots.length > 0);
   if (isOpen) return <BookingWizard menus={menus} rules={rules} deliverySlots={data.deliverySlots} chargesDelivery={data.chargesDelivery} takesOnionPreference={data.takesOnionPreference} takesMenuRequests={data.takesMenuRequests} today={data.today} initialMenu={initialMenu} />;
@@ -25,6 +34,11 @@ export function BookingEntry({ menus, rules, whatsapp }: { menus: BookableMenu[]
   const details = [`Menu: ${menuName ?? ""}`, "Date:", "Meal:", "Guests:", "Address:", "Notes:"].join("\n");
   return (
     <div className="text-lg">
+      {!data && (
+        <Button variant="secondary" className="mb-4" busy={query.isFetching} onClick={() => void query.refetch()}>
+          Retry
+        </Button>
+      )}
       <p className="mb-4">
         {data ? "Online booking is not open yet." : "Online booking cannot be reached right now."} Tell us these details, and we will tell you whether your date is free.
       </p>

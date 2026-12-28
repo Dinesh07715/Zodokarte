@@ -3,22 +3,34 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Button, ErrorNotice, Loading } from "@/components/form";
+import { Button } from "@/components/form";
+import { hasFailed, LoadState } from "@/components/loading";
 import { PageHeader, TextLink } from "@/components/section";
 import { ACCOUNT_LINKS } from "@/lib/navigation";
 import { useSession } from "./api";
 import { SignOutButton } from "./login-page";
 
+interface CustomerOnlyProps {
+  path: string;
+  /** Shown until we know who is looking. */
+  loading: ReactNode;
+  /** The part of the page that stays around all of it. */
+  frame?: (content: ReactNode) => ReactNode;
+  children: ReactNode;
+}
+
+const plainFrame = (content: ReactNode) => <div className="container-page py-16">{content}</div>;
+
 /** Sends visitors to sign in and brings them back. The API decides what they may see. */
-export function CustomerOnly({ path, children }: { path: string; children: ReactNode }) {
+export function CustomerOnly({ path, loading, frame, children }: CustomerOnlyProps) {
   const router = useRouter();
   const session = useSession();
   const isVisitor = session.data?.user === null;
   useEffect(() => {
     if (isVisitor) router.replace(`/login?next=${encodeURIComponent(path)}`);
   }, [isVisitor, path, router]);
-  if (session.error) return <div className="container-page py-16"><ErrorNotice error={session.error} /></div>;
-  if (!session.data?.user) return <div className="container-page py-16"><Loading /></div>;
+  if (!session.data && hasFailed(session)) return (frame ?? plainFrame)(<LoadState query={session} label="your account" />);
+  if (!session.data?.user) return frame ? frame(loading) : loading;
   if (session.data.user.role !== "CUSTOMER") {
     return (
       <PageHeader title="You are signed in as staff">
@@ -28,7 +40,7 @@ export function CustomerOnly({ path, children }: { path: string; children: React
       </PageHeader>
     );
   }
-  return children;
+  return frame ? frame(children) : children;
 }
 
 export const AccountNav = ({ current }: { current: string }) => (

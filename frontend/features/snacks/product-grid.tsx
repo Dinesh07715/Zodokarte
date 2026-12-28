@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { LinkHint } from "@/components/link-hint";
 import { rupees } from "@/lib/format";
 import { reach, type DeliveryZone, type Product } from "./schemas";
 
@@ -17,6 +18,7 @@ export function ProductGrid({ products, zones }: { products: Product[]; zones: D
             <h3 className="text-xl text-green">
               <Link href={`/snacks/${product.slug}`} className="after:absolute after:inset-0 after:rounded-lg hover:underline focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-terracotta">
                 {product.name}
+                <LinkHint />
               </Link>
             </h3>
             <p className="mt-1">

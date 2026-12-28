@@ -1,6 +1,7 @@
 import { Suspense } from "react";
-import { Loading } from "@/components/form";
+import { LoadingArea } from "@/components/loading";
 import { PageHeader } from "@/components/section";
+import { BookingFormSkeleton } from "@/components/site-skeletons";
 import { BookingEntry } from "@/features/booking/booking-entry";
 import { byCourse, getMenus, noticeText } from "@/features/catering/api";
 import { ContactButtons } from "@/features/contact/contact-buttons";
@@ -18,7 +19,7 @@ export default async function BookPage() {
         <p>Please book at least {noticeText(menus, settings)}. Your booking is final once we confirm it.</p>
       </PageHeader>
       <div className="container-page pb-20">
-        <Suspense fallback={<Loading />}>
+        <Suspense fallback={<LoadingArea label="the booking form"><BookingFormSkeleton /></LoadingArea>}>
           <BookingEntry
             menus={menus.map(({ slug, name, description, image, pricePerPerson, minGuests, maxGuests, meals, dishes }) => ({
               slug,

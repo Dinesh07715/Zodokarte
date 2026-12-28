@@ -5,13 +5,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { z } from "zod";
-import { Button, ErrorNotice, Loading, TextField } from "@/components/form";
+import { Button, ErrorNotice, TextField } from "@/components/form";
 import { TextLink } from "@/components/section";
 import { useSession } from "@/features/auth/api";
 import { request } from "@/lib/browser-api";
 import { rupees } from "@/lib/format";
 import { AdminTitle, PendingBadge } from "./admin-shell";
 import { adminCategories, adminProduct, requestChange, type AdminProduct } from "./api";
+import { LoadState } from "@/components/loading";
+import { SimpleRowsSkeleton } from "@/components/skeletons";
 
 export const PRODUCT_STATUS_NAMES: Record<AdminProduct["status"], string> = { DRAFT: "Draft, not public", ACTIVE: "Published", ARCHIVED: "Archived, not public" };
 export const CATEGORIES_KEY = ["admin", "categories"];
@@ -26,8 +28,9 @@ export function ProductsPage() {
         <p>Snacks with their packs, prices and stock. Changes show on the website at once.</p>
       </AdminTitle>
       {isOwner && <NewProduct />}
-      {query.isPending && <Loading />}
-      <ErrorNotice error={query.error} />
+      <LoadState query={query} label="products">
+        <SimpleRowsSkeleton />
+      </LoadState>
       <ul className="divide-y divide-line">
         {query.data?.map((p) => (
           <li key={p.id} className="py-4">

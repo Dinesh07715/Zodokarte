@@ -4,7 +4,9 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { z } from "zod";
-import { Button, Checkbox, ErrorNotice, Select, TextField } from "@/components/form";
+import { Button, Checkbox, Select, TextField } from "@/components/form";
+import { LoadState } from "@/components/loading";
+import { ProductsSkeleton } from "@/components/site-skeletons";
 import { request } from "@/lib/browser-api";
 import { ProductGrid } from "./product-grid";
 import { distance, product, type Category, type DeliveryZone, type Product } from "./schemas";
@@ -87,7 +89,11 @@ export function Catalogue({ products, categories, zones }: { products: Product[]
           </Button>
         )}
       </div>
-      {query && <ErrorNotice error={found.error} />}
+      {query && (
+        <LoadState query={found} label="products">
+          <ProductsSkeleton />
+        </LoadState>
+      )}
       {shown?.length === 0 && <p className="text-lg">Nothing matches. Try fewer words or another filter.</p>}
       {shown && <ProductGrid products={shown} zones={zones} />}
     </div>

@@ -72,8 +72,3 @@ export const ErrorNotice = ({ error, children }: { error: unknown; children?: Re
     </div>
   ) : null;
 
-export const Loading = ({ children = "Loading…" }: { children?: ReactNode }) => (
-  <p role="status" className="py-6 text-lg text-muted">
-    {children}
-  </p>
-);
