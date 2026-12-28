@@ -77,6 +77,7 @@ export class BookingsService {
       today: businessDay(settings['business.timezone']),
       deliverySlots: { LUNCH: deliverySlots(settings, 'LUNCH'), DINNER: deliverySlots(settings, 'DINNER') },
       chargesDelivery: true,
+      takesOnionPreference: true,
     };
   }
 
@@ -232,7 +233,7 @@ export class BookingsService {
           totalAmount: quote.totalAmount,
           // Bookings are paid in full: what confirms this one is all of it.
           advanceAmount: quote.advanceAmount,
-          policySnapshot: { cancellationPolicy: settings['payments.cancellationPolicy'], ...(agreed && { delivery: { ...agreed } }) } satisfies PolicySnapshot,
+          policySnapshot: { cancellationPolicy: settings['payments.cancellationPolicy'], ...(agreed && { delivery: { ...agreed } }), ...(needs.onionPreference && { onionPreference: needs.onionPreference }) } satisfies PolicySnapshot,
           items: { create: quote.dishes.map((dish, sortOrder) => ({ ...dish, sortOrder })) },
           customizations: { create: quote.delivery?.charge ? [...quote.lines, deliveryLine(quote.delivery.charge)] : quote.lines },
           statusUpdates: { create: { status } },

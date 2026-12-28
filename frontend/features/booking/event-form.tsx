@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
@@ -16,7 +17,7 @@ import { request } from "@/lib/browser-api";
 import { contactFields, optionalText, pincodeText } from "@/lib/fields";
 import { draftStore } from "@/lib/draft";
 import { longDate } from "@/lib/format";
-import { eventCheck, reach, SLOT_NAMES, SLOTS, slotText, type DeliverySlots } from "./api";
+import { eventCheck, ONION_NAMES, ONION_PREFERENCES, reach, SLOT_NAMES, SLOTS, slotText, type DeliverySlots } from "./api";
 import type { BookableMenu, BookingRules } from "./booking-wizard";
 import { Calendar } from "./calendar";
 import { ChosenMenu } from "./menu-step";
@@ -33,6 +34,7 @@ const eventSchema = ({ minGuests, maxGuests }: Limits, deliverySlots: DeliverySl
       pincode: pincodeText,
       lessSpice: z.boolean(),
       jainFood: z.boolean(),
+      onionPreference: z.enum(ONION_PREFERENCES).nullish(),
       instructions: optionalText(1000),
     })
     .check(
@@ -61,6 +63,7 @@ const toPayload = (v: z.output<Schema>) => ({
   needs: {
     lessSpice: v.lessSpice,
     jainFood: v.jainFood,
+    onionPreference: v.onionPreference ?? undefined,
     instructions: v.instructions,
   },
 });
@@ -79,6 +82,7 @@ export interface CheckedEvent {
 interface EventFormProps {
   rules: BookingRules;
   deliverySlots: DeliverySlots;
+  takesOnionPreference: boolean;
   /** Chosen before coming here, so it is not asked for again. */
   menu: BookableMenu | undefined;
   today: string;
@@ -95,7 +99,7 @@ export function EventForm(props: EventFormProps) {
   return session.isPending || (user && addresses.isPending) ? <Loading /> : <Fields {...props} user={user} addresses={addresses.data ?? []} />;
 }
 
-function Fields({ rules, deliverySlots, menu, today, event, onAvailable, user, addresses }: EventFormProps & { user: { name: string | null; phone: string | null; email: string | null } | null; addresses: Address[] }) {
+function Fields({ rules, deliverySlots, takesOnionPreference, menu, today, event, onAvailable, user, addresses }: EventFormProps & { user: { name: string | null; phone: string | null; email: string | null } | null; addresses: Address[] }) {
   const queryClient = useQueryClient();
   const offered = SLOTS.filter((s) => deliverySlots[s].length > 0 && (!menu || menu.meals.includes(s)));
   const hours = rules.breakfastNoticeHours;
@@ -119,12 +123,13 @@ function Fields({ rules, deliverySlots, menu, today, event, onAvailable, user, a
       pincode: "",
       lessSpice: false,
       jainFood: false,
+      onionPreference: null,
       instructions: "",
       ...(usual && { ...addressFields(usual), pincode: usual.pincode }),
     },
   });
   const { errors, isSubmitted } = formState;
-  const [guestText, slot, date, pincode, addressLine] = useWatch({ control, name: ["guests", "slot", "date", "pincode", "addressLine"] });
+  const [guestText, slot, date, pincode, addressLine, onions] = useWatch({ control, name: ["guests", "slot", "date", "pincode", "addressLine", "onionPreference"] });
   // The menu may have been changed since to one for other meals.
   const isServed = offered.includes(slot);
   useEffect(() => {
@@ -270,6 +275,26 @@ function Fields({ rules, deliverySlots, menu, today, event, onAvailable, user, a
         <legend className="mb-3 font-display text-2xl text-green">Food needs</legend>
         <Checkbox label="Less spice" {...register("lessSpice")} />
         <Checkbox label="Jain food" {...register("jainFood")} />
+        {takesOnionPreference && (
+          <div role="group" aria-labelledby="onion-title" className="mt-3 mb-5">
+            <p id="onion-title" className="mb-2 font-medium">Onion preference</p>
+            <div className="grid max-w-md grid-cols-2 gap-3">
+              {ONION_PREFERENCES.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={onions === option}
+                  // Pressing the chosen one again takes it back: nobody has to choose.
+                  onClick={() => setValue("onionPreference", onions === option ? null : option)}
+                  className="flex min-h-12 items-center justify-center gap-2 rounded-md border border-green bg-white px-2 py-2 font-semibold text-green hover:bg-sand aria-pressed:bg-green aria-pressed:text-white"
+                >
+                  {onions === option && <Check aria-hidden size={18} className="shrink-0" />}
+                  {ONION_NAMES[option]}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <TextArea className="mt-3" label="Special instructions (optional)" error={errors.instructions?.message} {...register("instructions")} />
       </fieldset>
       <ErrorNotice error={check.error}>

@@ -6,6 +6,7 @@ import {
 import { ContactDto, VenueDto } from '../common/contact.dto.js';
 import { IsCoordinate, IsDay, IsPincode, IsPlaceId, OptionalText } from '../common/validators.js';
 import { ALL_DELIVERY_SLOTS, DELIVERY_SLOTS, type DeliverySlot } from './booking-rules.js';
+import { ONION_PREFERENCES, type OnionPreference } from './booking.mapper.js';
 import { BookingStatus, ChargeType, CustomizationType, MealSlot } from '../generated/prisma/client.js';
 
 export class AvailabilityQuery {
@@ -51,6 +52,7 @@ export class CheckEventDto {
 export class NeedsDto {
   @ApiProperty() @IsBoolean() lessSpice!: boolean;
   @ApiProperty() @IsBoolean() jainFood!: boolean;
+  @ApiPropertyOptional({ enum: ONION_PREFERENCES, description: 'Left out when the customer has no preference' }) @IsOptional() @IsIn(ONION_PREFERENCES) onionPreference?: OnionPreference;
   @ApiPropertyOptional() @OptionalText() @IsOptional() @IsString() @MaxLength(1000) instructions?: string;
 }
 
@@ -89,6 +91,7 @@ export class BookingWindowResponse {
   @ApiProperty({ description: 'Today in the business time zone' }) today!: string;
   @ApiProperty({ example: DELIVERY_SLOTS, description: 'The delivery slots offered for each meal, on the kitchen’s clock' }) deliverySlots!: Record<MealSlot, DeliverySlot[]>;
   @ApiProperty({ description: 'Always true: delivery is charged by itself, and /bookings/quote takes the address' }) chargesDelivery!: boolean;
+  @ApiProperty({ description: 'Always true: a booking may say whether the food is cooked with onions' }) takesOnionPreference!: boolean;
 }
 
 export class CheckEventResponse {
