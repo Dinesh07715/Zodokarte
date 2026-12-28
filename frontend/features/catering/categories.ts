@@ -1,4 +1,5 @@
 import { getDishes, getMenus, type Dish, type Menu } from "./api";
+import { EVENTS, type CateredEvent } from "./events";
 
 export interface Category {
   slug: string;
@@ -6,11 +7,12 @@ export interface Category {
   /** Its own dishes. Empty for a category of menus. */
   dishes: Dish[];
   menus: Menu[];
+  event?: CateredEvent;
 }
 
 const slugOf = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "menus";
 
-/** The owner's menu categories, then the courses. Only those that lead to a menu on sale. */
+/** Kinds of event, the owner's other menu categories, then the courses. Only those that lead to a menu on sale. */
 export async function getCategories(): Promise<Category[]> {
   const [menus, dishes] = await Promise.all([getMenus(), getDishes()]);
   const courses = [...Map.groupBy(dishes, (dish) => dish.course.slug)].map(([slug, own]) => ({
@@ -19,12 +21,18 @@ export async function getCategories(): Promise<Category[]> {
     dishes: own,
     menus: menus.filter((menu) => menu.dishes.some((dish) => dish.course.slug === slug)),
   }));
-  const taken = new Set(courses.map(({ slug }) => slug));
-  const occasions = [...Map.groupBy(menus.filter((menu) => menu.category), (menu) => menu.category!)].map(([name, own]) => {
+  const events = EVENTS.map((event) => {
+    const suited = event.menus.flatMap((slug) => menus.filter((menu) => menu.slug === slug));
+    const added = menus.filter((menu) => menu.category && slugOf(menu.category) === event.slug);
+    return { slug: event.slug, name: event.name, dishes: [], menus: [...new Set([...added, ...suited])], event };
+  });
+  const taken = new Set([...events, ...courses].map(({ slug }) => slug));
+  const isEvent = (name: string) => events.some(({ slug }) => slug === slugOf(name));
+  const others = [...Map.groupBy(menus.filter((menu) => menu.category && !isEvent(menu.category)), (menu) => menu.category!)].map(([name, own]) => {
     let slug = slugOf(name);
     while (taken.has(slug)) slug += "-menus";
     taken.add(slug);
     return { slug, name, dishes: [], menus: own };
   });
-  return [...occasions, ...courses].filter((category) => category.menus.length > 0);
+  return [...events, ...others, ...courses].filter((category) => category.menus.length > 0);
 }

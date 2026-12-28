@@ -121,6 +121,41 @@ test("a dish is added with a photograph that goes straight to Cloudinary", async
   await expect(page.getByText("Hidden. On no menu")).toBeVisible();
 });
 
+test("the owner's photo replaces the drawing of a category, and goes again", async ({ page, isMobile }) => {
+  test.skip(isMobile, "All photos are saved together, so two runs at once would undo each other");
+  const url = "https://res.cloudinary.com/demo/image/upload/sample.jpg";
+  await page.route("**/api/v1/admin/uploads", (route) =>
+    route.fulfill({ json: route.request().method() === "GET" ? { isConnected: true } : { url: "https://api.cloudinary.com/v1_1/demo/image/upload", fields: { folder: "zodokarte/site", signature: "signed" } } }),
+  );
+  await page.route("https://api.cloudinary.com/**", (route) => route.fulfill({ json: { secure_url: url }, headers: { "Access-Control-Allow-Origin": "*" } }));
+  await page.route("**/_next/image?*", (route) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }));
+  await openAdmin(page, "/admin/categories");
+  for (const [name, link] of [["Weddings", "See menus for weddings"], ["Chutneys", "Chutneys"]] as const) {
+    const card = page.getByRole("form", { name: `Photo for ${name}` });
+    await card.getByLabel("Choose a photograph").setInputFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer: Buffer.from("photo bytes") });
+    await expect(card.getByAltText("The chosen photograph")).toBeVisible();
+    const refreshed = page.waitForResponse("**/refresh-content");
+    await card.getByRole("button", { name: `Save the photo for ${name}` }).click();
+    await refreshed;
+    await expect(card.getByRole("button", { name: /^Save/ })).toHaveCount(0);
+    await expectAccessible(page);
+
+    const visitor = await page.context().newPage();
+    const picture = visitor.getByRole("listitem").filter({ has: visitor.getByRole("link", { name: link, exact: true }) }).locator(`img[src*="res.cloudinary.com"]`);
+    await expect(async () => {
+      await visitor.goto("/");
+      await expect(picture).toHaveCount(1, { timeout: 1000 });
+    }).toPass();
+    await card.getByRole("button", { name: "Remove photograph" }).click();
+    await card.getByRole("button", { name: `Save the photo for ${name}` }).click();
+    await expect(async () => {
+      await visitor.goto("/");
+      await expect(picture).toHaveCount(0, { timeout: 1000 });
+    }).toPass();
+    await visitor.close();
+  }
+});
+
 test("a daily menu is planned, published, marked sold out and deleted", async ({ page, isMobile }) => {
   await openAdmin(page, "/admin/daily-menu");
   // Phone and desktop run at the same time, so each has its own day.

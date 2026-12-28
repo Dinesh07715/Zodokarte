@@ -1,7 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { MessageCircle, Phone } from "lucide-react";
+import { Phone } from "lucide-react";
+import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import Link from "next/link";
 import { use, useState } from "react";
 import { z } from "zod";
@@ -109,7 +110,7 @@ export function AdminCallbackPage({ params }: { params: Promise<{ id: string }> 
             <Phone aria-hidden size={20} /> Call customer
           </ButtonLink>
           <ButtonLink href={whatsappLink(c.phone, `Hello ${c.name}, this is Zodokarte. You asked us to call you.`)} variant="secondary">
-            <MessageCircle aria-hidden size={20} /> WhatsApp customer
+            <WhatsAppIcon /> WhatsApp customer
           </ButtonLink>
         </div>
         <section aria-label="Change status" className="space-y-4 rounded-lg bg-sand p-6">

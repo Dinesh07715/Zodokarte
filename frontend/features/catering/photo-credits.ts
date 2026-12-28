@@ -1,0 +1,51 @@
+/** The example photos in `event-photos`. Their licences ask for this, so a new photo needs a line here. */
+export const PHOTO_CREDITS = [
+  {
+    use: "Weddings",
+    title: "Wedding Mandap with Tikri Art",
+    author: "Megh Banthia",
+    source: "https://commons.wikimedia.org/wiki/File:Wedding_Mandap_with_Tikri_Art.jpg",
+    licence: "CC BY-SA 4.0",
+    licenceUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  },
+  {
+    use: "Office lunches",
+    title: "Buffet Spread in India",
+    author: "Pradeepraajkumar1981",
+    source: "https://commons.wikimedia.org/wiki/File:Buffet_Spread_in_India.jpg",
+    licence: "CC BY-SA 4.0",
+    licenceUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  },
+  {
+    use: "Birthday parties",
+    title: "Birthday Cake with Candles",
+    author: "Annie Spratt",
+    source: "https://commons.wikimedia.org/wiki/File:Birthday_Cake_with_Candles_%28Unsplash_M20ylqCzSZw%29.jpg",
+    licence: "CC0 1.0",
+    licenceUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+  },
+  {
+    use: "Family gatherings",
+    title: "Andhra Bhojanam",
+    author: "United Hotel Management Academy",
+    source: "https://commons.wikimedia.org/wiki/File:Andhra_Bhojanam.JPG",
+    licence: "CC BY-SA 4.0",
+    licenceUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  },
+  {
+    use: "Pujas and festivals",
+    title: "Lakshmi Puja prasad 03",
+    author: "Kritzolina",
+    source: "https://commons.wikimedia.org/wiki/File:Lakshmi_Puja_prasad_03.jpg",
+    licence: "CC BY-SA 4.0",
+    licenceUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  },
+  {
+    use: "Housewarmings",
+    title: "A Beautiful Rangoli",
+    author: "SreeramKalyan",
+    source: "https://commons.wikimedia.org/wiki/File:A_Beautiful_Rangoli.jpg",
+    licence: "CC0 1.0",
+    licenceUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+  },
+];

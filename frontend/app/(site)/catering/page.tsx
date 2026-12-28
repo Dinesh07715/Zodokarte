@@ -27,7 +27,7 @@ export default async function CateringPage() {
         </p>
       </PageHeader>
       <div className="container-page pb-14">
-        <h2 className="mb-8 text-2xl text-green">Shop by categories</h2>
+        <h2 className="mb-8 text-2xl text-green">Choose by dish</h2>
         <CategoryRow current="/catering" />
       </div>
       <div className="container-page pb-16">

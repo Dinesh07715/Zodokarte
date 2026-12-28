@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
 
-const PAGES = ["/", "/catering", "/categories/sweets", "/catering/make-your-own", "/catering/bagara-special", "/catering/bagara-special/customise", "/catering/book?menu=bagara-special", "/snacks", "/snacks?search=sample&sort=price-low", "/cart", "/checkout", "/today-menu", "/track", "/about", "/contact", "/terms", "/login", "/admin/login"];
+const PAGES = ["/", "/catering", "/categories/sweets", "/categories/weddings", "/photo-credits", "/catering/make-your-own", "/catering/bagara-special", "/catering/bagara-special/customise", "/catering/book?menu=bagara-special", "/snacks", "/snacks?search=sample&sort=price-low", "/cart", "/checkout", "/today-menu", "/track", "/about", "/contact", "/terms", "/login", "/admin/login"];
 
 for (const path of PAGES) {
   test(`${path} is accessible and fits the screen`, async ({ page }) => {
@@ -9,6 +9,8 @@ for (const path of PAGES) {
     page.on("pageerror", (error) => problems.push(error.message));
     page.on("console", (message) => message.type() === "error" && problems.push(message.text()));
 
+    // An admin test adds one of these for a moment. It does not exist.
+    await page.route(/_next\/image\?url=https%3A%2F%2Fres\.cloudinary\.com/, (route) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }));
     await page.goto(path, { waitUntil: "networkidle" });
     await expect(page.locator("h1")).toHaveCount(1);
     await expectAccessible(page);
@@ -27,6 +29,19 @@ test("a category leads to its menus, and to nothing else", async ({ page }) => {
   await expect(page.getByRole("article").filter({ hasText: "Everyday Veg Meal" })).toHaveCount(0);
   await categories.getByRole("link", { name: "Make your own menu" }).click();
   await expect(page.getByRole("heading", { name: "Make your own menu", level: 1 })).toBeVisible();
+});
+
+test("an event leads to the menus that suit it, best first", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "See menus for weddings" }).click();
+  await expect(page).toHaveURL(/\/categories\/weddings$/);
+  await expect(page.getByRole("heading", { name: "Weddings", level: 1 })).toBeVisible();
+  await expect(page.getByRole("article").first()).toContainText("Grand Wedding Spread");
+  await expect(page.getByRole("article").filter({ hasText: "Everyday Veg Meal" })).toHaveCount(0);
+  // The others, and not the one that is open.
+  await expect(page.getByRole("link", { name: /^See menus for/ })).toHaveCount(5);
+  await page.getByRole("link", { name: "See menus for office lunches" }).click();
+  await expect(page.getByRole("article").first()).toContainText("Everyday Veg Meal");
 });
 
 test("every internal link leads somewhere", async ({ request }) => {

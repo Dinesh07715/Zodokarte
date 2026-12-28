@@ -128,7 +128,7 @@ Before, both went by the charges in `delivery_zones`. A category without a tarif
 
 **Own menus.** At `/catering/make-your-own` the customer chooses every dish, and may name some that are not on the list. It is booked with `ownMenu` in place of `menuSlug`. Dishes have no price, so the food counts as ₹0 and `isPriceOpen` is true: the booking waits as a menu request, and cannot be paid or confirmed until staff approve it with a charge above zero. It cannot be rejected, because there is no package to go back to; staff cancel it instead. Such bookings point to one hidden row of `catering_menus` (`_own`), made with the first of them.
 
-**Categories.** `/categories/<slug>` lists the menus of one of the owner's menu categories, or the menus with a dish of one course. Only categories with a menu on sale appear.
+**Categories.** `/categories/<slug>` lists the menus that suit a kind of event, the menus of one of the owner's menu categories, or the menus with a dish of one course. The events, their photos and their menus are in `features/catering/events.ts`. A menu category with the name of an event adds its menus to that event. Photos need an entry on `/photo-credits`. Only categories with a menu on sale appear.
 
 **Delivery slots.** Customers choose a meal and one of its fixed slots (`DELIVERY_SLOTS` in `booking-rules.ts`), offered only inside the owner's delivery times; `GET /bookings/window` lists them. The slot is kept in `event_starts_at` and `event_ends_at`, and its start in `delivery_at`. Older bookings also have `function_starts_at`, `serving_at` and `setup_at`, or none of these; they are shown as they were agreed. So are their floor, lift and parking, which are no longer asked.
 
