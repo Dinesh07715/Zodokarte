@@ -98,14 +98,17 @@ test("the header fits a small laptop", async ({ page, isMobile }) => {
     // Text is not equally wide on every computer, and an uploaded logo is wider than the name.
     await page.addStyleTag({ content: "header * { letter-spacing: 0.4px }" });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    // Nothing overlaps: the last link ends before the cart begins.
-    const nav = (await page.getByRole("navigation", { name: "Main" }).boundingBox())!;
-    const cart = (await page.getByRole("banner").getByRole("link", { name: /^Cart/ }).boundingBox())!;
-    const logo = (await page.getByRole("banner").getByRole("link").first().boundingBox())!;
-    expect(nav.x + nav.width).toBeLessThanOrEqual(cart.x);
-    expect(logo.x + logo.width).toBeLessThanOrEqual(nav.x);
-    // The row keeps to the page margins: as far from the right edge as from the left.
-    const book = (await page.getByRole("banner").getByRole("link", { name: "Book an Event" }).boundingBox())!;
-    expect(width - book.x - book.width).toBeGreaterThanOrEqual(logo.x - 1);
+    // Measured again if the header is being drawn anew at that moment.
+    await expect(async () => {
+      // Nothing overlaps: the last link ends before the cart begins.
+      const nav = (await page.getByRole("navigation", { name: "Main" }).boundingBox())!;
+      const cart = (await page.getByRole("banner").getByRole("link", { name: /^Cart/ }).boundingBox())!;
+      const logo = (await page.getByRole("banner").getByRole("link").first().boundingBox())!;
+      expect(nav.x + nav.width).toBeLessThanOrEqual(cart.x);
+      expect(logo.x + logo.width).toBeLessThanOrEqual(nav.x);
+      // The row keeps to the page margins: as far from the right edge as from the left.
+      const book = (await page.getByRole("banner").getByRole("link", { name: "Book an Event" }).boundingBox())!;
+      expect(width - book.x - book.width).toBeGreaterThanOrEqual(logo.x - 1);
+    }).toPass({ timeout: 5000 });
   }
 });
