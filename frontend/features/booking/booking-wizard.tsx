@@ -56,7 +56,7 @@ const EVENT_PROBLEMS = ["TOO_FEW_GUESTS", "TOO_MANY_GUESTS", "OUTSIDE_SERVICE_AR
 const canChangeDishes = (options: z.output<typeof customization> | undefined, guests: number) =>
   !!options && [...options.swaps.flatMap((s) => s.options), ...options.addons].some((o) => guests >= o.minGuests);
 
-export function BookingWizard({ menus, rules, deliverySlots, chargesDelivery, today, initialMenu }: { menus: BookableMenu[]; rules: BookingRules; deliverySlots: DeliverySlots; chargesDelivery: boolean; today: string; initialMenu: string | null }) {
+export function BookingWizard({ menus, rules, deliverySlots, chargesDelivery, takesOnionPreference, today, initialMenu }: { menus: BookableMenu[]; rules: BookingRules; deliverySlots: DeliverySlots; chargesDelivery: boolean; takesOnionPreference: boolean; today: string; initialMenu: string | null }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const isOffered = (slug: string | null) => menus.some((m) => m.slug === slug);
@@ -218,6 +218,7 @@ export function BookingWizard({ menus, rules, deliverySlots, chargesDelivery, to
 
       {step === 0 && (
         <EventForm
+takesOnionPreference={takesOnionPreference}
           rules={rules}
           today={today}
           deliverySlots={deliverySlots}

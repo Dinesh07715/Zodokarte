@@ -10,11 +10,16 @@ export const bookingInclude = {
 } satisfies Prisma.BookingInclude;
 export type BookingRow = Prisma.BookingGetPayload<{ include: typeof bookingInclude }>;
 
+export const ONION_PREFERENCES = ['WITH_ONIONS', 'WITHOUT_ONIONS'] as const;
+export type OnionPreference = (typeof ONION_PREFERENCES)[number];
+
 /** The terms as they stood when the customer booked. */
 export interface PolicySnapshot extends Prisma.JsonObject {
   cancellationPolicy: string;
   /** Not on snack orders, nor on bookings made while delivery was part of the menu price. */
   delivery?: { charge: string | null; distanceKm: number | null };
+  /** Part of what was agreed. Absent: the customer did not say. */
+  onionPreference?: OnionPreference;
 }
 
 /** The booked charge is also one of the booking's lines, so that these always add up to its total. */
@@ -69,7 +74,7 @@ const toSchedule = ({ functionStartsAt, deliveryAt, servingAt, setupAt }: Bookin
     : null;
 
 export function toBooking(booking: BookingRow): BookingResponse {
-  const { cancellationPolicy, delivery = null } = booking.policySnapshot as PolicySnapshot;
+  const { cancellationPolicy, delivery = null, onionPreference } = booking.policySnapshot as PolicySnapshot;
   // Shown by itself, and not among the dishes.
   const charged = booking.customizations.find((line) => delivery?.charge && isDeliveryLine(line, delivery.charge));
   const courses = Map.groupBy(booking.items, (item) => item.categoryName);
@@ -83,6 +88,7 @@ export function toBooking(booking: BookingRow): BookingResponse {
     needs: {
       lessSpice: booking.lessSpice,
       jainFood: booking.jainFood,
+      onionPreference,
       hasLiftAccess: booking.hasLiftAccess ?? undefined,
       floorNumber: booking.floorNumber ?? undefined,
       parkingInfo: booking.parkingInfo ?? undefined,

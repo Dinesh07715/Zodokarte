@@ -263,10 +263,73 @@ test("delivery is charged by itself, and follows the address", async ({ page, is
   await page.getByRole("button", { name: "Yes, cancel it" }).click();
 });
 
-test("an API that does not charge delivery yet is asked as before", async ({ page, isMobile }) => {
+test("an onion preference is optional, one at a time, and reaches the kitchen", async ({ page, browser, isMobile }) => {
+  test.setTimeout(60_000);
+  await page.goto("/catering/book?menu=festive-veg-spread");
+  await page.getByLabel("Number of guests").fill("20");
+  for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Next month" }).click();
+  await chooseDate(page, isMobile);
+  await chooseSlot(page);
+  const phone = newPhone();
+  await fillAddress(page, phone);
+
+  const group = page.getByRole("group", { name: "Onion preference" });
+  const withOnions = group.getByRole("button", { name: "With onions" });
+  const without = group.getByRole("button", { name: "Without onions" });
+  const isPressed = async (first: boolean, second: boolean) => {
+    await expect(withOnions).toHaveAttribute("aria-pressed", String(first));
+    await expect(without).toHaveAttribute("aria-pressed", String(second));
+  };
+  await isPressed(false, false);
+  const [left, right] = [(await withOnions.boundingBox())!, (await without.boundingBox())!];
+  expect(left.y).toBe(right.y);
+  expect(left.x + left.width).toBeLessThan(right.x);
+  await withOnions.click();
+  await isPressed(true, false);
+  await without.click();
+  await isPressed(false, true);
+  await without.click();
+  await isPressed(false, false);
+
+  // Without a choice the booking goes on, and says nothing about it.
+  await continueBooking(page);
+  const summary = page.getByRole("region", { name: "Order summary" });
+  await expect(summary).toBeVisible();
+  await expect(summary.getByText(/onions/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Change event details" }).click();
+  await isPressed(false, false);
+  await page.getByLabel("Less spice").check();
+  await without.click();
+  await expectAccessible(page);
+  await page.reload();
+  await isPressed(false, true);
+  await expect(page.getByLabel("Less spice")).toBeChecked();
+  await expect(page.getByLabel("Jain food")).not.toBeChecked();
+  await continueBooking(page);
+  await expect(summary.getByText("Less spice. Without onions")).toBeVisible();
+
+  await enterCode(page, phone);
+  await page.getByLabel("I accept the cancellation policy").check();
+  await page.getByRole("button", { name: "Confirm booking" }).click();
+  await expect(page.getByRole("heading", { name: "We have your request" })).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: /^Without onions$/, visible: true })).toBeVisible();
+  const number = new URL(page.url()).pathname.split("/").pop()!;
+
+  const staffContext = await browser.newContext();
+  const staff = await staffContext.newPage();
+  await staff.goto(`/admin/bookings/${number}`);
+  await staffSignIn(staff);
+  await expect(staff.getByRole("listitem").filter({ hasText: /^Without onions$/ })).toBeVisible();
+  await staffContext.close();
+  await page.getByRole("button", { name: "Cancel request" }).click();
+  await page.getByRole("button", { name: "Yes, cancel it" }).click();
+  await expect(page.getByRole("heading", { name: "This booking is cancelled" })).toBeVisible();
+});
+
+test("an API that does not charge delivery or take an onion preference yet is asked as before", async ({ page, isMobile }) => {
   await page.route("**/api/v1/bookings/window", async (route) => {
     const answer = await route.fetch();
-    return route.fulfill({ response: answer, json: { ...((await answer.json()) as object), chargesDelivery: undefined } });
+    return route.fulfill({ response: answer, json: { ...((await answer.json()) as object), chargesDelivery: undefined, takesOnionPreference: undefined } });
   });
   await page.goto("/catering/book?menu=festive-veg-spread");
   await page.getByLabel("Number of guests").fill("20");
@@ -274,6 +337,8 @@ test("an API that does not charge delivery yet is asked as before", async ({ pag
   await chooseDate(page, isMobile);
   await chooseSlot(page);
   await fillAddress(page, newPhone());
+  await expect(page.getByLabel("Jain food")).toBeVisible();
+  await expect(page.getByText("Onion preference")).toHaveCount(0);
   const [asked] = await Promise.all([page.waitForRequest("**/api/v1/bookings/quote"), continueBooking(page)]);
   expect(asked.postDataJSON()).not.toHaveProperty("pincode");
   await expect(page.getByRole("region", { name: "Order summary" }).getByText("₹4,800").first()).toBeVisible();

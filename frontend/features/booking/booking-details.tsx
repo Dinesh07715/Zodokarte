@@ -1,6 +1,6 @@
 import { DetailBlock as Block, Timeline } from "@/components/details";
 import { clockTime, longDate, phoneNumber, rupees } from "@/lib/format";
-import { deliveredText, SLOT_NAMES, STATUS_NAMES, type Booking } from "./api";
+import { deliveredText, ONION_NAMES, SLOT_NAMES, STATUS_NAMES, type Booking } from "./api";
 import { PriceSummary } from "./price-summary";
 
 export const venueText = ({ addressLine, landmark, city, state, pincode }: Booking["venue"]) => `${addressLine}${landmark ? `, near ${landmark}` : ""}, ${city}${state ? `, ${state}` : ""} ${pincode}`;
@@ -9,6 +9,7 @@ export const needsList = (needs: Booking["needs"]): string[] =>
   [
     needs.lessSpice && "Less spice",
     needs.jainFood && "Jain food",
+    needs.onionPreference && ONION_NAMES[needs.onionPreference],
     needs.hasLiftAccess !== undefined && (needs.hasLiftAccess ? "Lift available" : "No lift"),
     needs.floorNumber && `Floor: ${needs.floorNumber}`,
     needs.parkingInfo && `Parking: ${needs.parkingInfo}`,

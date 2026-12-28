@@ -24,6 +24,9 @@ export const STATUS_NAMES: Record<BookingStatus, string> = {
   CANCELLED: "Cancelled",
 };
 
+export const ONION_PREFERENCES = ["WITH_ONIONS", "WITHOUT_ONIONS"] as const;
+export const ONION_NAMES: Record<(typeof ONION_PREFERENCES)[number], string> = { WITH_ONIONS: "With onions", WITHOUT_ONIONS: "Without onions" };
+
 const slotNames = z.array(z.string());
 /** `deliverySlots`: what each meal offers. Without any, the meal cannot be booked. */
 export const bookingWindow = z.object({
@@ -32,6 +35,8 @@ export const bookingWindow = z.object({
   deliverySlots: z.object({ BREAKFAST: slotNames.default([]), LUNCH: slotNames, DINNER: slotNames }).default({ BREAKFAST: [], LUNCH: [], DINNER: [] }),
   /** An API that charges delivery by itself, and so takes the address with the menu. */
   chargesDelivery: z.boolean().default(false),
+  /** An older API refuses a booking that names an onion preference. */
+  takesOnionPreference: z.boolean().default(false),
 });
 export type DeliverySlots = z.output<typeof bookingWindow>["deliverySlots"];
 
@@ -103,6 +108,7 @@ export const booking = bookingSummary.extend({
   needs: z.object({
     lessSpice: z.boolean(),
     jainFood: z.boolean(),
+    onionPreference: z.enum(ONION_PREFERENCES).optional(),
     hasLiftAccess: z.boolean().optional(),
     floorNumber: z.string().optional(),
     parkingInfo: z.string().optional(),

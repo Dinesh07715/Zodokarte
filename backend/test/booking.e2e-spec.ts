@@ -246,6 +246,18 @@ describe('rules checked on the server', () => {
     expect((await ledger())?.bookedCount ?? 0).toBe(0);
   });
 
+  it('keeps whether the food is cooked with onions, for the customer and for staff', async () => {
+    const needs = { lessSpice: false, jainFood: true };
+    const staff = await t.signInStaff('STAFF');
+    for (const onionPreference of ['WITH_ONIONS', 'WITHOUT_ONIONS', undefined] as const) {
+      const { bookingNumber, needs: answered } = await book({ needs: { ...needs, onionPreference } });
+      expect(answered).toEqual({ ...needs, ...(onionPreference && { onionPreference }) });
+      for (const seen of [customer.get(`/api/v1/bookings/${bookingNumber}`), staff.get(`/api/v1/admin/bookings/${bookingNumber}`)]) expect(((await seen.expect(200)).body as BookingResponse).needs).toEqual(answered);
+      await customer.post(`/api/v1/bookings/${bookingNumber}/cancel`).expect(200);
+    }
+    for (const onionPreference of ['BOTH', ['WITH_ONIONS', 'WITHOUT_ONIONS'], true]) await book({ needs: { ...needs, onionPreference } }, 400);
+  });
+
   it('no longer needs an event type, and ignores one from an older page', async () => {
     const { bookingNumber } = await book({ eventType: 'WEDDING' });
     expect(await t.prisma.booking.findUnique({ where: { bookingNumber } })).toMatchObject({ eventType: null });

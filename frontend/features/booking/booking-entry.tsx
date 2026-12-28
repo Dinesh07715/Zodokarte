@@ -19,7 +19,7 @@ export function BookingEntry({ menus, rules, whatsapp }: { menus: BookableMenu[]
   if (isPending) return <Loading />;
   // Without a delivery slot nothing can be booked, whatever else is open.
   const isOpen = data?.isOpen && Object.values(data.deliverySlots).some((slots) => slots.length > 0);
-  if (isOpen) return <BookingWizard menus={menus} rules={rules} deliverySlots={data.deliverySlots} chargesDelivery={data.chargesDelivery} today={data.today} initialMenu={initialMenu} />;
+  if (isOpen) return <BookingWizard menus={menus} rules={rules} deliverySlots={data.deliverySlots} chargesDelivery={data.chargesDelivery} takesOnionPreference={data.takesOnionPreference} today={data.today} initialMenu={initialMenu} />;
 
   const menuName = menus.find((m) => m.slug === initialMenu)?.name;
   const details = [`Menu: ${menuName ?? ""}`, "Date:", "Meal:", "Guests:", "Address:", "Notes:"].join("\n");
