@@ -40,7 +40,6 @@ const GROUPS: { title: string; settings: Setting[] }[] = [
       { key: "catering.maxGuests", label: "Most guests", help: "For one booking.", kind: "number" },
       { key: "catering.advanceNoticeHours", label: "Notice in hours, lunch and dinner", help: "Counted to the start of the delivery time.", kind: "number" },
       { key: "catering.breakfastNoticeHours", label: "Notice in hours, breakfast", help: "Counted to the start of the delivery time.", kind: "number" },
-      { key: "catering.customizationMinGuests", label: "Guests needed for menu changes", help: "Dish swaps and extras are offered from this number.", kind: "number" },
       { key: "catering.bookingHorizonDays", label: "Days the calendar is open ahead", help: "Later dates cannot be booked yet.", kind: "number" },
     ],
   },
@@ -107,8 +106,8 @@ const GROUPS: { title: string; settings: Setting[] }[] = [
 const LABELS = new Map([
   ...GROUPS.flatMap((g) => g.settings).map((s) => [s.key, s.label] as const),
   ["publishedProduct", "At least one published product (see Products)"],
-  ["deliveryCharges", "The delivery charges for snacks, and the minimum order of at least one distance (see Delivery Settings)"],
-  ["roadDistances", "Road distances: enter PIN codes (see Delivery Settings), or have a maps provider connected"],
+  ["deliveryCharges", "The delivery charges for snacks, and the minimum order of at least one distance (see Delivery)"],
+  ["roadDistances", "Road distances: enter PIN codes (see Delivery), or have a maps provider connected"],
   ["customerSignIn", "A way for customers to sign in: Google, WhatsApp or an SMS provider (connected by your developer)"],
 ]);
 

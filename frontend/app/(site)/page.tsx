@@ -9,7 +9,7 @@ import { EventCards } from "@/features/catering/event-cards";
 import { LeafMeal } from "@/features/catering/leaf-meal";
 import { MenuGrid } from "@/features/catering/menu-card";
 import { TodaysMenu } from "@/features/catering/todays-menu";
-import { getFeaturedReviews } from "@/features/home/api";
+import { Reviews } from "@/features/home/reviews";
 import { ContactButtons } from "@/features/contact/contact-buttons";
 import { getSettings, type Settings } from "@/features/settings/api";
 import { getDeliveryZones, getProducts } from "@/features/snacks/api";
@@ -139,10 +139,10 @@ function Hero({ settings, menu }: { settings: Settings; menu?: Menu }) {
   );
 }
 
-function HowItWorks({ settings: { noticeHours, customizationMinGuests } }: { settings: Settings }) {
+function HowItWorks({ settings: { noticeHours } }: { settings: Settings }) {
   const steps = [
     ["Select Event Date", `Choose the meal and the day, at least ${noticeHours} hours ahead. We take only a few events a day.`],
-    ["Choose Your Menu", `Pick a set menu. With more than ${customizationMinGuests - 1} guests, you can change its dishes.`],
+    ["Choose Your Menu", "Pick a set menu, or make your own and we tell you the price."],
     ["Confirm and Pay", "Check your order, choose when it is delivered, and pay the full amount."],
   ];
   return (
@@ -202,26 +202,6 @@ function WhyZodokarte({ settings }: { settings: Settings }) {
           </div>
         ))}
       </dl>
-    </Section>
-  );
-}
-
-async function Reviews() {
-  const reviews = await getFeaturedReviews();
-  if (reviews.length === 0) return null;
-  return (
-    <Section title="What our customers say">
-      <ul className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
-        {reviews.map((review) => (
-          <li key={review.id}>
-            <figure>
-              {review.rating && <p className="text-terracotta">{review.rating} out of 5</p>}
-              <blockquote className="mt-1 text-lg">“{review.body}”</blockquote>
-              <figcaption className="mt-3 font-semibold">{review.authorName}</figcaption>
-            </figure>
-          </li>
-        ))}
-      </ul>
     </Section>
   );
 }

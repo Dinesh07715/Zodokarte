@@ -5,6 +5,7 @@ import { getMenus, noticeText } from "@/features/catering/api";
 import { CategoryRow } from "@/features/catering/category-row";
 import { MenuGrid } from "@/features/catering/menu-card";
 import { ContactButtons } from "@/features/contact/contact-buttons";
+import { Reviews } from "@/features/home/reviews";
 import { getSettings } from "@/features/settings/api";
 import { menuListData } from "@/lib/business-data";
 import { pageMetadata } from "@/lib/metadata";
@@ -34,12 +35,13 @@ export default async function CateringPage() {
         {menus.length > 0 ? <MenuGrid menus={menus} heading="h2" /> : <p className="text-lg">No menus are available right now. Please contact us to plan your event.</p>}
       </div>
       <Section
-        title={`More than ${settings.customizationMinGuests - 1} guests?`}
-        intro="Larger events can change the dal, curry, sweet or rice, and add starters. We confirm any extra cost per person before you pay."
+        title="Want other dishes?"
+        intro="Choose every dish yourself. We check your list and tell you the price before you pay."
         tone="sand"
       >
-        <ButtonLink href="/catering/book">Plan a large event</ButtonLink>
+        <ButtonLink href="/catering/make-your-own">Make your own menu</ButtonLink>
       </Section>
+      <Reviews />
       <Section title="Not sure which menu fits?" intro="Tell us about your event, and we will help you choose.">
         <ContactButtons reason="CATERING" />
       </Section>

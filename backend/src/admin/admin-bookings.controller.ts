@@ -1,22 +1,26 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { CurrentUser, StaffOnly, type AuthUser } from '../auth/access.js';
 import { toBooking, toSummary, type BookingRow } from '../bookings/booking.mapper.js';
 import { NEXT_STATUSES } from '../bookings/booking-rules.js';
 import { BookingResponse, BookingSummaryResponse, DecideMenuRequestDto } from '../bookings/bookings.dto.js';
 import { BookingsService } from '../bookings/bookings.service.js';
-import { isWaiting } from '../bookings/menu-request.js';
+import { isWaiting, MENU_REQUEST_STATES, type MenuRequestState } from '../bookings/menu-request.js';
 import { AdminBookingDeliveryService } from './admin-booking-delivery.service.js';
 import { AdminMenuRequestsService } from './admin-menu-requests.service.js';
 import { Paginated } from '../common/response.js';
 import { IsPrice, OptionalText, Text } from '../common/validators.js';
-import { BookingStatus } from '../generated/prisma/client.js';
+import { BookingStatus, type Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AuditService } from './audit.service.js';
 
+/** CHANGED: the customer changed a menu or made their own. WAITING: of those, the ones staff must still decide on. */
+const MENU_FILTERS = ['CHANGED', 'WAITING'] as const;
+
 class ListBookingsQuery {
+  @ApiPropertyOptional({ enum: MENU_FILTERS }) @IsOptional() @IsIn(MENU_FILTERS) menu?: (typeof MENU_FILTERS)[number];
   @ApiPropertyOptional({ enum: BookingStatus }) @IsOptional() @IsEnum(BookingStatus) status?: BookingStatus;
   @ApiPropertyOptional({ description: 'Booking number, name or phone' }) @OptionalText() @IsOptional() @IsString() @MaxLength(100) search?: string;
   @ApiPropertyOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100_000) page = 1;
@@ -66,10 +70,13 @@ export class AdminBookingsController {
   @Get()
   @ApiOperation({ summary: 'Bookings, soonest event first' })
   @ApiOkResponse({ type: BookingListResponse })
-  async list(@Query() { status, search, page }: ListBookingsQuery): Promise<BookingListResponse> {
+  async list(@Query() { status, menu, search, page }: ListBookingsQuery): Promise<BookingListResponse> {
     const contains = { contains: search, mode: 'insensitive' as const };
-    const where = {
+    const inState = (state: MenuRequestState) => ({ policySnapshot: { path: ['menuRequest', 'state'], equals: state } });
+    const where: Prisma.BookingWhereInput = {
       status,
+      ...(menu === 'CHANGED' && { AND: { OR: MENU_REQUEST_STATES.map(inState) } }),
+      ...(menu === 'WAITING' && { AND: [inState('PENDING'), { status: { not: 'CANCELLED' } }] }),
       ...(search && { OR: [{ bookingNumber: contains }, { contactName: contains }, { contactPhone: { contains: search.replace(/\s/g, '') } }] }),
     };
     const [rows, total] = await Promise.all([

@@ -55,19 +55,6 @@ export type SlotStatus = z.output<typeof slotStatus>;
 export const availability = z.array(z.object({ date: z.iso.date(), slots: z.array(z.object({ slot: z.enum(SLOTS), status: slotStatus })) }));
 
 const chargeType = z.enum(["PER_PERSON", "FLAT"]);
-export const customization = z.object({
-  swaps: z.array(
-    z.object({
-      name: z.string(),
-      course: z.string(),
-      options: z.array(z.object({ id: z.string(), name: z.string(), extraPerPerson: z.string(), minGuests: z.number() })),
-    }),
-  ),
-  addons: z.array(
-    z.object({ id: z.string(), name: z.string(), description: z.string().nullable(), chargeType, price: z.string(), minGuests: z.number() }),
-  ),
-});
-
 /** Bookings are paid in full. Only older ones were made with an advance, which they keep. */
 export const hasAdvance = ({ totalAmount, advanceAmount }: { totalAmount: string; advanceAmount: string }) => Number(advanceAmount) < Number(totalAmount);
 

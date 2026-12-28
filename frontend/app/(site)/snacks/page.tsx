@@ -3,6 +3,7 @@ import { ButtonLink } from "@/components/button-link";
 import { BreadcrumbData } from "@/components/json-ld";
 import { PageHeader, Section } from "@/components/section";
 import { ContactButtons } from "@/features/contact/contact-buttons";
+import { Reviews } from "@/features/home/reviews";
 import { getSettings } from "@/features/settings/api";
 import { getDeliveryZones, getProducts, getSnackCategories } from "@/features/snacks/api";
 import { Catalogue } from "@/features/snacks/catalogue";
@@ -33,6 +34,7 @@ export default async function SnacksPage() {
       <Section title="How far our snacks travel" intro="Distances are by road from our kitchen." tone="green">
         <DeliveryBands zones={zones} />
       </Section>
+      <Reviews />
       <Section title="Can't find a snack?" intro="Ask us about bulk packs, festival orders or anything else.">
         <ContactButtons reason="SNACKS" />
       </Section>

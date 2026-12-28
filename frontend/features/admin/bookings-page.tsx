@@ -19,17 +19,41 @@ import { adminBooking, bookingList, useChange } from "./api";
 import { LoadState } from "@/components/loading";
 import { BookingSkeleton, RowsSkeleton } from "./skeletons";
 
+const VIEWS = [
+  { name: "All orders", status: "", menu: "", empty: "No bookings match." },
+  { name: "Pending orders", status: "PENDING", menu: "", empty: "No order is waiting for an answer." },
+  { name: "Pending approval", status: "", menu: "WAITING", empty: "No customer menu is waiting for your approval." },
+  { name: "Customized menus", status: "", menu: "CHANGED", empty: "No customer has made their own menu yet." },
+];
+
 export function BookingsPage() {
-  const [filter, setFilter] = useState({ status: "PENDING", search: "", page: "1" });
+  const [view, setView] = useState(VIEWS[1]!);
+  const [filter, setFilter] = useState({ status: view.status, menu: view.menu, search: "", page: "1" });
   const query = useQuery({ queryKey: ["admin", "bookings", filter], queryFn: () => request(bookingList, "GET", `/admin/bookings?${toQuery(filter)}`), refetchInterval: 60_000 });
   return (
     <>
       <AdminTitle title="Bookings" />
-      <ListFilter filter={filter} statuses={STATUS_NAMES} onChange={setFilter} />
+      <div role="group" aria-label="Which orders" className="mb-6 flex flex-wrap gap-2">
+        {VIEWS.map((one) => (
+          <button
+            key={one.name}
+            type="button"
+            aria-pressed={one === view}
+            onClick={() => {
+              setView(one);
+              setFilter({ ...filter, status: one.status, menu: one.menu, page: "1" });
+            }}
+            className="min-h-11 rounded-full border border-green px-4 font-medium text-green hover:bg-sand aria-pressed:bg-green aria-pressed:text-white"
+          >
+            {one.name}
+          </button>
+        ))}
+      </div>
+      <ListFilter filter={filter} statuses={view === VIEWS[0] ? STATUS_NAMES : undefined} onChange={setFilter} />
       <LoadState query={query} label="bookings">
         <RowsSkeleton />
       </LoadState>
-      {query.data?.bookings.length === 0 && <p className="text-lg">No bookings match.</p>}
+      {query.data?.bookings.length === 0 && <p className="text-lg">{filter.search ? "No bookings match." : view.empty}</p>}
       <ul className="divide-y divide-line">
         {query.data?.bookings.map((b) => (
           <li key={b.bookingNumber} className="grid gap-x-6 py-4 sm:grid-cols-[1.4fr_1.4fr_1fr]">

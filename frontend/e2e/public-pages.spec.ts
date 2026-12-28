@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
 
-const PAGES = ["/", "/catering", "/categories/sweets", "/categories/weddings", "/photo-credits", "/catering/make-your-own", "/catering/bagara-special", "/catering/bagara-special/customise", "/catering/book?menu=bagara-special", "/snacks", "/snacks?search=sample&sort=price-low", "/cart", "/checkout", "/today-menu", "/track", "/about", "/contact", "/terms", "/login", "/admin/login"];
+const PAGES = ["/", "/catering", "/categories/sweets", "/categories/weddings", "/photo-credits", "/catering/make-your-own", "/catering/bagara-special", "/catering/book?menu=bagara-special", "/snacks", "/snacks?search=sample&sort=price-low", "/cart", "/checkout", "/today-menu", "/track", "/about", "/contact", "/terms", "/login", "/admin/login"];
 
 for (const path of PAGES) {
   test(`${path} is accessible and fits the screen`, async ({ page }) => {
@@ -21,10 +21,13 @@ for (const path of PAGES) {
 test("a category leads to its menus, and to nothing else", async ({ page }) => {
   await page.goto("/");
   const categories = page.getByRole("navigation", { name: "Categories" });
+  await expect(categories.getByRole("link", { name: "Traditional Andhra Snacks" })).toBeVisible();
   await categories.getByRole("link", { name: "Breads", exact: true }).click();
   await expect(page).toHaveURL(/\/categories\/breads$/);
   await expect(page.getByRole("heading", { name: "Breads", level: 1 })).toBeVisible();
   await expect(page.getByRole("article").filter({ hasText: "Festive Veg Spread" })).toBeVisible();
+  // Snacks have a page of their own.
+  await expect(categories.getByRole("link", { name: "Traditional Andhra Snacks" })).toHaveCount(0);
   // It has no bread.
   await expect(page.getByRole("article").filter({ hasText: "Everyday Veg Meal" })).toHaveCount(0);
   await categories.getByRole("link", { name: "Make your own menu" }).click();

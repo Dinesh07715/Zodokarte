@@ -170,6 +170,24 @@ describe('refusals', () => {
   });
 });
 
+describe('the lists of staff', () => {
+  it('show changed menus apart, and those still to be decided on', async () => {
+    const listed = async (menu: string) => ((await staff.get(`${V1}/admin/bookings?menu=${menu}`).expect(200)).body as { bookings: { bookingNumber: string }[] }).bookings.map((b) => b.bookingNumber).sort();
+    const { bookingNumber: plain } = await book();
+    const { bookingNumber: changed } = await book({ menuRequest: { changes: [], requirements: 'No garlic' } });
+    const { bookingNumber: own } = await book({ menuSlug: undefined, ownMenu: { dishes: ['White Rice'], others: [] }, expectedTotal: '0.00', eventDate: addDays(businessDay('Asia/Kolkata'), 11) });
+    expect(await listed('CHANGED')).toEqual([changed, own].sort());
+    expect(await listed('WAITING')).toEqual([changed, own].sort());
+    await decide(changed, {}).expect(200);
+    expect(await listed('WAITING')).toEqual([own]);
+    await staff.patch(`${V1}/admin/bookings/${own}/status`).send({ status: 'CANCELLED', note: 'Sorry' }).expect(200);
+    expect(await listed('WAITING')).toEqual([]);
+    expect(await listed('CHANGED')).toEqual([changed, own].sort());
+    expect(await listed('CHANGED')).not.toContain(plain);
+    await staff.get(`${V1}/admin/bookings?menu=OTHER`).expect(400);
+  });
+});
+
 describe('a menu of the customer’s own dishes', () => {
   const ownMenu = { dishes: ['Paneer Curry', 'White Rice'], others: [' Gongura Pappu '] };
   const own = (overrides: object = {}, status = 201) => book({ menuSlug: undefined, ownMenu, expectedTotal: '0.00', ...overrides }, status);

@@ -10,60 +10,88 @@ import { useAttention, type Attention } from "./api";
 import { LoadingArea, LoadState } from "@/components/loading";
 
 type Role = "STAFF" | "ADMIN" | "SUPER_ADMIN";
-interface Item {
+interface Tab {
   href: string;
   label: string;
   /** Who sees it. Default: everyone. The API decides who may use it. */
   for?: Role[];
   waiting?: keyof Attention;
+  /** Further addresses that belong to it. */
+  also?: string[];
+}
+/** One line of the sidebar. Everything that belongs to it is in tabs on the page. */
+interface Item {
+  label: string;
+  tabs: Tab[];
 }
 const OWNERS: Role[] = ["ADMIN", "SUPER_ADMIN"];
 
-const GROUPS: { title?: string; items: Item[] }[] = [
-  { items: [{ href: "/admin/dashboard", label: "Dashboard" }] },
+const ITEMS: Item[] = [
   {
-    title: "Catering",
-    items: [
-      { href: "/admin/bookings", label: "Bookings", waiting: "bookings" },
-      { href: "/admin/availability", label: "Dates" },
-      { href: "/admin/daily-menu", label: "Daily menu" },
-      { href: "/admin/menus", label: "Menus", for: OWNERS },
-      { href: "/admin/dishes", label: "Dishes", for: OWNERS },
-    ],
-  },
-  {
-    title: "Snacks",
-    items: [
-      { href: "/admin/orders", label: "Snack orders", waiting: "orders" },
-      { href: "/admin/products", label: "Products", waiting: "soldOut" },
-      { href: "/admin/delivery", label: "Delivery Settings", for: OWNERS },
-    ],
-  },
-  {
-    title: "People",
-    items: [
-      { href: "/admin/customers", label: "Customers" },
-      { href: "/admin/callbacks", label: "Callbacks", waiting: "callbacks" },
-      { href: "/admin/messages", label: "Messages", waiting: "failedMessages" },
-      { href: "/admin/reviews", label: "Reviews", for: OWNERS },
-    ],
-  },
-  {
-    title: "Money",
-    items: [
+    label: "Dashboard",
+    tabs: [
+      { href: "/admin/dashboard", label: "Overview" },
       { href: "/admin/payments", label: "Payments" },
       { href: "/admin/reports", label: "Reports", for: OWNERS },
     ],
   },
   {
-    title: "Set-up",
-    items: [
+    label: "Catering",
+    tabs: [
+      { href: "/admin/bookings", label: "Bookings", waiting: "bookings" },
+      { href: "/admin/availability", label: "Dates" },
+      { href: "/admin/menus", label: "Menus", for: OWNERS, also: ["/admin/dishes"] },
+      { href: "/admin/menus/new", label: "Add menu", for: OWNERS },
+      { href: "/admin/daily-menu", label: "Daily menu" },
       { href: "/admin/categories", label: "Categories", for: OWNERS },
-      { href: "/admin/settings", label: "Settings", for: OWNERS },
-      { href: "/admin/staff", label: "Staff", for: ["SUPER_ADMIN"] },
     ],
   },
+  {
+    label: "Snacks",
+    tabs: [
+      { href: "/admin/orders", label: "Snack orders", waiting: "orders" },
+      { href: "/admin/products", label: "Products", waiting: "soldOut" },
+      { href: "/admin/products/new", label: "Add product", for: OWNERS },
+      { href: "/admin/snack-categories", label: "Categories", for: OWNERS },
+    ],
+  },
+  {
+    label: "Customers",
+    tabs: [
+      { href: "/admin/customers", label: "Customers" },
+      { href: "/admin/callbacks", label: "Callbacks", waiting: "callbacks" },
+      { href: "/admin/messages", label: "Messages", waiting: "failedMessages" },
+    ],
+  },
+  { label: "Reviews", tabs: [{ href: "/admin/reviews", label: "Reviews", for: OWNERS }] },
+  {
+    label: "Settings",
+    tabs: [
+      { href: "/admin/settings", label: "General", for: OWNERS },
+      { href: "/admin/delivery", label: "Delivery", for: OWNERS },
+    ],
+  },
+  { label: "Staff", tabs: [{ href: "/admin/staff", label: "Staff", for: ["SUPER_ADMIN"] }] },
 ];
+
+/** What this person may see, without lines that would lead nowhere. */
+const itemsFor = (role: Role) => ITEMS.map((item) => ({ ...item, tabs: item.tabs.filter((tab) => !tab.for || tab.for.includes(role)) })).filter(({ tabs }) => tabs.length > 0);
+
+/** The tab of an address: "/admin/menus/new" is not one of "/admin/menus". */
+function tabAt(pathname: string): Tab | undefined {
+  const fits = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const length = (tab: Tab) => Math.max(0, ...[tab.href, ...(tab.also ?? [])].filter(fits).map((href) => href.length));
+  const best = ITEMS.flatMap(({ tabs }) => tabs).reduce((a, b) => (length(b) > length(a) ? b : a));
+  return length(best) > 0 ? best : undefined;
+}
+
+const Waiting = ({ n }: { n: number }) =>
+  n > 0 && (
+    <span className="min-w-6 rounded-full bg-spice px-1.5 text-center text-sm font-semibold text-charcoal">
+      {n}
+      <span className="sr-only"> waiting</span>
+    </span>
+  );
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 /** What waits for staff, in the order it should be done. */
@@ -108,7 +136,7 @@ export const EmptyFrame = ({ name, children }: { name: string; children?: ReactN
     <div aria-hidden className="bg-green px-3 py-5 text-white max-lg:hidden lg:sticky lg:top-0 lg:h-dvh">
       <p className="mb-6 px-3 font-display text-2xl">{name}</p>
       <div className="space-y-5 px-3 opacity-20">
-        {["w-24", "w-20", "w-28", "w-16", "w-20", "w-32", "w-24", "w-28", "w-20"].map((width, i) => (
+        {["w-24", "w-20", "w-16", "w-28", "w-20", "w-20", "w-12"].map((width, i) => (
           <span key={i} className={`block h-3.5 rounded-sm bg-cream ${width}`} />
         ))}
       </div>
@@ -132,6 +160,10 @@ function Frame({ name, role, email, children }: { name: string; role: Role; emai
   const attention = useAttention();
   const waiting = attention.data;
   const [isNavOpen, setIsNavOpen] = useState(false);
+  const items = itemsFor(role);
+  const here = tabAt(pathname);
+  const section = items.find(({ tabs }) => tabs.some(({ href }) => href === here?.href));
+  const waitingAt = (tab: Tab) => (tab.waiting && waiting ? waiting[tab.waiting] : 0);
   return (
     <div className="grow lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
       <nav
@@ -140,38 +172,21 @@ function Frame({ name, role, email, children }: { name: string; role: Role; emai
         className={`bg-green text-white max-lg:fixed max-lg:inset-x-0 max-lg:top-18 max-lg:bottom-0 max-lg:z-20 lg:sticky lg:top-0 lg:h-dvh ${isNavOpen ? "" : "max-lg:hidden"} overflow-y-auto px-3 py-5 [&_:focus-visible]:outline-white`}
       >
         <p className="mb-4 px-3 font-display text-2xl max-lg:hidden">{name}</p>
-        {GROUPS.map(({ title, items }) => {
-          const visible = items.filter((item) => !item.for || item.for.includes(role));
-          if (visible.length === 0) return null;
-          return (
-            <div key={title ?? "main"} className="mb-4">
-              {title && <p className="px-3 pb-1 text-sand">{title}</p>}
-              <ul>
-                {visible.map(({ href, label, waiting: key }) => {
-                  const n = key && waiting ? waiting[key] : 0;
-                  return (
-                    <li key={href}>
-                      <Link
-                        href={href}
-                        onClick={() => setIsNavOpen(false)}
-                        aria-current={pathname === href || pathname.startsWith(`${href}/`) ? "page" : undefined}
-                        className="flex items-center justify-between rounded-md px-3 py-2 hover:bg-charcoal aria-[current=page]:bg-cream aria-[current=page]:font-semibold aria-[current=page]:text-green lg:py-1.5"
-                      >
-                        {label}
-                        {n > 0 && (
-                          <span className="min-w-6 rounded-full bg-spice px-1.5 text-center text-sm font-semibold text-charcoal">
-                            {n}
-                            <span className="sr-only"> waiting</span>
-                          </span>
-                        )}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          );
-        })}
+        <ul className="space-y-1">
+          {items.map((item) => (
+            <li key={item.label}>
+              <Link
+                href={item.tabs[0]!.href}
+                onClick={() => setIsNavOpen(false)}
+                aria-current={item === section ? "page" : undefined}
+                className="flex items-center justify-between rounded-md px-3 py-3 text-lg hover:bg-charcoal aria-[current=page]:bg-cream aria-[current=page]:font-semibold aria-[current=page]:text-green lg:py-2"
+              >
+                {item.label}
+                <Waiting n={item.tabs.reduce((sum, tab) => sum + waitingAt(tab), 0)} />
+              </Link>
+            </li>
+          ))}
+        </ul>
       </nav>
       <div className="flex min-w-0 flex-col">
         <header className="sticky top-0 z-20 flex h-18 items-center gap-1 border-b border-line bg-cream px-3 sm:px-8">
@@ -208,6 +223,16 @@ function Frame({ name, role, email, children }: { name: string; role: Role; emai
           </Popover>
         </header>
         <main id="main" className="w-full max-w-6xl grow px-5 py-8 sm:px-8">
+          {section && section.tabs.length > 1 && (
+            <nav aria-label={`${section.label} pages`} className="mb-8 flex flex-wrap gap-x-2 border-b border-line">
+              {section.tabs.map((tab) => (
+                <Link key={tab.href} href={tab.href} aria-current={tab.href === here?.href ? "page" : undefined} className="-mb-px flex min-h-12 items-center gap-2 border-b-2 border-transparent px-3 font-medium hover:text-terracotta aria-[current=page]:border-terracotta aria-[current=page]:font-semibold aria-[current=page]:text-green">
+                  {tab.label}
+                  <Waiting n={waitingAt(tab)} />
+                </Link>
+              ))}
+            </nav>
+          )}
           {children}
         </main>
       </div>

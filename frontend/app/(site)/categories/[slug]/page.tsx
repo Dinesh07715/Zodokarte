@@ -8,6 +8,8 @@ import { getCategories } from "@/features/catering/categories";
 import { CategoryRow } from "@/features/catering/category-row";
 import { EventCards } from "@/features/catering/event-cards";
 import { eventPhoto } from "@/features/catering/events";
+import { getDeliveryZones } from "@/features/snacks/api";
+import { ProductGrid } from "@/features/snacks/product-grid";
 import { getSettings } from "@/features/settings/api";
 import { MenuGrid } from "@/features/catering/menu-card";
 import { pageMetadata } from "@/lib/metadata";
@@ -34,7 +36,7 @@ export async function generateMetadata({ params }: PageProps<"/categories/[slug]
 export default async function CategoryPage({ params }: PageProps<"/categories/[slug]">) {
   const category = await find(params);
   if (!category) notFound();
-  const { slug, name, dishes, menus, event } = category;
+  const { slug, name, dishes, menus, products, event } = category;
   const photo = event && eventPhoto(event, (await getSettings()).categoryPhotos);
   return (
     <>
@@ -51,6 +53,12 @@ export default async function CategoryPage({ params }: PageProps<"/categories/[s
         )}
         <h2 className="mb-6 text-2xl text-green">{dishes.length > 0 ? `${count(menus.length)} with ${name.toLowerCase()}` : count(menus.length)}</h2>
         <MenuGrid menus={menus} />
+        {products.length > 0 && (
+          <>
+            <h2 className="mt-14 mb-6 text-2xl text-green">Order by the pack</h2>
+            <ProductGrid products={products} zones={await getDeliveryZones()} />
+          </>
+        )}
       </div>
       <Section title="Want other dishes?" intro="Choose every dish yourself. We check your list and tell you the price before you pay.">
         <ButtonLink href="/catering/make-your-own">Make your own menu</ButtonLink>
