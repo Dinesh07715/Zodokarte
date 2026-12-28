@@ -29,6 +29,8 @@ export function draftStore<T extends object>(name: string, version: number): Dra
   };
 }
 
+/** Tells those that also hold a draft in memory. */
+export const DRAFTS_FORGOTTEN = "drafts-forgotten";
 /** On signing out: the next person at this device must not find them. */
 export function forgetDrafts(): void {
   try {
@@ -36,4 +38,5 @@ export function forgetDrafts(): void {
   } catch {
     // Nothing was stored either.
   }
+  window.dispatchEvent(new Event(DRAFTS_FORGOTTEN));
 }

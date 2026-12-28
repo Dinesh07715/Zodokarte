@@ -18,7 +18,8 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { bookingInclude, canWithdraw, deliveryLine, toBooking, toDelivery, toPrice, toSummary, type BookingRow, type PolicySnapshot } from './booking.mapper.js';
 import { deliverySlots, deliveryTimes, isBookingOpen, NEXT_STATUSES, slotStatus, timeStatus, type BookingSettings, type SlotStatus } from './booking-rules.js';
-import type { BookingResponse, BookingSummaryResponse, CheckEventDto, CheckEventResponse, CreateBookingDto, DayResponse, PriceDto, QuoteDto, QuoteResponse, ReachDto, ReachResponse } from './bookings.dto.js';
+import type { BookingResponse, BookingSummaryResponse, CheckEventDto, CheckEventResponse, CreateBookingDto, DayResponse, MenuWishesDto, PriceDto, QuoteDto, QuoteResponse, ReachDto, ReachResponse } from './bookings.dto.js';
+import { changedDishes, isWaiting, strayChange, type MenuRequest } from './menu-request.js';
 import { addDelivery, pricedMenuInclude, quoteBooking, type Quote } from './pricing.js';
 
 type Tx = Prisma.TransactionClient;
@@ -54,6 +55,16 @@ function timesOf(settings: BookingSettings, { eventDate, slot, deliverySlot }: P
   if (!times) throw new UnprocessableEntityException({ code: 'DELIVERY_SLOT_INVALID', message: `Please choose one of the delivery slots offered for ${slot === 'LUNCH' ? 'lunch' : 'dinner'}.` });
   return times;
 }
+/** What the customer would like changed, checked against the dishes they get. null: nothing. */
+function menuRequestFor(wishes: MenuWishesDto | undefined, dishes: Quote['dishes']): MenuRequest | null {
+  const changes = (wishes?.changes ?? []).map(({ dish, replacement }) => ({ dish, replacement: replacement ?? null }));
+  const requirements = wishes?.requirements ?? null;
+  if (changes.length === 0 && !requirements) return null;
+  const stray = strayChange(dishes, changes);
+  if (stray) throw new UnprocessableEntityException({ code: 'MENU_REQUEST_OUTDATED', message: `${stray.dish} is not part of this menu any more, or was already changed. Please look at your menu changes again.` });
+  if (changedDishes(dishes, changes).length === 0) throw new UnprocessableEntityException({ code: 'MENU_EMPTY', message: 'Please keep at least one dish of the menu.' });
+  return { state: 'PENDING', package: dishes, asked: { changes, requirements }, agreed: null, chargeIds: [], note: null, decidedAt: null };
+}
 type Reach = 'REACHABLE' | 'CHECKED_BY_HAND' | 'OUTSIDE' | 'UNKNOWN';
 
 @Injectable()
@@ -78,6 +89,7 @@ export class BookingsService {
       deliverySlots: { LUNCH: deliverySlots(settings, 'LUNCH'), DINNER: deliverySlots(settings, 'DINNER') },
       chargesDelivery: true,
       takesOnionPreference: true,
+      takesMenuRequests: true,
     };
   }
 
@@ -193,7 +205,10 @@ export class BookingsService {
       const delivery = timesOf(settings, dto);
       const availabilityId = await this.reserve(tx, dto, settings);
 
-      const paysNow = canPayOnline(settings, this.env) && !settings['payments.reviewBookingsFirst'];
+      // Extras chosen at a set price come after the dishes of the package.
+      const menuRequest = menuRequestFor(dto.menuRequest, quote.dishes.slice(0, quote.dishes.length - dto.addonIds.length));
+      // Whoever asks for changes sees the final menu and price before paying.
+      const paysNow = canPayOnline(settings, this.env) && !settings['payments.reviewBookingsFirst'] && !menuRequest;
       const status = paysNow ? 'AWAITING_PAYMENT' : 'PENDING';
       const { contact, venue, needs } = dto;
       const agreed = toDelivery(quote);
@@ -233,7 +248,7 @@ export class BookingsService {
           totalAmount: quote.totalAmount,
           // Bookings are paid in full: what confirms this one is all of it.
           advanceAmount: quote.advanceAmount,
-          policySnapshot: { cancellationPolicy: settings['payments.cancellationPolicy'], ...(agreed && { delivery: { ...agreed } }), ...(needs.onionPreference && { onionPreference: needs.onionPreference }) } satisfies PolicySnapshot,
+          policySnapshot: { cancellationPolicy: settings['payments.cancellationPolicy'], ...(agreed && { delivery: { ...agreed } }), ...(needs.onionPreference && { onionPreference: needs.onionPreference }), ...(menuRequest && { menuRequest }) } satisfies PolicySnapshot,
           items: { create: quote.dishes.map((dish, sortOrder) => ({ ...dish, sortOrder })) },
           customizations: { create: quote.delivery?.charge ? [...quote.lines, deliveryLine(quote.delivery.charge)] : quote.lines },
           statusUpdates: { create: { status } },
@@ -282,6 +297,9 @@ export class BookingsService {
   async applyStatus(tx: Tx, booking: BookingRow, status: BookingStatus, { changedById, note, reason }: StatusChange): Promise<void> {
     if (!NEXT_STATUSES[booking.status].includes(status)) {
       throw new ConflictException({ code: 'STATUS_NOT_ALLOWED', message: `A booking that is ${booking.status} cannot become ${status}.` });
+    }
+    if ((status === 'AWAITING_PAYMENT' || status === 'CONFIRMED') && isWaiting(booking)) {
+      throw new ConflictException({ code: 'MENU_REQUEST_OPEN', message: 'The customer asked for menu changes. Approve or reject them first.' });
     }
     if (status === 'CONFIRMED') await this.recheck(tx, booking);
     const now = new Date();

@@ -15,6 +15,7 @@ import { AdminDeliveryController } from './admin-delivery.controller.js';
 import { AdminDeliveryService } from './admin-delivery.service.js';
 import { AdminDishesController } from './admin-dishes.controller.js';
 import { AdminDishesService } from './admin-dishes.service.js';
+import { AdminMenuRequestsService } from './admin-menu-requests.service.js';
 import { AdminMenusController } from './admin-menus.controller.js';
 import { AdminMenusService } from './admin-menus.service.js';
 import { AdminNotificationsController } from './admin-notifications.controller.js';
@@ -30,6 +31,6 @@ import { AuditService } from './audit.service.js';
 @Module({
   imports: [AuthModule, BookingsModule, MapsModule, NotificationsModule, OrdersModule, PaymentsModule, SettingsModule],
   controllers: [AdminSettingsController, AdminAvailabilityController, AdminBookingsController, AdminMenusController, AdminProductsController, AdminDeliveryController, AdminOrdersController, AdminCallbacksController, AdminPaymentsController, AdminNotificationsController, AdminDishesController, AdminDailyMenusController, AdminCustomersController, AdminStaffController, AdminReviewsController],
-  providers: [AuditService, AdminProductsService, AdminMenusService, AdminDishesService, AdminDeliveryService],
+  providers: [AuditService, AdminProductsService, AdminMenuRequestsService, AdminMenusService, AdminDishesService, AdminDeliveryService],
 })
 export class AdminModule {}

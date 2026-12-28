@@ -37,6 +37,8 @@ export const bookingWindow = z.object({
   chargesDelivery: z.boolean().default(false),
   /** An older API refuses a booking that names an onion preference. */
   takesOnionPreference: z.boolean().default(false),
+  /** An older API refuses a booking that asks for menu changes. */
+  takesMenuRequests: z.boolean().default(false),
 });
 export type DeliverySlots = z.output<typeof bookingWindow>["deliverySlots"];
 
@@ -95,8 +97,24 @@ export const bookingSummary = z.object({
   totalAmount: z.string(),
   advanceAmount: z.string().optional(),
   amountPaid: z.string().optional(),
+  /** Menu changes were asked for, and nobody has decided yet. */
+  isMenuWaiting: z.boolean().default(false),
 });
 export type BookingSummary = z.output<typeof bookingSummary>;
+
+const courses = z.array(z.object({ name: z.string(), dishes: z.array(z.string()) }));
+/** `replacement: null`: the dish is left out. */
+const wishes = z.object({ changes: z.array(z.object({ dish: z.string(), replacement: z.string().nullable() })), requirements: z.string().nullable() });
+const menuRequest = z.object({
+  state: z.enum(["PENDING", "APPROVED", "REJECTED"]),
+  /** The original package. The booking's own `courses` are what is served. */
+  package: courses,
+  asked: wishes,
+  agreed: wishes.nullable(),
+  charges: z.array(z.object({ name: z.string(), chargeType, price: z.string() })),
+  note: z.string().nullable(),
+  decidedAt: z.string().nullable(),
+});
 
 export const booking = bookingSummary.extend({
   startsAt: z.string(),
@@ -115,7 +133,8 @@ export const booking = bookingSummary.extend({
     instructions: z.string().optional(),
   }),
   isBoxed: z.boolean().default(false),
-  courses: z.array(z.object({ name: z.string(), dishes: z.array(z.string()) })),
+  courses,
+  menuRequest: menuRequest.nullable().default(null),
   price,
   amountPaid: z.string(),
   balanceAmount: z.string(),

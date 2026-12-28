@@ -1,6 +1,7 @@
 import { money } from '../common/response.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import type { BookingResponse, BookingSummaryResponse, DeliveryPriceResponse, DeliverySlotResponse, PriceResponse, ScheduleResponse } from './bookings.dto.js';
+import type { BookedCourseResponse, BookingResponse, BookingSummaryResponse, DeliveryPriceResponse, DeliverySlotResponse, MenuRequestResponse, PriceResponse, ScheduleResponse } from './bookings.dto.js';
+import { isWaiting, menuRequestOf, type MenuRequest } from './menu-request.js';
 import type { Quote } from './pricing.js';
 
 export const bookingInclude = {
@@ -20,6 +21,8 @@ export interface PolicySnapshot extends Prisma.JsonObject {
   delivery?: { charge: string | null; distanceKm: number | null };
   /** Part of what was agreed. Absent: the customer did not say. */
   onionPreference?: OnionPreference;
+  /** Absent: the package as it is on the menu. */
+  menuRequest?: MenuRequest;
 }
 
 /** The booked charge is also one of the booking's lines, so that these always add up to its total. */
@@ -66,6 +69,7 @@ export const toSummary = (booking: Omit<BookingRow, keyof typeof bookingInclude>
   totalAmount: money(booking.totalAmount),
   advanceAmount: money(booking.advanceAmount),
   amountPaid: money(booking.amountPaid),
+  isMenuWaiting: booking.status === 'PENDING' && isWaiting(booking),
 });
 
 const toSchedule = ({ functionStartsAt, deliveryAt, servingAt, setupAt }: BookingRow): ScheduleResponse | null =>
@@ -73,11 +77,21 @@ const toSchedule = ({ functionStartsAt, deliveryAt, servingAt, setupAt }: Bookin
     ? { eventStart: functionStartsAt.toISOString(), delivery: deliveryAt.toISOString(), serving: servingAt.toISOString(), setup: setupAt?.toISOString() ?? null }
     : null;
 
+const toCourses = (dishes: { dishName: string; categoryName: string }[]): BookedCourseResponse[] =>
+  [...Map.groupBy(dishes, (dish) => dish.categoryName)].map(([name, items]) => ({ name, dishes: items.map((item) => item.dishName) }));
+
+function toMenuRequest(booking: BookingRow): MenuRequestResponse | null {
+  const request = menuRequestOf(booking);
+  if (!request) return null;
+  const { state, asked, agreed, note, decidedAt, chargeIds } = request;
+  const charges = chargeIds.flatMap((id) => booking.customizations.filter((line) => line.id === id));
+  return { state, package: toCourses(request.package), asked, agreed, charges: charges.map(({ name, chargeType, unitPrice }) => ({ name, chargeType, price: money(unitPrice) })), note, decidedAt };
+}
+
 export function toBooking(booking: BookingRow): BookingResponse {
   const { cancellationPolicy, delivery = null, onionPreference } = booking.policySnapshot as PolicySnapshot;
   // Shown by itself, and not among the dishes.
   const charged = booking.customizations.find((line) => delivery?.charge && isDeliveryLine(line, delivery.charge));
-  const courses = Map.groupBy(booking.items, (item) => item.categoryName);
   return {
     ...toSummary(booking),
     startsAt: booking.eventStartsAt.toISOString(),
@@ -94,7 +108,8 @@ export function toBooking(booking: BookingRow): BookingResponse {
       parkingInfo: booking.parkingInfo ?? undefined,
       instructions: booking.specialInstructions ?? undefined,
     },
-    courses: [...courses].map(([name, items]) => ({ name, dishes: items.map((item) => item.dishName) })),
+    courses: toCourses(booking.items),
+    menuRequest: toMenuRequest(booking),
     price: toPrice({ ...booking, lines: booking.customizations.filter((line) => line !== charged) }, delivery),
     balanceAmount: money(booking.totalAmount.sub(booking.amountPaid)),
     cancellationPolicy,

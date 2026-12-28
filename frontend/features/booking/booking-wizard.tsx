@@ -12,6 +12,7 @@ import { longDate, rupees } from "@/lib/format";
 import type { Image as Photo } from "@/lib/image";
 import { booking, customization, quote, SLOT_NAMES, slotText, type DeliverySlots, type Slot } from "./api";
 import { EventForm, type CheckedEvent } from "./event-form";
+import { forgetMenuWishes, keepMenuWishes, toMenuRequest, useMenuWishes } from "./menu-wishes";
 import { ChosenMenu, fitsMenu, MenuChoice } from "./menu-step";
 import { PriceSummary } from "./price-summary";
 import { ReviewStep } from "./review-step";
@@ -56,7 +57,7 @@ const EVENT_PROBLEMS = ["TOO_FEW_GUESTS", "TOO_MANY_GUESTS", "OUTSIDE_SERVICE_AR
 const canChangeDishes = (options: z.output<typeof customization> | undefined, guests: number) =>
   !!options && [...options.swaps.flatMap((s) => s.options), ...options.addons].some((o) => guests >= o.minGuests);
 
-export function BookingWizard({ menus, rules, deliverySlots, chargesDelivery, takesOnionPreference, today, initialMenu }: { menus: BookableMenu[]; rules: BookingRules; deliverySlots: DeliverySlots; chargesDelivery: boolean; takesOnionPreference: boolean; today: string; initialMenu: string | null }) {
+export function BookingWizard({ menus, rules, deliverySlots, chargesDelivery, takesOnionPreference, takesMenuRequests, today, initialMenu }: { menus: BookableMenu[]; rules: BookingRules; deliverySlots: DeliverySlots; chargesDelivery: boolean; takesOnionPreference: boolean; takesMenuRequests: boolean; today: string; initialMenu: string | null }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const isOffered = (slug: string | null) => menus.some((m) => m.slug === slug);
@@ -133,18 +134,24 @@ export function BookingWizard({ menus, rules, deliverySlots, chargesDelivery, ta
     placeholderData: (previous, query) => (JSON.stringify(query?.queryKey[2]) === JSON.stringify(destination) ? previous : undefined),
   });
 
+  // A dish that was swapped at a set price is not there to be changed any more.
+  const wishes = useMenuWishes(menuSlug);
+  const swapped = price.data?.lines.map((line) => line.replacedName) ?? [];
+  const menuRequest = takesMenuRequests ? toMenuRequest(wishes, (dish) => !swapped.includes(dish)) : null;
+
   /** The same answers keep the same key, so pressing the button twice cannot book twice. */
   const attempt = useRef(draft?.attempt ?? NEW_ATTEMPT);
   const keepDraft = useCallback(() => {
     if (event) drafts.save({ step, event, menuSlug, isPicking, swaps, addonIds, attempt: attempt.current });
     else drafts.forget();
+    keepMenuWishes();
   }, [step, event, menuSlug, isPicking, swaps, addonIds]);
   useEffect(keepDraft, [keepDraft]);
   /** The button only turns busy on the next render, which a double click can beat. */
   const isSending = useRef(false);
   const submit = useMutation({
     mutationFn: () => {
-      const body = { ...choice, ...event?.payload, acceptedPolicy: true, expectedTotal: price.data?.totalAmount };
+      const body = { ...choice, ...event?.payload, ...(menuRequest && { menuRequest }), acceptedPolicy: true, expectedTotal: price.data?.totalAmount };
       const text = JSON.stringify(body);
       if (attempt.current.body !== text) attempt.current = { body: text, key: crypto.randomUUID() };
       // Also if the answer gets lost and the page is loaded again.
@@ -171,6 +178,7 @@ export function BookingWizard({ menus, rules, deliverySlots, chargesDelivery, ta
     return () => {
       reset();
       isSending.current = false;
+      forgetMenuWishes();
       setEvent(null);
       setSwaps({});
       setAddonIds([]);
@@ -216,6 +224,7 @@ export function BookingWizard({ menus, rules, deliverySlots, chargesDelivery, ta
       <Steps names={steps.map(({ name }) => name)} current={steps.findIndex(({ i }) => i === step)} />
       <h2 ref={heading} tabIndex={-1} className="mb-6 text-3xl text-green outline-none">{steps.find(({ i }) => i === step)?.name}</h2>
 
+      {step === 0 && menuRequest && !isPicking && <p className="mb-6 border-l-4 border-green pl-4">Your requested menu changes are kept. You see them again before you confirm.</p>}
       {step === 0 && (
         <EventForm
 takesOnionPreference={takesOnionPreference}
@@ -323,6 +332,8 @@ takesOnionPreference={takesOnionPreference}
           event={event}
           menu={menu}
           price={price.data}
+          menuRequest={menuRequest}
+          canAskForChanges={takesMenuRequests}
           policy={rules.policy}
           // Stays busy until the booking's own page has opened.
           busy={submit.isPending || submit.isSuccess || price.isFetching}

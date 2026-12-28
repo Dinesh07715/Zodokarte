@@ -35,7 +35,7 @@ export function BookingPayment({ booking, queryKey }: { booking: Booking; queryK
         </dl>
       </div>
       {!due.data && <ErrorNotice error={due.error} />}
-      {isOwed && due.data?.isAvailable && !due.data.amount && booking.status === "PENDING" && <p className="max-w-2xl text-lg">There is nothing to pay yet. Once we have checked your request, you pay {hasAdvance(booking.price) ? "the advance" : `the full amount of ${rupees(booking.totalAmount)}`} here.</p>}
+      {isOwed && due.data?.isAvailable && !due.data.amount && booking.status === "PENDING" && <p className="max-w-2xl text-lg">There is nothing to pay yet. {booking.isMenuWaiting ? "Once we have approved your menu, you see the final price and pay here." : `Once we have checked your request, you pay ${hasAdvance(booking.price) ? "the advance" : `the full amount of ${rupees(booking.totalAmount)}`} here.`}</p>}
       {isOwed && due.data?.isAvailable && <PaymentPanel reference={booking.bookingNumber} contact={booking.contact} queryKey={queryKey} />}
       {isOwed && due.data && !due.data.isAvailable && (
         <div className="max-w-2xl space-y-3 rounded-lg bg-sand p-6 text-lg">

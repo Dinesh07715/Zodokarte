@@ -57,13 +57,13 @@ const history = () => t.prisma.notification.findMany({ orderBy: { createdAt: 'as
 const due = () => t.prisma.notification.updateMany({ data: { nextAttemptAt: new Date(0) } });
 const template = (event: string, channel: string, more: object) => owner.put(`${V1}/admin/notifications/templates/${event}/${channel}`).send({ body: 'Hello {{name}}, booking {{reference}} for {{date}}. {{note}}', isActive: true, ...more });
 
-async function book(status = 201): Promise<string> {
+async function book(status = 201, more: object = {}): Promise<string> {
   const body = {
     idempotencyKey: randomUUID(), menuSlug: 'festive-veg-spread', guestCount: 50, swapOptionIds: [], addonIds: [],
     eventDate: addDays(businessDay('Asia/Kolkata'), 10), slot: 'LUNCH', deliverySlot: '12:00-12:30',
     contact: { name: 'Asha <b>', phone: '9000000041', email: 'asha@example.com' },
     venue: { addressLine: '1 Test Street', city: 'Hyderabad', pincode: '500050' },
-    needs: { lessSpice: false, jainFood: false }, expectedTotal: status === 201 ? '12000.00' : '1.00', acceptedPolicy: true,
+    needs: { lessSpice: false, jainFood: false }, expectedTotal: status === 201 ? '12000.00' : '1.00', acceptedPolicy: true, ...more,
   };
   return ((await customer.post(`${V1}/bookings`).send(body).expect(status)).body as { bookingNumber: string }).bookingNumber;
 }
@@ -87,6 +87,24 @@ describe('sending', () => {
     await due();
     await send();
     expect(sent).toHaveLength(2);
+  });
+
+  it('says which menu changes wait, and what became of them', async () => {
+    await send();
+    expect(sent).toHaveLength(0);
+    const number = await book(201, { menuRequest: { changes: [], requirements: 'No garlic <i>' } });
+    await send();
+    for (const { body } of sent) expect(body.text).toContain('No garlic <i>');
+    expect(sent[0]!.body.html).not.toContain('<i>');
+    const decide = (body: object) => staff.post(`${V1}/admin/bookings/${number}/menu-request`).send({ changes: [], charges: [], ...body }).expect(200);
+    await decide({ decision: 'REJECTED', note: 'Not possible that day' });
+    await decide({ decision: 'APPROVED', charges: [{ name: 'Extra', chargeType: 'FLAT', price: '500' }] });
+    await send();
+    const [rejected, approved] = sent.slice(2);
+    expect(rejected!.body).toMatchObject({ to: ['asha@example.com'], subject: `About your menu changes for booking ${number}` });
+    expect(rejected!.body.text).toContain('Reason: Not possible that day');
+    expect(approved!.body.text).toContain('The total is ₹12,500.');
+    expect(approved!.body.text).toContain(`https://shop.example.com/my-bookings/${number}`);
   });
 
   it('sends nothing about a change that did not happen', async () => {

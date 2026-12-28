@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { ButtonLink } from "@/components/button-link";
 import { Button, Checkbox, ErrorNotice, Loading } from "@/components/form";
 import { useNeedsPhone, useSession } from "@/features/auth/api";
 import { CustomerSignIn } from "@/features/auth/customer-sign-in";
@@ -8,6 +9,8 @@ import { OtpForm } from "@/features/auth/otp-form";
 import { usePaymentStatus } from "@/features/payments/api";
 import { longDate, phoneNumber, rupees } from "@/lib/format";
 import { SLOT_NAMES, slotText, type Quote } from "./api";
+import { WishList } from "./menu-request";
+import type { MenuRequestBody } from "./menu-wishes";
 import { needsList, venueText } from "./booking-details";
 import type { BookableMenu } from "./booking-wizard";
 import type { CheckedEvent } from "./event-form";
@@ -17,6 +20,8 @@ interface ReviewProps {
   event: CheckedEvent;
   menu: BookableMenu;
   price: Quote;
+  menuRequest: MenuRequestBody | null;
+  canAskForChanges: boolean;
   policy: string | null;
   busy: boolean;
   onEditEvent: () => void;
@@ -26,7 +31,7 @@ interface ReviewProps {
 }
 
 /** Everything once more before it is sent. */
-export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price, policy, busy, onEditEvent, onEditMenu, onConfirm, children }: ReviewProps) {
+export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price, menuRequest, canAskForChanges, policy, busy, onEditEvent, onEditMenu, onConfirm, children }: ReviewProps) {
   const session = useSession();
   const payment = usePaymentStatus();
   const [isAccepted, setIsAccepted] = useState(false);
@@ -35,7 +40,7 @@ export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price,
   const requests = needsList(needs);
   const user = session.data?.user;
   const needsPhone = useNeedsPhone(user);
-  const paysNext = payment.data?.isAvailable && !payment.data.reviewBookingsFirst;
+  const paysNext = payment.data?.isAvailable && !payment.data.reviewBookingsFirst && !menuRequest;
   const total = rupees(price.totalAmount);
   const rows = [
     ["Event date", longDate(payload.eventDate)],
@@ -67,15 +72,29 @@ export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price,
         <div className="border-t border-line pt-6">
           <h3 className="text-xl text-green">{menu.name}</h3>
           {menu.description && <p className="mt-1 text-muted">{menu.description}</p>}
-          <h4 className="mt-3 font-semibold">Dishes included</h4>
+          <h4 className="mt-3 font-semibold">{menuRequest ? "Original package" : "Dishes included"}</h4>
           <ul className="mt-1 mb-5 list-disc pl-5 marker:text-terracotta sm:columns-2">
             {price.dishes.map((dish) => (
               <li key={dish}>{dish}</li>
             ))}
           </ul>
-          <Button variant="secondary" onClick={onEditMenu}>
-            Change menu
-          </Button>
+          {menuRequest && (
+            <div role="group" aria-label="Your requested changes" className="mb-5 space-y-2 rounded-lg border border-spice p-4">
+              <h4 className="font-semibold">Your requested changes</h4>
+              <WishList {...menuRequest} />
+              <p className="text-muted">Not approved yet. We check them after you book. The price below is for the original package.</p>
+            </div>
+          )}
+          <div className="flex flex-wrap gap-3">
+            <Button variant="secondary" onClick={onEditMenu}>
+              Change menu
+            </Button>
+            {canAskForChanges && (
+              <ButtonLink href={`/catering/${menu.slug}/customise`} variant="secondary">
+                {menuRequest ? "Edit my changes" : "Customise menu"}
+              </ButtonLink>
+            )}
+          </div>
         </div>
         <div className="space-y-4 border-t border-line pt-6">
           <PriceSummary price={price} guestCount={guestCount} />
@@ -96,7 +115,9 @@ export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price,
         <div>
           <h3 id="confirm-title" className="text-2xl text-green">{paysNext ? "Payment comes next" : "Nothing to pay now"}</h3>
           <p className="mt-2">
-            {paysNext
+            {menuRequest
+              ? "We check your menu changes first. You then see the final menu and price, and pay only after that."
+              : paysNext
               ? `You pay the full amount of ${total} on the next page. We hold your date for ${payment.data?.holdMinutes} minutes until then.`
               : payment.data?.isAvailable
                 ? `Once we have checked your request, you pay the full amount of ${total} on this website.`

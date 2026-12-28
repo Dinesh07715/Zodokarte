@@ -1,3 +1,4 @@
+import { SlidersHorizontal } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { ButtonLink } from "@/components/button-link";
@@ -37,6 +38,11 @@ export function MenuCard({ menu, heading: Heading = "h3" }: { menu: Menu; headin
           <ButtonLink href={`/catering/book?menu=${menu.slug}`} className="px-3">
             Book Now<span className="sr-only">: {menu.name}</span>
           </ButtonLink>
+          {menu.dishes.length > 0 && (
+            <ButtonLink href={`/catering/${menu.slug}/customise`} variant="secondary" className="col-span-2 px-3">
+              <SlidersHorizontal aria-hidden size={18} /> Customise Menu<span className="sr-only">: {menu.name}</span>
+            </ButtonLink>
+          )}
         </div>
       </div>
     </article>

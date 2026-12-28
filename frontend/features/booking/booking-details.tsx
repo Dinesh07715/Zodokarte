@@ -69,7 +69,7 @@ export function BookingDetails({ booking }: { booking: Booking }) {
           </ul>
         )}
       </Block>
-      <Block title={booking.menuName}>
+      <Block title={booking.menuRequest?.state === "APPROVED" ? `Final menu: ${booking.menuName}` : booking.menuName}>
         <dl className="grid grid-cols-[8rem_1fr] gap-x-4 gap-y-2">
           {booking.courses.map((course) => (
             <div key={course.name} className="contents">

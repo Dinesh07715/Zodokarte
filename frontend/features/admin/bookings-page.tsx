@@ -11,6 +11,7 @@ import { BookingDetails } from "@/features/booking/booking-details";
 import { request } from "@/lib/browser-api";
 import { longDate, mapLink, phoneNumber, rupees } from "@/lib/format";
 import { AdminTitle } from "./admin-shell";
+import { MenuDecision } from "./menu-decision";
 import { PaymentsFor } from "./payments-page";
 import { ContactCustomer, ListFilter, NoteList, Pager, StatusChange, toQuery } from "./list-parts";
 import { adminBooking, bookingList, useChange } from "./api";
@@ -46,6 +47,7 @@ export function BookingsPage() {
             </div>
             <div>
               <p className="font-semibold text-terracotta">{STATUS_NAMES[b.status]}</p>
+              {b.isMenuWaiting && <p className="font-semibold">Menu changes to approve</p>}
               <PaymentState {...b} isCancelled={b.status === "CANCELLED"} />
               <p className="text-muted">{b.bookingNumber}</p>
             </div>
@@ -78,6 +80,7 @@ export function AdminBookingPage({ params }: { params: Promise<{ number: string 
   const queryKey = ["admin", "booking", number];
   const query = useQuery({ queryKey, queryFn: () => request(adminBooking, "GET", path) });
   const status = useChange(adminBooking, queryKey);
+  const menu = useChange(adminBooking, queryKey);
   const addNote = useChange(adminBooking, queryKey);
 
   if (query.isPending) return <Loading />;
@@ -90,10 +93,11 @@ export function AdminBookingPage({ params }: { params: Promise<{ number: string 
         <p>{STATUS_NAMES[booking.status]}</p>
       </AdminTitle>
       <StatusChange statuses={booking.nextStatuses} actions={ACTIONS} busy={status.isPending} error={status.error} onChange={(body, done) => status.mutate({ method: "PATCH", path: `${path}/status`, body }, { onSuccess: done })}>
-        {booking.status === "PENDING" && "Ask for payment, and the booking is confirmed as soon as it is paid. Or confirm without it. Confirming checks the date and the price again."}
+        {booking.status === "PENDING" && !booking.isMenuWaiting && "Ask for payment, and the booking is confirmed as soon as it is paid. Or confirm without it. Confirming checks the date and the price again."}
         {booking.status === "AWAITING_PAYMENT" && "The payment confirms this booking by itself. If it is paid and still waiting, the date was closed meanwhile."}
       </StatusChange>
       <ContactCustomer {...booking.contact} about={`booking ${booking.bookingNumber}`} />
+      <MenuDecision booking={booking} busy={menu.isPending} error={menu.error} onDecide={(body, done) => menu.mutate({ method: "POST", path: `${path}/menu-request`, body }, { onSuccess: done })} />
       <BookingDetails booking={booking} />
       <p className="mt-8">{typeof booking.distanceKm === "number" ? `${booking.distanceKm} km by road from your kitchen.` : "The road distance is not known."} {deliveryNote(booking.price.delivery)}</p>
       <PaymentsFor reference={booking.bookingNumber} balance={booking.status === "CANCELLED" ? "0" : booking.balanceAmount} queryKey={queryKey} />

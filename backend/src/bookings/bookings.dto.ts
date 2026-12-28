@@ -4,8 +4,9 @@ import {
   ArrayMaxSize, ArrayUnique, Equals, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
 import { ContactDto, VenueDto } from '../common/contact.dto.js';
-import { IsCoordinate, IsDay, IsPincode, IsPlaceId, OptionalText } from '../common/validators.js';
+import { IsCoordinate, IsDay, IsMoney, IsPincode, IsPlaceId, OptionalText, Text } from '../common/validators.js';
 import { ALL_DELIVERY_SLOTS, DELIVERY_SLOTS, type DeliverySlot } from './booking-rules.js';
+import { MENU_REQUEST_STATES, type MenuRequestState } from './menu-request.js';
 import { ONION_PREFERENCES, type OnionPreference } from './booking.mapper.js';
 import { BookingStatus, ChargeType, CustomizationType, MealSlot } from '../generated/prisma/client.js';
 
@@ -63,6 +64,26 @@ export class NeedsResponse extends NeedsDto {
   @ApiPropertyOptional() parkingInfo?: string;
 }
 
+export class MenuChangeDto {
+  @ApiProperty({ description: 'A dish of the menu, by its name' }) @Text() @IsNotEmpty() @MaxLength(200) dish!: string;
+  @ApiPropertyOptional({ type: String, nullable: true, description: 'What to serve instead. Left out: the dish is removed' }) @IsOptional() @Text() @IsNotEmpty() @MaxLength(200) replacement?: string | null;
+}
+/** What a customer would like changed. A wish: staff decide, and nothing is priced from it. */
+export class MenuWishesDto {
+  @ApiProperty({ type: [MenuChangeDto] }) @IsArray() @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => MenuChangeDto) changes!: MenuChangeDto[];
+  @ApiPropertyOptional({ type: String, nullable: true, description: 'Special food requirements' }) @OptionalText() @IsOptional() @IsString() @MaxLength(1000) requirements?: string | null;
+}
+export class MenuChargeDto {
+  @ApiProperty() @Text() @IsNotEmpty() @MaxLength(100) name!: string;
+  @ApiProperty({ enum: ChargeType }) @IsEnum(ChargeType) chargeType!: ChargeType;
+  @ApiProperty({ example: '20.00' }) @IsMoney() price!: string;
+}
+export class DecideMenuRequestDto extends MenuWishesDto {
+  @ApiProperty({ enum: ['APPROVED', 'REJECTED'], description: 'REJECTED: the original package stays, and the rest of the decision is ignored' }) @IsIn(['APPROVED', 'REJECTED']) decision!: 'APPROVED' | 'REJECTED';
+  @ApiProperty({ type: [MenuChargeDto] }) @IsArray() @ArrayMaxSize(20) @ValidateNested({ each: true }) @Type(() => MenuChargeDto) charges!: MenuChargeDto[];
+  @ApiPropertyOptional({ description: 'Shown to the customer. Required when rejecting.' }) @OptionalText() @IsOptional() @IsString() @MaxLength(500) note?: string;
+}
+
 export class CreateBookingDto extends QuoteDto {
   @ApiProperty({ description: 'New for each booking attempt; repeating it returns the same booking' }) @IsUUID() idempotencyKey!: string;
   @ApiProperty({ example: '2026-12-28' }) @IsDay() eventDate!: string;
@@ -72,6 +93,7 @@ export class CreateBookingDto extends QuoteDto {
   @ApiProperty({ type: ContactDto }) @ValidateNested() @Type(() => ContactDto) @IsNotEmpty() contact!: ContactDto;
   @ApiProperty({ type: VenueDto }) @ValidateNested() @Type(() => VenueDto) @IsNotEmpty() venue!: VenueDto;
   @ApiProperty({ type: NeedsDto }) @ValidateNested() @Type(() => NeedsDto) @IsNotEmpty() needs!: NeedsDto;
+  @ApiPropertyOptional({ type: MenuWishesDto, description: 'Changes to the menu for staff to decide on. The booking is priced as the original package until then.' }) @IsOptional() @ValidateNested() @Type(() => MenuWishesDto) menuRequest?: MenuWishesDto;
   @ApiProperty({ example: '12000.00', description: 'The total the customer saw. Never used as the price: the booking is refused if it differs from ours.' })
   @Matches(/^\d{1,10}\.\d{2}$/)
   expectedTotal!: string;
@@ -92,6 +114,7 @@ export class BookingWindowResponse {
   @ApiProperty({ example: DELIVERY_SLOTS, description: 'The delivery slots offered for each meal, on the kitchen’s clock' }) deliverySlots!: Record<MealSlot, DeliverySlot[]>;
   @ApiProperty({ description: 'Always true: delivery is charged by itself, and /bookings/quote takes the address' }) chargesDelivery!: boolean;
   @ApiProperty({ description: 'Always true: a booking may say whether the food is cooked with onions' }) takesOnionPreference!: boolean;
+  @ApiProperty({ description: 'Always true: a booking may ask for changes to the menu' }) takesMenuRequests!: boolean;
 }
 
 export class CheckEventResponse {
@@ -151,6 +174,7 @@ export class BookingSummaryResponse {
   @ApiProperty() totalAmount!: string;
   @ApiProperty() advanceAmount!: string;
   @ApiProperty({ description: 'Net of refunds. Only payments the server has verified, or staff have recorded.' }) amountPaid!: string;
+  @ApiProperty({ description: 'The customer asked for menu changes, and staff have not decided yet' }) isMenuWaiting!: boolean;
 }
 /** Older bookings only. */
 export class ScheduleResponse {
@@ -163,6 +187,15 @@ export class BookedCourseResponse {
   @ApiProperty() name!: string;
   @ApiProperty({ type: [String] }) dishes!: string[];
 }
+export class MenuRequestResponse {
+  @ApiProperty({ enum: MENU_REQUEST_STATES }) state!: MenuRequestState;
+  @ApiProperty({ type: [BookedCourseResponse], description: 'The original package' }) package!: BookedCourseResponse[];
+  @ApiProperty({ type: MenuWishesDto }) asked!: MenuWishesDto;
+  @ApiProperty({ type: MenuWishesDto, nullable: true, description: 'What staff approved, which may differ' }) agreed!: MenuWishesDto | null;
+  @ApiProperty({ type: [MenuChargeDto], description: 'Added by the approval, and part of the price' }) charges!: MenuChargeDto[];
+  @ApiProperty({ type: String, nullable: true }) note!: string | null;
+  @ApiProperty({ type: String, nullable: true }) decidedAt!: string | null;
+}
 export class BookingResponse extends BookingSummaryResponse {
   @ApiProperty() startsAt!: string;
   @ApiProperty() endsAt!: string;
@@ -171,6 +204,7 @@ export class BookingResponse extends BookingSummaryResponse {
   @ApiProperty({ type: VenueDto }) venue!: VenueDto;
   @ApiProperty({ type: NeedsResponse }) needs!: NeedsResponse;
   @ApiProperty({ type: [BookedCourseResponse] }) courses!: BookedCourseResponse[];
+  @ApiProperty({ type: MenuRequestResponse, nullable: true, description: 'null: the customer asked for no changes' }) menuRequest!: MenuRequestResponse | null;
   @ApiProperty({ type: PriceResponse }) price!: PriceResponse;
   @ApiProperty() balanceAmount!: string;
   @ApiProperty() cancellationPolicy!: string;

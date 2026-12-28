@@ -1,6 +1,6 @@
 import type { NotificationChannel } from '../generated/prisma/client.js';
 
-const BOOKING = ['name', 'reference', 'date', 'meal', 'menu', 'guests', 'total', 'advance', 'paid', 'balance', 'deadline', 'note', 'link', 'business'] as const;
+const BOOKING = ['name', 'reference', 'date', 'meal', 'menu', 'guests', 'total', 'advance', 'paid', 'balance', 'deadline', 'changes', 'note', 'link', 'business'] as const;
 const ORDER = ['name', 'reference', 'items', 'total', 'paid', 'balance', 'deadline', 'note', 'link', 'business'] as const;
 const PAYMENT = ['name', 'reference', 'amount', 'total', 'paid', 'balance', 'link', 'business'] as const;
 
@@ -23,7 +23,21 @@ export const EVENTS = {
     audience: 'CUSTOMER',
     variables: BOOKING,
     subject: 'We have your booking request {{reference}}',
-    body: 'Hello {{name}},\n\nWe have your request {{reference}}: {{menu}} for {{guests}} guests, {{meal}} on {{date}}. The total is {{total}}.\n\nYour date is held. We will confirm it soon.\n\nFollow it here: {{link}}',
+    body: 'Hello {{name}},\n\nWe have your request {{reference}}: {{menu}} for {{guests}} guests, {{meal}} on {{date}}. The total is {{total}}.\n\nYou asked for: {{changes}}. We check this first, and show you the final menu and price before you pay.\n\nYour date is held. We will confirm it soon.\n\nFollow it here: {{link}}',
+  },
+  'booking.menu_approved': {
+    title: 'Menu changes approved',
+    audience: 'CUSTOMER',
+    variables: BOOKING,
+    subject: 'Your menu for booking {{reference}} is ready',
+    body: 'Hello {{name}},\n\nWe have checked your menu changes for booking {{reference}}. The total is {{total}}.\n\n{{note}}\n\nSee your final menu and price: {{link}}',
+  },
+  'booking.menu_rejected': {
+    title: 'Menu changes not possible',
+    audience: 'CUSTOMER',
+    variables: BOOKING,
+    subject: 'About your menu changes for booking {{reference}}',
+    body: 'Hello {{name}},\n\nWe cannot make the menu changes you asked for on booking {{reference}}.\n\nReason: {{note}}\n\nYour booking stays with the original {{menu}}. The total is {{total}}.\n\nDetails: {{link}}',
   },
   'booking.payment_due': {
     title: 'Payment for a booking asked for',
@@ -114,7 +128,7 @@ export const EVENTS = {
     audience: 'STAFF',
     variables: BOOKING,
     subject: 'New booking {{reference}} for {{date}}',
-    body: '{{name}} asks for {{menu}}, {{guests}} guests, {{meal}} on {{date}}. Total {{total}}, paid {{paid}}.\n\nOpen it: {{link}}',
+    body: '{{name}} asks for {{menu}}, {{guests}} guests, {{meal}} on {{date}}. Total {{total}}, paid {{paid}}.\n\nMenu changes for you to approve: {{changes}}\n\nOpen it: {{link}}',
   },
   'staff.order': {
     title: 'For you: new snack order',
