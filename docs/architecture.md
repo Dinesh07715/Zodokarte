@@ -146,7 +146,7 @@ Before, both went by the charges in `delivery_zones`. A category without a tarif
 
 - **Type:** Young Serif for headings, Hind for text. **Colour:** the six brand colours plus three mixes of them (`sand`, `line`, `muted`), and two for charts (`catering`, `snacks`) that stay distinguishable for colour-blind readers. Spice orange is too light for text on cream.
 - **Banana-leaf drawing** (`features/catering/leaf-meal.tsx`): drawn from a menu's real dishes wherever no photograph is uploaded. Setting a menu's cover image or `business.heroImage` replaces it.
-- Sections without content (reviews, popular dishes, products) are left out. Nothing is made up to fill them.
+- Sections without content (popular dishes, products) are left out. Without reviews, that section only asks for them, by WhatsApp; the owner adds what arrives. Nothing is made up to fill them.
 
 ## Known limits to handle
 

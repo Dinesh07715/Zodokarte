@@ -30,6 +30,16 @@ test("the categories are events and a menu of one's own, not kinds of dish", asy
   await expect(page.getByText(/choose by dish/i)).toHaveCount(0);
 });
 
+test("reviews come first on the home page, and customers can send one", async ({ page }) => {
+  for (const path of ["/", "/catering", "/snacks"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: "Customer reviews" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Write a review on WhatsApp" })).toHaveAttribute("href", /wa\.me.*review/);
+  }
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText("Customer reviews");
+});
+
 test("the page of a kind of dish has only the menus with it", async ({ page }) => {
   await page.goto("/categories/breads");
   await expect(page.getByRole("heading", { name: "Breads", level: 1 })).toBeVisible();

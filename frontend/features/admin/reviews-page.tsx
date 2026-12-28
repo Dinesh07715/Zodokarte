@@ -17,7 +17,7 @@ export function ReviewsPage() {
   return (
     <div className="max-w-3xl">
       <AdminTitle title="Reviews">
-        <p>Words your customers really said to you, for the home page. It shows the newest six. Without any, that part of the page is left out.</p>
+        <p>Words your customers really said to you, or sent you on WhatsApp. The website shows the newest six, on the home, catering and snacks pages.</p>
       </AdminTitle>
       <NewReview />
       <LoadState query={query} label="reviews">

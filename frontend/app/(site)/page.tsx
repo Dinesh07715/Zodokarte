@@ -42,6 +42,7 @@ export default async function HomePage() {
       <JsonLd data={businessData(settings)} />
       <JsonLd data={websiteData(settings)} />
       <Hero settings={settings} menu={menus.at(-1)} />
+      <Reviews />
 
       <Section title="Shop by categories" intro="Choose your event to see the menus that suit it, or make your own menu." tone="sand">
         <CategoryCards />
@@ -77,7 +78,6 @@ export default async function HomePage() {
 
       <PopularDishes />
       <WhyZodokarte settings={settings} />
-      <Reviews />
       <Section title="Already ordered?" intro="See how far your snack order or catering booking has come." tone="sand" link={{ href: "/track", label: "Track your order" }} />
       <TalkToUs settings={settings} />
     </>
