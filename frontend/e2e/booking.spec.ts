@@ -269,7 +269,9 @@ async function expectInstructions(page: Page, line: string, chosen: string[]) {
   await expect(section.getByText(line)).toBeVisible();
   await expect(section.getByRole("listitem")).toHaveText(chosen);
   for (const name of chosen) await expect(page.getByRole("listitem").filter({ hasText: new RegExp(`^${name}$`), visible: true })).toHaveCount(1);
-  const { y, x, width } = (await section.boundingBox())!;
+  const { y, x, width, height } = (await section.boundingBox())!;
+  // Seen at once, without pushing the rest of the booking away.
+  expect(height).toBeLessThan(200);
   const below = (await page.getByRole("heading", { name: "Event", exact: true }).boundingBox())!;
   expect(y).toBeLessThan(page.viewportSize()!.height / 2);
   expect(y).toBeLessThan(below.y);
