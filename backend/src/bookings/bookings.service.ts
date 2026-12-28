@@ -7,7 +7,7 @@ import type { Env } from '../config/env.js';
 import { geoOf } from '../common/point.js';
 import { newNumber } from '../common/reference.js';
 import { money } from '../common/response.js';
-import { DeliveryService, type Destination } from '../delivery/delivery.service.js';
+import { DeliveryService, type EventDelivery } from '../delivery/delivery.service.js';
 import { RoadDistanceService } from '../delivery/road-distance.service.js';
 import { Prisma, type BookingStatus, type MealSlot } from '../generated/prisma/client.js';
 import type { NotificationEvent } from '../notifications/events.js';
@@ -135,8 +135,8 @@ export class BookingsService {
     return geoOf(at) ?? (placeId && (await this.places.isIn(placeId, pincode)) ? placeId : null);
   }
 
-  private async locate(address: ReachDto): Promise<Destination> {
-    return this.delivery.locate(address.pincode, await this.placeOf(address));
+  private async locate(address: ReachDto): Promise<EventDelivery> {
+    return this.delivery.locateEvent(address.pincode, await this.placeOf(address));
   }
 
   private async reach(settings: BookingSettings, address: ReachDto): Promise<ReachResponse & { status: Reach }> {
@@ -175,7 +175,7 @@ export class BookingsService {
 
     // Outside the transaction, because it may ask the maps provider. A repeated submission is answered as before.
     const isRepeat = (await this.prisma.booking.count({ where: { customerId, idempotencyKey: dto.idempotencyKey } })) > 0;
-    let destination: Destination | null = null;
+    let destination: EventDelivery | null = null;
     if (!isRepeat) {
       await this.phones.assertProven(customerId);
       await this.assertInReach(settings, dto.venue);
@@ -207,8 +207,8 @@ export class BookingsService {
 
       // Extras chosen at a set price come after the dishes of the package.
       const menuRequest = menuRequestFor(dto.menuRequest, quote.dishes.slice(0, quote.dishes.length - dto.addonIds.length));
-      // Whoever asks for changes sees the final menu and price before paying.
-      const paysNow = canPayOnline(settings, this.env) && !settings['payments.reviewBookingsFirst'] && !menuRequest;
+      // Whoever asks for changes, or whose delivery has no price yet, sees the final price before paying.
+      const paysNow = canPayOnline(settings, this.env) && !settings['payments.reviewBookingsFirst'] && !menuRequest && quote.delivery?.charge !== null;
       const status = paysNow ? 'AWAITING_PAYMENT' : 'PENDING';
       const { contact, venue, needs } = dto;
       const agreed = toDelivery(quote);
@@ -371,7 +371,7 @@ export class BookingsService {
     throw unavailable(row.isBlocked || row.isHoliday ? 'CLOSED' : 'FULL');
   }
 
-  private async price(db: Tx, dto: QuoteDto, settings: BookingSettings, destination: Destination | null): Promise<Quote & { menu: { id: string; name: string } }> {
+  private async price(db: Tx, dto: QuoteDto, settings: BookingSettings, destination: EventDelivery | null): Promise<Quote & { menu: { id: string; name: string } }> {
     // One after the other: inside a transaction both use the same connection.
     const menu = await db.cateringMenu.findFirst({ where: { slug: dto.menuSlug, isActive: true, deletedAt: null }, include: pricedMenuInclude });
     const addons = await db.menuAddon.findMany({ where: { id: { in: dto.addonIds } }, include: { dish: { include: { category: true } } } });

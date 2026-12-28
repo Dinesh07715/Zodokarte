@@ -13,6 +13,8 @@ export const demoSettings = {
   'snacks.cancellationPolicy': 'SAMPLE TEXT FOR DEVELOPMENT ONLY. The real cancellation policy for snack orders has not been written yet.',
   'snacks.onlineOrderingEnabled': true,
   'payments.onlineEnabled': true,
+  'catering.delivery': { minCharge: '100', maxCharge: '1000', perKmCharge: '8' },
+  'snacks.delivery': { minCharge: '40', maxCharge: '180', perKmCharge: '6' },
 };
 
 export const DEMO_MENU = 'grand-wedding-spread';
@@ -31,10 +33,10 @@ export const DEMO_STOCK = 1000;
 /** By distance band. The distances are made up. */
 export const demoPincodes = { local: '500001', regional: '506002', far: '530001' };
 const demoDistances: Record<keyof typeof demoPincodes, string> = { local: '10', regional: '150', far: '620' };
-export const demoCharges = [
-  { minKm: 0, baseCharge: '40', perKmCharge: '2', freeAboveAmount: '1000', minOrderAmount: '100' },
-  { minKm: 30, baseCharge: '120', perKmCharge: '0', freeAboveAmount: null, minOrderAmount: '200' },
-  { minKm: 200, baseCharge: '180', perKmCharge: '0', freeAboveAmount: null, minOrderAmount: '300' },
+const demoMinimums = [
+  { minKm: 0, minOrderAmount: '100' },
+  { minKm: 30, minOrderAmount: '200' },
+  { minKm: 200, minOrderAmount: '300' },
 ];
 
 async function loadDemoSnacks(prisma: PrismaClient): Promise<void> {
@@ -50,7 +52,7 @@ async function loadDemoSnacks(prisma: PrismaClient): Promise<void> {
       },
     });
   }
-  for (const { minKm, ...charges } of demoCharges) await prisma.deliveryZone.updateMany({ where: { minKm }, data: charges });
+  for (const { minKm, minOrderAmount } of demoMinimums) await prisma.deliveryZone.updateMany({ where: { minKm }, data: { minOrderAmount } });
   for (const [band, pincode] of Object.entries(demoPincodes) as [keyof typeof demoPincodes, string][]) {
     const data = { distanceKm: demoDistances[band], note: 'Sample distance' };
     await prisma.deliveryPincode.upsert({ where: { pincode }, create: { pincode, ...data }, update: data });

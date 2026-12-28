@@ -18,7 +18,9 @@ For the owner and staff. Everything here is done at **your-website/admin**, on a
 | Add a dish, or show it on the homepage | Dishes |
 | Close a day, or a whole holiday week | Dates |
 | Add a snack, change its price, count its stock | Products |
-| Change delivery charges, minimum orders or a road distance | Delivery |
+| Change what delivery costs, for catering or for snacks | Delivery Settings. Each has its own minimum, maximum and charge per kilometre |
+| Change how far catering or snacks go, minimum orders or a road distance | Delivery Settings |
+| Set the delivery charge of a booking whose distance was not known | Bookings, then the booking. Do this before you ask for payment |
 | Change phone numbers, hours, policies, or stop taking orders | Settings |
 | Give someone access, or take it away | Staff |
 | Change what a message says, or switch it off | Messages |

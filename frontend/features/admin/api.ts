@@ -142,13 +142,18 @@ const adminZone = z.object({
   allowedPackaging: packaging,
   baseCharge: z.string().nullable(),
   perKmCharge: z.string(),
-  freeAboveAmount: z.string().nullable(),
   minOrderAmount: z.string().nullable(),
   isActive: z.boolean(),
   isPending: z.boolean(),
 });
 export type AdminZone = z.output<typeof adminZone>;
+const tariff = z.object({ minCharge: z.string(), maxCharge: z.string(), perKmCharge: z.string() });
+const categoryDelivery = z.object({ tariff: tariff.nullable(), earlier: z.array(z.object({ minKm: z.number(), maxKm: z.number().nullable(), baseCharge: z.string().nullable(), perKmCharge: z.string() })) });
+export type CategoryDelivery = z.output<typeof categoryDelivery>;
 export const adminDelivery = z.object({
+  /** Both are missing in older answers of the API. */
+  catering: categoryDelivery.extend({ maxDistanceKm: z.number().nullable() }).optional(),
+  snacks: categoryDelivery.optional(),
   /** Missing in older answers of the API. */
   maps: z.object({ isConnected: z.boolean(), hasKitchen: z.boolean(), dailyLimit: z.number(), usage: z.object({ suggestions: z.number(), placeDetails: z.number(), geocoding: z.number(), routes: z.number() }) }).optional(),
   zones: z.array(adminZone), pincodes: z.array(z.object({ pincode: z.string(), distanceKm: z.number(), note: z.string().optional() })),

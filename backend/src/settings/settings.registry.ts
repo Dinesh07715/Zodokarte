@@ -31,6 +31,13 @@ const guests = z.int().positive();
 /** Typed with spaces, hyphens or brackets, as people write numbers; stored without. */
 const typedNumber = z.string().transform((v) => v.replace(/[\s()-]/g, ''));
 
+const rupees = z.string().regex(/^\d{1,8}(\.\d{1,2})?$/, 'Enter an amount in rupees, such as 15 or 15.50');
+/** Never 0: delivery is never free. */
+const charge = rupees.refine((v) => Number(v) > 0, 'Enter an amount above 0');
+const tariff = z
+  .object({ minCharge: charge, maxCharge: charge, perKmCharge: rupees })
+  .refine((t) => Number(t.minCharge) <= Number(t.maxCharge), { path: ['maxCharge'], error: 'The maximum delivery charge must not be below the minimum' });
+
 /**
  * Every business setting: its type, its default and whether visitors may see it.
  * The database stores only what the owner has changed.
@@ -75,6 +82,13 @@ export const SETTINGS = {
 
   /** Farthest road distance for events. null: no limit is set, so staff check each address before confirming. */
   'catering.maxDistanceKm': define(false, z.number().positive().max(5000).nullable(), null),
+
+  /** What the delivery of catering costs, and of nothing else. null: not decided, so the charges by distance band from before still count. */
+  'catering.delivery': define(false, tariff.nullable(), null),
+  /** Those charges, kept for catering when the zones for snacks change while it has no tariff of its own. */
+  'catering.earlierDelivery': define(false, z.array(z.object({ minKm: z.number(), maxKm: z.number().nullable(), baseCharge: rupees.nullable(), perKmCharge: rupees })).nullable(), null),
+  /** The same for snacks alone. How far they go, and the minimum order, are in delivery_zones. */
+  'snacks.delivery': define(false, tariff.nullable(), null),
 
   /** The owner's switch. Ordering also needs what ordering-gate.service.ts lists. */
   'snacks.onlineOrderingEnabled': define(false, z.boolean(), false),

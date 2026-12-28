@@ -181,7 +181,7 @@ describe('cart', () => {
 describe('delivery by road distance', () => {
   it.each([
     ['local', 10, '60.00', [null, null, null]],
-    ['regional', 150, '120.00', ['CANNOT_TRAVEL', null, null]],
+    ['regional', 150, '180.00', ['CANNOT_TRAVEL', null, null]],
     ['far', 620, '180.00', ['CANNOT_TRAVEL', 'CANNOT_TRAVEL', null]],
   ] as const)('%s: %i km', async (band, distanceKm, charge, problems) => {
     const guest = t.agent();
@@ -192,11 +192,11 @@ describe('delivery by road distance', () => {
     expect(cart.canCheckout).toBe(band === 'local');
   });
 
-  it('is free from the free amount and asks for the minimum order', async () => {
+  it('is never free, however large the order, and asks for the minimum order', async () => {
     const guest = t.agent();
     await add(guest, pack.fresh, 1);
     expect(await sendTo(guest, demoPincodes.local)).toMatchObject({ total: '150.00', canCheckout: false, delivery: { minOrder: '100.00', shortBy: '10.00' } });
-    expect(await add(guest, pack.fresh, 11)).toMatchObject({ subtotal: '1080.00', total: '1080.00', canCheckout: true, delivery: { charge: '0.00' } });
+    expect(await add(guest, pack.fresh, 11)).toMatchObject({ subtotal: '1080.00', total: '1140.00', canCheckout: true, delivery: { charge: '60.00', freeAbove: null } });
   });
 
   it('never guesses an unknown distance or a charge that is not decided', async () => {
@@ -339,7 +339,7 @@ describe('opening and closing', () => {
 
     await t.prisma.product.updateMany({ where: { status: 'ACTIVE' }, data: { status: 'DRAFT' } });
     await t.prisma.deliveryPincode.deleteMany();
-    await t.prisma.deliveryZone.updateMany({ data: { baseCharge: null } });
+    await t.prisma.businessSetting.deleteMany({ where: { key: 'snacks.delivery' } });
     await t.prisma.businessSetting.update({ where: { key: 'snacks.onlineOrderingEnabled' }, data: { value: false } });
     await admin.patch(`${V1}/admin/settings`).send({ values: { 'snacks.cancellationPolicy': null } }).expect(200);
     const sender = vi.spyOn(t.app.get(OtpSender), 'ways').mockResolvedValue({ sms: false, whatsapp: false });
@@ -414,20 +414,22 @@ describe('admin', () => {
     }
   });
 
-  it('sets distances, charges and minimum orders without gaps between zones', async () => {
+  it('sets distances and minimum orders without gaps between zones', async () => {
     const admin = await t.signInStaff('ADMIN');
     const { zones } = (await admin.get(`${V1}/admin/delivery`).expect(200)).body as AdminDeliveryResponse;
-    const body = zones.map(({ minKm, isPending, ...zone }) => (expect([minKm, isPending]).toBeDefined(), zone));
+    const body = zones.map(({ id, name, maxKm, allowedPackaging, minOrderAmount, isActive }) => ({ id, name, maxKm, allowedPackaging, minOrderAmount, isActive }));
     const save = (list: object[]) => admin.put(`${V1}/admin/delivery/zones`).send({ zones: list });
     try {
-      const saved = (await save([{ ...body[0], maxKm: 25, baseCharge: '55' }, body[1]!, { ...body[2], baseCharge: null }]).expect(200)).body as AdminDeliveryResponse;
+      const saved = (await save([{ ...body[0], maxKm: 25, minOrderAmount: '250' }, body[1]!, { ...body[2], minOrderAmount: null }]).expect(200)).body as AdminDeliveryResponse;
       expect(saved.zones.map((z) => [z.minKm, z.maxKm, z.isPending])).toEqual([[0, 25, false], [25, 200, false], [200, null, true]]);
       await add(customer, pack.dry, 2);
-      expect((await sendTo(customer, demoPincodes.local)).delivery?.charge).toBe('75.00');
+      expect((await sendTo(customer, demoPincodes.local)).delivery).toMatchObject({ charge: '60.00', minOrder: '250.00', shortBy: '30.00' });
       await save([body[0]!, { ...body[1], maxKm: 20 }, body[2]!]).expect(400);
       await save([{ ...body[0], maxKm: null }, body[1]!, body[2]!]).expect(400);
       await save([body[0]!, body[1]!]).expect(400);
-      await save([{ ...body[0], baseCharge: '-5' }, body[1]!, body[2]!]).expect(400);
+      await save([{ ...body[0], minOrderAmount: '-5' }, body[1]!, body[2]!]).expect(400);
+      // A page opened before the charges moved must not seem to save them.
+      await save([{ ...body[0], baseCharge: '55' }, body[1]!, body[2]!]).expect(400);
     } finally {
       await save(body).expect(200);
     }
@@ -453,6 +455,7 @@ describe('admin', () => {
     await staff.put(`${V1}/admin/products/${id}/variants/${pack.dry}`).send({ label: 'x', price: '1', isActive: true }).expect(403);
     await staff.post(`${V1}/admin/products`).send(newProduct).expect(403);
     await staff.get(`${V1}/admin/delivery`).expect(403);
+    for (const category of ['catering', 'snacks']) await staff.put(`${V1}/admin/delivery/${category}`).send({ minCharge: '1', maxCharge: '1', perKmCharge: '0' }).expect(403);
     await staff.post(`${V1}/admin/product-categories`).send({}).expect(403);
   });
 });

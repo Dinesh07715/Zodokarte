@@ -1,8 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { PolicySnapshot } from '../bookings/booking.mapper.js';
 import { menuRequestOf, wishesText } from '../bookings/menu-request.js';
 import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
-import type { NotificationChannel, Prisma } from '../generated/prisma/client.js';
+import { Prisma, type NotificationChannel } from '../generated/prisma/client.js';
 import { SettingsService, type AllSettings } from '../settings/settings.service.js';
 import { Channels, type Message } from './channels.js';
 import { definitionOf, isActiveByDefault, needsApproval, render, type NotificationEvent, type Variables } from './events.js';
@@ -11,6 +12,7 @@ type Tx = Prisma.TransactionClient;
 type About = { bookingId: string } | { orderId: string } | { callbackId: string };
 const CHANNELS: NotificationChannel[] = ['EMAIL', 'WHATSAPP', 'SMS'];
 
+const inTotal = (charge: Prisma.Decimal) => `${rupees(charge)}, included in the total`;
 const rupees = (amount: Prisma.Decimal) => `₹${new Intl.NumberFormat('en-IN', { minimumFractionDigits: amount.isInteger() ? 0 : 2 }).format(amount.toNumber())}`;
 const REASONS = { CATERING: 'Catering', SNACKS: 'Snacks', EXISTING_ORDER: 'An existing order', OTHER: 'Something else' };
 
@@ -79,6 +81,7 @@ export class NotificationsService {
           reference: o.orderNumber,
           items: o.items.map((i) => `${i.quantity} × ${i.productName}, ${i.variantLabel}`).join('; '),
           total: rupees(o.totalAmount),
+          delivery: inTotal(o.deliveryCharge),
           paid: rupees(o.amountPaid),
           balance: rupees(o.totalAmount.sub(o.amountPaid)),
           deadline: time(o.holdExpiresAt),
@@ -88,6 +91,8 @@ export class NotificationsService {
     }
     const b = await tx.booking.findUniqueOrThrow({ where: { id: about.bookingId } });
     const request = menuRequestOf(b);
+    // Absent on bookings made while delivery was part of the menu price.
+    const agreed = (b.policySnapshot as PolicySnapshot).delivery;
     return {
       customer: { email: b.contactEmail, phone: b.contactPhone },
       userId: b.customerId,
@@ -99,6 +104,7 @@ export class NotificationsService {
         menu: b.menuName,
         guests: String(b.guestCount),
         total: rupees(b.totalAmount),
+        delivery: !agreed ? '' : agreed.charge === null ? 'not known yet, so not in the total' : inTotal(new Prisma.Decimal(agreed.charge)),
         advance: rupees(b.advanceAmount.sub(b.amountPaid).clampedTo(0, b.totalAmount)),
         paid: rupees(b.amountPaid),
         balance: rupees(b.totalAmount.sub(b.amountPaid)),

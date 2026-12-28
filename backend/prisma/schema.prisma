@@ -839,9 +839,11 @@ model DeliveryZone {
   /// null: no upper limit.
   maxKm            Decimal?        @map("max_km") @db.Decimal(8, 2)
   allowedPackaging PackagingType[] @map("allowed_packaging")
-  /// null: not configured, so nothing can be ordered to this zone.
+  /// Charges from before catering and snacks had their own (business_settings: catering.delivery, snacks.delivery).
+  /// Still used for a category without one. Nothing changes them any more.
   baseCharge       Decimal?        @map("base_charge") @db.Decimal(10, 2)
   perKmCharge      Decimal         @default(0) @map("per_km_charge") @db.Decimal(10, 2)
+  /// No longer read: delivery is never free.
   freeAboveAmount  Decimal?        @map("free_above_amount") @db.Decimal(10, 2)
   /// null: not configured, so nothing can be ordered to this zone. 0: no minimum.
   minOrderAmount   Decimal?        @map("min_order_amount") @db.Decimal(10, 2)

@@ -204,7 +204,7 @@ describe('checking an event before choosing a menu', () => {
     expect(await t.prisma.booking.count()).toBe(0);
 
     // A repeated submission still finds its booking after the limit has shrunk.
-    const body = request(at(demoPincodes.local));
+    const body = request({ ...at(demoPincodes.local), expectedTotal: '12100.00' }); // With ₹100 for delivery.
     const first = (await customer.post('/api/v1/bookings').send(body).expect(201)).body as BookingResponse;
     await limit(5).expect(200);
     expect((await customer.post('/api/v1/bookings').send(body).expect(201)).body).toMatchObject({ bookingNumber: first.bookingNumber });

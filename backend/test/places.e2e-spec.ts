@@ -57,10 +57,10 @@ it('prices delivery to the chosen place, and orders only to that place', async (
   const guest = t.agent();
   await guest.post(`${V1}/cart/items`).send({ variantId: id, quantity: 1 }).expect(200);
   const pick = async (agent: Agent, placeId?: string) => (await agent.put(`${V1}/cart/pincode`).send({ pincode: demoPincodes.local, placeId }).expect(200)).body as CartResponse;
-  // ₹40 + ₹2 for each km by road.
+  // ₹6 for each km by road, and at least ₹40.
   expect((await pick(guest)).delivery).toMatchObject({ distanceKm: 10, charge: '60.00', placeId: null });
   expect((await pick(guest, 'elsewhere')).delivery).toMatchObject({ distanceKm: 10, placeId: null });
-  expect((await pick(guest, 'near')).delivery).toMatchObject({ distanceKm: 4, charge: '48.00', placeId: 'near' });
+  expect((await pick(guest, 'near')).delivery).toMatchObject({ distanceKm: 4, charge: '40.00', placeId: 'near' });
 
   // Signing in keeps the place along with the cart.
   await guest.post(`${V1}/auth/otp/request`).send({ phone: '9000000052' }).expect(200);
@@ -72,7 +72,7 @@ it('prices delivery to the chosen place, and orders only to that place', async (
   const order = (body: object) => guest.post(`${V1}/orders`).send({ idempotencyKey: randomUUID(), contact: { name: 'Test', phone: PHONE }, address, expectedTotal: cart.total, acceptedPolicy: true, ...body });
   expect(code(await order({ address: { ...address, placeId: undefined } }).expect(409))).toBe('PINCODE_CHANGED');
   const placed = (await order({}).expect(201)).body as OrderResponse;
-  expect(placed).toMatchObject({ distanceKm: 4, deliveryCharge: '48.00', address });
+  expect(placed).toMatchObject({ distanceKm: 4, deliveryCharge: '40.00', address });
 });
 
 it('keeps the place with a saved address', async () => {
@@ -148,10 +148,10 @@ describe('with Google, simulated', () => {
   });
 
   it.each([
-    ['500072', 6.84, 6842, '53.68'],
-    ['500085', 8, 8000, '56.00'],
-    ['500050', 30, 29_999, '100.00'],
-  ] as const)('prices the road to a point in %s by the rules of its zone', async (pincode, distanceKm, distanceMeters, charge) => {
+    ['500072', 6.84, 6842, '41.04'],
+    ['500085', 8, 8000, '48.00'],
+    ['500050', 30, 29_999, '180.00'],
+  ] as const)('prices the road to a point in %s by the charges for snacks', async (pincode, distanceKm, distanceMeters, charge) => {
     const { id } = await t.prisma.productVariant.findUniqueOrThrow({ where: { sku: 'sample-dry-mixture-250 g' } });
     const guest = t.agent();
     await guest.post(`${V1}/cart/items`).send({ variantId: id, quantity: 1 }).expect(200);
@@ -170,7 +170,7 @@ describe('with Google, simulated', () => {
     // The pin moved after the total was shown.
     expect(code(await order({ address: { ...address, ...point('500050') } }).expect(409))).toBe('PRICE_CHANGED');
     expect(code(await order({ address: { ...address, latitude: 1, longitude: 2 } }).expect(409))).toBe('CANNOT_DELIVER');
-    expect((await order({}).expect(201)).body).toMatchObject({ distanceKm: 6.84, deliveryCharge: '53.68', address });
+    expect((await order({}).expect(201)).body).toMatchObject({ distanceKm: 6.84, deliveryCharge: '41.04', address });
   });
 
   it('gains nobody anything to name a nearer PIN code, or a nearer point', async () => {
@@ -209,31 +209,24 @@ describe('with Google, simulated', () => {
         ...choice, idempotencyKey: randomUUID(), eventDate: addDays(businessDay('Asia/Kolkata'), 10), slot: 'LUNCH', deliverySlot: '12:00-12:30', contact: { name: 'Test', phone: PHONE },
         venue: { addressLine: '1 Test Street', city: 'Hyderabad', pincode: '500072', ...point('500072') }, needs: { lessSpice: false, jainFood: false }, acceptedPolicy: true, ...body,
       });
-    beforeEach(() => t.prisma.deliveryZone.updateMany({ data: { freeAboveAmount: null } }));
 
-    it('charges delivery by itself, by the zones for snacks, and keeps it with the booking', async () => {
-      // 50 guests × ₹240, and ₹40 + ₹2 × 6.84 km.
+    it('charges delivery by itself, by its own charges, and keeps it with the booking', async () => {
+      // 50 guests × ₹240, and ₹8 × 6.84 km, which is less than the minimum of ₹100.
       expect(await quote()).toMatchObject({ totalAmount: '12000.00', delivery: null });
       const price = await quote({ pincode: '500072', ...point('500072') });
-      expect(price).toMatchObject({ pricePerPerson: '240.00', totalAmount: '12053.68', advanceAmount: '12053.68', delivery: { charge: '53.68', distanceKm: 6.84 }, lines: [] });
+      expect(price).toMatchObject({ pricePerPerson: '240.00', totalAmount: '12100.00', advanceAmount: '12100.00', delivery: { charge: '100.00', distanceKm: 6.84 }, lines: [] });
 
       expect(code(await book({ expectedTotal: '12000.00' }).expect(409))).toBe('PRICE_CHANGED');
       await book({ expectedTotal: price.totalAmount, deliveryCharge: '0.00' }).expect(400);
       expect(code(await book({ expectedTotal: price.totalAmount, venue: { addressLine: '1 Test Street', city: 'Hyderabad', pincode: '500050', ...point('500050') } }).expect(409))).toBe('PRICE_CHANGED');
       const booking = (await book({ expectedTotal: price.totalAmount }).expect(201)).body as BookingResponse;
-      expect(booking).toMatchObject({ totalAmount: '12053.68', balanceAmount: '12053.68', price: { delivery: price.delivery, lines: [] } });
+      expect(booking).toMatchObject({ totalAmount: '12100.00', balanceAmount: '12100.00', price: { delivery: price.delivery, lines: [] } });
 
       // Another charge from now on does not touch it, and staff can confirm it.
-      await t.prisma.deliveryZone.updateMany({ data: { baseCharge: 90 } });
+      await t.prisma.businessSetting.update({ where: { key: 'catering.delivery' }, data: { value: { minCharge: '900', maxCharge: '900', perKmCharge: '0' } } });
       const staff = await t.signInStaff('STAFF');
       const confirmed = await staff.patch(`${V1}/admin/bookings/${booking.bookingNumber}/status`).send({ status: 'CONFIRMED' }).expect(200);
-      expect(confirmed.body).toMatchObject({ totalAmount: '12053.68', price: { delivery: { charge: '53.68' } } });
-    });
-
-    it('is free from the order value the owner has set', async () => {
-      await t.prisma.deliveryZone.updateMany({ data: { freeAboveAmount: 12000 } });
-      expect(await quote({ pincode: '500072', ...point('500072') })).toMatchObject({ totalAmount: '12000.00', delivery: { charge: '0.00' } });
-      expect((await book({ expectedTotal: '12000.00' }).expect(201)).body).toMatchObject({ price: { delivery: { charge: '0.00' }, lines: [] } });
+      expect(confirmed.body).toMatchObject({ totalAmount: '12100.00', price: { delivery: { charge: '100.00' } } });
     });
 
     it('says when it does not know the charge, and takes the booking without one', async () => {
@@ -243,7 +236,7 @@ describe('with Google, simulated', () => {
     });
 
     it('leaves bookings made before as they were', async () => {
-      const { bookingNumber } = (await book({ expectedTotal: '12053.68' }).expect(201)).body as BookingResponse;
+      const { bookingNumber } = (await book({ expectedTotal: '12100.00' }).expect(201)).body as BookingResponse;
       await t.prisma.booking.update({ where: { bookingNumber }, data: { policySnapshot: { cancellationPolicy: 'Then' } } });
       expect((await customer.get(`${V1}/bookings/${bookingNumber}`).expect(200)).body).toMatchObject({ cancellationPolicy: 'Then', price: { delivery: null } });
     });

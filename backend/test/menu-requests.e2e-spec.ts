@@ -109,7 +109,6 @@ describe('a booking with menu changes', () => {
   it('keeps swaps, extras and delivery that have their own price', async () => {
     const { body } = (await t.agent().get(`${V1}/catering/menus/${DEMO_MENU}/customization`)) as { body: CustomizationResponse };
     await t.prisma.deliveryPincode.create({ data: { pincode: '500050', distanceKm: '10' } });
-    await t.prisma.deliveryZone.updateMany({ where: { minKm: 0 }, data: { freeAboveAmount: null } });
     const choice = { menuSlug: DEMO_MENU, guestCount: 120, swapOptionIds: [body.swaps[0]!.options[0]!.id], addonIds: [body.addons[0]!.id] };
     const quote = (await t.agent().post(`${V1}/bookings/quote`).send({ ...choice, pincode: '500050' }).expect(200)).body as { totalAmount: string };
     // An extra is unticked instead, and a dish that was swapped is no longer there.
@@ -149,8 +148,9 @@ describe('refusals', () => {
   });
 
   it('leave bookings without changes as they were', async () => {
+    await t.prisma.deliveryPincode.create({ data: { pincode: '500050', distanceKm: '10' } }); // ₹100
     for (const menuRequest of [undefined, { changes: [] }, { changes: [], requirements: '  ' }]) {
-      const booking = await book({ menuRequest });
+      const booking = await book({ menuRequest, expectedTotal: '12100.00' });
       expect(booking).toMatchObject({ status: 'AWAITING_PAYMENT', isMenuWaiting: false, menuRequest: null });
       expect(codeOf((await decide(booking.bookingNumber, {}).expect(409)).body)).toBe('NO_MENU_REQUEST');
       await customer.post(`${V1}/bookings/${booking.bookingNumber}/cancel`).expect(200);

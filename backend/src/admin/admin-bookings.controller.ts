@@ -8,9 +8,10 @@ import { NEXT_STATUSES } from '../bookings/booking-rules.js';
 import { BookingResponse, BookingSummaryResponse, DecideMenuRequestDto } from '../bookings/bookings.dto.js';
 import { BookingsService } from '../bookings/bookings.service.js';
 import { isWaiting } from '../bookings/menu-request.js';
+import { AdminBookingDeliveryService } from './admin-booking-delivery.service.js';
 import { AdminMenuRequestsService } from './admin-menu-requests.service.js';
 import { Paginated } from '../common/response.js';
-import { OptionalText, Text } from '../common/validators.js';
+import { IsPrice, OptionalText, Text } from '../common/validators.js';
 import { BookingStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AuditService } from './audit.service.js';
@@ -26,6 +27,9 @@ class UpdateStatusDto {
 }
 class AddNoteDto {
   @ApiProperty() @Text() @IsNotEmpty() @MaxLength(2000) body!: string;
+}
+class SetDeliveryChargeDto {
+  @ApiProperty({ description: 'In rupees, above 0' }) @IsPrice() charge!: string;
 }
 class AdminBookingSummaryResponse extends BookingSummaryResponse {
   @ApiProperty() contactName!: string;
@@ -55,6 +59,7 @@ export class AdminBookingsController {
     private readonly prisma: PrismaService,
     private readonly bookings: BookingsService,
     private readonly menuRequests: AdminMenuRequestsService,
+    private readonly delivery: AdminBookingDeliveryService,
     private readonly audit: AuditService,
   ) {}
 
@@ -107,6 +112,15 @@ export class AdminBookingsController {
   @ApiOkResponse({ type: AdminBookingResponse })
   async decideMenuRequest(@CurrentUser() user: AuthUser, @Param('bookingNumber') bookingNumber: string, @Body() dto: DecideMenuRequestDto): Promise<AdminBookingResponse> {
     await this.menuRequests.decide(user, bookingNumber, dto);
+    return this.get(bookingNumber);
+  }
+
+  @Post(':bookingNumber/delivery-charge')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Set the delivery charge of a booking whose distance was not known, once and before payment' })
+  @ApiOkResponse({ type: AdminBookingResponse })
+  async setDeliveryCharge(@CurrentUser() user: AuthUser, @Param('bookingNumber') bookingNumber: string, @Body() dto: SetDeliveryChargeDto): Promise<AdminBookingResponse> {
+    await this.delivery.setCharge(user, bookingNumber, dto.charge);
     return this.get(bookingNumber);
   }
 

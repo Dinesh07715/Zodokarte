@@ -20,7 +20,7 @@ PostgreSQL 16 through Prisma. The schema is `backend/prisma/schema.prisma`; its 
 - **Balance is not stored.** It is `total_amount - amount_paid`.
 - **`booking_availability`** has one row per date and meal slot. It holds the owner's blocks and limits and the running totals. Create the row if missing, then reserve with one conditional `UPDATE`; zero rows updated means full or blocked. Cancelling subtracts the same amounts and sets `capacity_released_at`, so it cannot be released twice.
 - **`inventory`**: sellable stock is `quantity - reserved`. Reserve with one conditional `UPDATE`, as above.
-- **`delivery_zones`** with an empty `base_charge` or `min_order_amount` take no orders. Zero is a decision, empty is not.
+- **`delivery_zones`** are for snacks. An empty `min_order_amount` takes no orders. Zero is a decision, empty is not. `base_charge` and `per_km_charge` only count until the owner saves delivery charges for a category (see `docs/architecture.md`); `free_above_amount` is no longer read.
 - **`delivery_pincodes`** holds road distances only, entered by the owner.
 - **Soft deletion** (`deleted_at`) covers users, addresses, dishes, menus, products and variants. Every public query must filter on it.
 

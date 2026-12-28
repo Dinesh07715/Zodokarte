@@ -47,7 +47,8 @@ Base path `/api/v1`. Swagger UI is at `/docs` on the API host (off in production
 | `GET /admin/orders`, `/admin/orders/:number`; `PATCH …/status`; `PUT …/delivery` | **Staff.** Handle snack orders, correct the delivery details |
 | `GET /admin/products`, `/admin/product-categories`; `POST …/variants/:id/stock` | **Staff.** See products and count stock |
 | `/admin/products`, `…/status`, `…/variants`, `…/images`, `/admin/product-categories` | **Admin.** Change products, packs, prices and categories |
-| `GET /admin/delivery`; `PUT …/zones`; `PUT`, `DELETE …/pincodes/:pincode` | **Admin.** Distance bands, charges, minimum orders and road distances, and today's requests to Google Maps |
+| `GET /admin/delivery`; `PUT …/catering`, `…/snacks`; `PUT …/zones`; `PUT`, `DELETE …/pincodes/:pincode` | **Admin.** Delivery charges of catering and of snacks, each saved by itself; distance bands and minimum orders for snacks; road distances, and today's requests to Google Maps |
+| `POST /admin/bookings/:number/delivery-charge` | **Staff.** Set the delivery charge of a booking whose distance was not known, once and before payment |
 | `GET /delivery/zones` | Snack delivery bands |
 | `POST /callbacks` | Ask for a call |
 | `GET /admin/callbacks`, `…/:id`; `PATCH …/:id`; `POST …/:id/notes` | **Staff.** Handle callback requests |

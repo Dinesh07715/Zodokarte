@@ -14,7 +14,7 @@ const line = (over: { price?: string; quantity?: number; stock?: number; reserve
     },
   }) as unknown as CartLine;
 const ready = (more: object = {}) =>
-  ({ status: 'READY', pincode: '500001', km: d(10), zone: { allowedPackaging: ['FRESH', 'TRAVEL_SAFE'], baseCharge: d(40), perKmCharge: d(2), freeAboveAmount: null, minOrderAmount: d(100), ...more } }) as unknown as Destination;
+  ({ status: 'READY', pincode: '500001', km: d(10), charge: d(60), zone: { allowedPackaging: ['FRESH', 'TRAVEL_SAFE'], minOrderAmount: d(100), ...more } }) as unknown as Destination;
 
 describe('priceCart', () => {
   it('adds exact amounts and the delivery charge', () => {

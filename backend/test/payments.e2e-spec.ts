@@ -88,7 +88,7 @@ async function placeOrder(): Promise<OrderResponse> {
   };
   return (await customer.post(`${V1}/orders`).send(body).expect(201)).body as OrderResponse;
 }
-async function book(): Promise<BookingResponse> {
+async function book(expectedTotal = '12000.00'): Promise<BookingResponse> {
   const body = {
     idempotencyKey: randomUUID(),
     menuSlug: 'festive-veg-spread',
@@ -101,7 +101,7 @@ async function book(): Promise<BookingResponse> {
     contact: { name: 'Test Customer', phone: '9000000031', email: '' },
     venue: { addressLine: '1 Test Street', city: 'Hyderabad', pincode: '500050' },
     needs: { lessSpice: false, jainFood: false },
-    expectedTotal: '12000.00',
+    expectedTotal,
     acceptedPolicy: true,
   };
   return (await customer.post(`${V1}/bookings`).send(body).expect(201)).body as BookingResponse;
@@ -349,7 +349,8 @@ describe('paying for a booking', () => {
 
   it('can ask for the payment straight away, if the owner prefers that', async () => {
     await setting('payments.reviewBookingsFirst', false);
-    const { bookingNumber, status } = await book();
+    await t.prisma.deliveryPincode.create({ data: { pincode: '500050', distanceKm: '10' } }); // ₹100
+    const { bookingNumber, status } = await book('12100.00');
     expect(status).toBe('AWAITING_PAYMENT');
     expect((await due(bookingNumber)).deadline).not.toBeNull();
   });

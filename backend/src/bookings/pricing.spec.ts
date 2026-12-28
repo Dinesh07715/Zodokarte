@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Prisma } from '../generated/prisma/client.js';
 import type { AllSettings } from '../settings/settings.service.js';
-import type { Destination } from '../delivery/delivery.service.js';
 import { addDelivery, quoteBooking, type PricedAddon, type PricedMenu } from './pricing.js';
 
 const D = (n: string) => new Prisma.Decimal(n);
@@ -43,28 +42,17 @@ describe('quoteBooking', () => {
 });
 
 describe('addDelivery', () => {
-  const zone = { baseCharge: D('40'), perKmCharge: D('2'), freeAboveAmount: null, minOrderAmount: D('0') };
-  const to = (km: string, overrides: object = {}) => ({ pincode: '500072', status: 'READY', km: D(km), metres: 0, zone: { ...zone, ...overrides } }) as unknown as Destination;
-  const total = ({ totalAmount, delivery }: ReturnType<typeof addDelivery>) => [totalAmount.toFixed(2), delivery?.charge?.toFixed(2)];
-
-  it('adds the charge of the zone to the total, and leaves the price of the food alone', () => {
+  it('adds the charge to the total, and leaves the price of the food alone', () => {
     const food = quote(['s1'], ['flat']);
-    const result = addDelivery(food, to('6.84'));
-    expect(total(result)).toEqual(['16688.43', '53.68']);
-    expect(result.advanceAmount.toFixed(2)).toBe('16688.43');
-    expect(result.additionalCharges.toFixed(2)).toBe('553.68');
+    const result = addDelivery(food, { km: D('6.84'), charge: D('53.68') });
+    expect([result.totalAmount, result.advanceAmount, result.additionalCharges, result.delivery?.charge].map((v) => v?.toFixed(2))).toEqual(['16688.43', '16688.43', '553.68', '53.68']);
     expect(result.pricePerPerson).toEqual(food.pricePerPerson);
     expect(result.lines).toEqual(food.lines);
   });
 
-  it('is free from the order value the owner has set, and not below it', () => {
-    expect(total(addDelivery(quote(['s1'], ['flat']), to('6.84', { freeAboveAmount: D('16634.75') })))).toEqual(['16634.75', '0.00']);
-    expect(total(addDelivery(quote(['s1'], ['flat']), to('6.84', { freeAboveAmount: D('16634.76') })))).toEqual(['16688.43', '53.68']);
-  });
-
-  it.each(['DISTANCE_UNKNOWN', 'OUT_OF_RANGE', 'NOT_CONFIGURED'])('invents no charge when it is %s', (status) => {
-    const result = addDelivery(quote(), { pincode: '500072', status } as unknown as Destination);
+  it.each([null, D('6.84')])('invents no charge where none is known: %s km', (km) => {
+    const result = addDelivery(quote(), { km, charge: null });
     expect(result.totalAmount).toEqual(quote().totalAmount);
-    expect(result.delivery?.charge).toBeNull();
+    expect(result.delivery).toEqual({ km, charge: null });
   });
 });

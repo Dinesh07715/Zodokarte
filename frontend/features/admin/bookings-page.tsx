@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { use, useState } from "react";
-import { ErrorNotice, Loading } from "@/components/form";
+import { Button, ErrorNotice, Loading, TextField } from "@/components/form";
 import { TextLink } from "@/components/section";
 import { type Booking, deliveredText, STATUS_NAMES, SLOT_NAMES, type BookingStatus } from "@/features/booking/api";
 import { PaymentState } from "@/features/payments/payment-state";
@@ -71,8 +71,33 @@ const ACTIONS: Partial<Record<BookingStatus, string>> = {
 
 function deliveryNote(delivery: Booking["price"]["delivery"]) {
   if (!delivery) return "Delivery is included in the price.";
-  if (delivery.charge === null) return "The delivery charge was not known when this was booked, so it is not in the total. Agree it with the customer.";
+  if (delivery.charge === null) return "The delivery charge was not known when this was booked, so it is not in the total.";
   return Number(delivery.charge) === 0 ? "Delivery is free for this booking." : `The total includes ${rupees(delivery.charge)} for delivery.`;
+}
+
+/** Nobody knew the distance, so the customer was told that the charge follows. It can be set once. */
+function DeliveryCharge({ busy, error, onSave }: { busy: boolean; error: unknown; onSave: (charge: string) => void }) {
+  const [charge, setCharge] = useState("");
+  return (
+    <form
+      aria-labelledby="delivery-charge-title"
+      className="mb-10 max-w-3xl space-y-4 rounded-lg border-2 border-terracotta bg-white p-6"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSave(charge.trim());
+      }}
+    >
+      <div>
+        <h2 id="delivery-charge-title" className="text-2xl text-green">Delivery charge not set</h2>
+        <p className="mt-1">The road distance was not known when this was booked. Look it up, agree the charge with the customer and enter it. It is added to the total, and cannot be changed afterwards.</p>
+      </div>
+      <TextField className="max-w-xs" label="Delivery charge, in ₹" inputMode="decimal" required pattern="\s*(?!0+(\.0+)?\s*$)[0-9]{1,8}(\.[0-9]{1,2})?\s*" title="An amount above 0, such as 250 or 250.50" value={charge} onChange={(e) => setCharge(e.target.value)} />
+      <ErrorNotice error={error} />
+      <Button type="submit" busy={busy}>
+        Add to the total
+      </Button>
+    </form>
+  );
 }
 
 export function AdminBookingPage({ params }: { params: Promise<{ number: string }> }) {
@@ -82,11 +107,13 @@ export function AdminBookingPage({ params }: { params: Promise<{ number: string 
   const query = useQuery({ queryKey, queryFn: () => request(adminBooking, "GET", path) });
   const status = useChange(adminBooking, queryKey);
   const menu = useChange(adminBooking, queryKey);
+  const delivery = useChange(adminBooking, queryKey);
   const addNote = useChange(adminBooking, queryKey);
 
   if (query.isPending) return <Loading />;
   if (!query.data) return <ErrorNotice error={query.error} />;
   const booking = query.data;
+  const isDeliveryOpen = booking.status === "PENDING" && booking.price.delivery?.charge === null;
   return (
     <>
       <TextLink href="/admin/bookings">All bookings</TextLink>
@@ -97,10 +124,12 @@ export function AdminBookingPage({ params }: { params: Promise<{ number: string 
         <FoodInstructions needs={booking.needs} audience="kitchen" />
       </div>
       <StatusChange statuses={booking.nextStatuses} actions={ACTIONS} busy={status.isPending} error={status.error} onChange={(body, done) => status.mutate({ method: "PATCH", path: `${path}/status`, body }, { onSuccess: done })}>
+        {isDeliveryOpen && "Set the delivery charge below before you ask for payment or confirm. It is not in the total yet. "}
         {booking.status === "PENDING" && !booking.isMenuWaiting && "Ask for payment, and the booking is confirmed as soon as it is paid. Or confirm without it. Confirming checks the date and the price again."}
         {booking.status === "AWAITING_PAYMENT" && "The payment confirms this booking by itself. If it is paid and still waiting, the date was closed meanwhile."}
       </StatusChange>
       <ContactCustomer {...booking.contact} about={`booking ${booking.bookingNumber}`} />
+      {isDeliveryOpen && <DeliveryCharge busy={delivery.isPending} error={delivery.error} onSave={(charge) => delivery.mutate({ method: "POST", path: `${path}/delivery-charge`, body: { charge } })} />}
       <MenuDecision booking={booking} busy={menu.isPending} error={menu.error} onDecide={(body, done) => menu.mutate({ method: "POST", path: `${path}/menu-request`, body }, { onSuccess: done })} />
       <BookingDetails booking={booking} />
       <p className="mt-8">{typeof booking.distanceKm === "number" ? `${booking.distanceKm} km by road from your kitchen.` : "The road distance is not known."} {deliveryNote(booking.price.delivery)}</p>

@@ -78,7 +78,7 @@ export class CartService {
         isTemporary: destination.status === 'DISTANCE_UNKNOWN' && destination.isTemporary,
         allowedPackaging: zone?.allowedPackaging ?? [],
         charge: priced.charge && money(priced.charge),
-        freeAbove: zone?.freeAboveAmount ? money(zone.freeAboveAmount) : null,
+        freeAbove: null,
         minOrder: zone?.minOrderAmount ? money(zone.minOrderAmount) : null,
         shortBy: money(priced.shortBy),
       },
