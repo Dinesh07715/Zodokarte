@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
 
-const PAGES = ["/", "/catering", "/catering/bagara-special", "/catering/book?menu=bagara-special", "/snacks", "/snacks?search=sample&sort=price-low", "/cart", "/checkout", "/today-menu", "/track", "/about", "/contact", "/terms", "/login", "/admin/login"];
+const PAGES = ["/", "/catering", "/catering/bagara-special", "/catering/bagara-special/customise", "/catering/book?menu=bagara-special", "/snacks", "/snacks?search=sample&sort=price-low", "/cart", "/checkout", "/today-menu", "/track", "/about", "/contact", "/terms", "/login", "/admin/login"];
 
 for (const path of PAGES) {
   test(`${path} is accessible and fits the screen`, async ({ page }) => {

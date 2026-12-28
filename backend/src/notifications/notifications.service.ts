@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { menuRequestOf, wishesText } from '../bookings/menu-request.js';
 import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
 import type { NotificationChannel, Prisma } from '../generated/prisma/client.js';
@@ -86,6 +87,7 @@ export class NotificationsService {
       };
     }
     const b = await tx.booking.findUniqueOrThrow({ where: { id: about.bookingId } });
+    const request = menuRequestOf(b);
     return {
       customer: { email: b.contactEmail, phone: b.contactPhone },
       userId: b.customerId,
@@ -101,6 +103,8 @@ export class NotificationsService {
         paid: rupees(b.amountPaid),
         balance: rupees(b.totalAmount.sub(b.amountPaid)),
         deadline: time(b.holdExpiresAt),
+        // Only while they wait. Afterwards the booking itself says what was agreed.
+        changes: request?.state === 'PENDING' ? wishesText(request.asked) : '',
         link: link(`/my-bookings/${b.bookingNumber}`, `/admin/bookings/${b.bookingNumber}`),
       },
     };

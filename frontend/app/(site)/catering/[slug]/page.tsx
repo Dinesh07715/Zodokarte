@@ -43,9 +43,14 @@ export default async function MenuPage({ params }: PageProps<"/catering/[slug]">
             For {menu.minGuests} to {menu.maxGuests} guests
           </p>
           {menu.description && <p className="mt-5 text-lg">{menu.description}</p>}
-          <ButtonLink href={`/catering/book?menu=${menu.slug}`} className="mt-8">
-            Book this menu
-          </ButtonLink>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <ButtonLink href={`/catering/book?menu=${menu.slug}`}>Book this menu</ButtonLink>
+            {menu.dishes.length > 0 && (
+              <ButtonLink href={`/catering/${menu.slug}/customise`} variant="secondary">
+                Customise this menu
+              </ButtonLink>
+            )}
+          </div>
         </div>
         <div className="relative aspect-[11/6] self-start overflow-hidden rounded-lg bg-sand">
           <MenuPicture menu={menu} sizes="(min-width: 1024px) 600px, 100vw" preload />

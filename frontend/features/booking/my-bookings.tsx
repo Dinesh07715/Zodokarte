@@ -13,8 +13,9 @@ import { ContactButtons } from "@/features/contact/contact-buttons";
 import { PaymentState } from "@/features/payments/payment-state";
 import { request, RequestError } from "@/lib/browser-api";
 import { longDate, rupees } from "@/lib/format";
-import { booking, bookingSummary, deliveredText, SLOT_NAMES, STATUS_NAMES, type BookingStatus } from "./api";
+import { booking, bookingSummary, deliveredText, type Booking, SLOT_NAMES, STATUS_NAMES, type BookingStatus } from "./api";
 import { BookingDetails } from "./booking-details";
+import { MenuRequestDetails } from "./menu-request";
 import { BookingPayment } from "./booking-payment";
 
 export const MyBookings = () => (
@@ -54,6 +55,7 @@ function BookingList() {
           <p className="mt-2">
             {SLOT_NAMES[b.slot]}{b.deliverySlot && `, ${deliveredText(b.deliverySlot)}`}, {b.menuName}, {b.guestCount} guests, {rupees(b.totalAmount)}
           </p>
+          {b.isMenuWaiting && <p className="font-medium">We are checking your menu changes</p>}
           <PaymentState {...b} isCancelled={b.status === "CANCELLED"} />
           <p className="text-muted">{b.bookingNumber}</p>
         </li>
@@ -70,6 +72,12 @@ const HEADLINES: Record<BookingStatus, { title: string; text: string }> = {
   OUT_FOR_DELIVERY: { title: "Your food is on its way", text: "Please keep your phone close." },
   DELIVERED: { title: "Delivered", text: "Thank you for choosing us." },
   CANCELLED: { title: "This booking is cancelled", text: "" },
+};
+
+const MENU_REQUESTS: Record<NonNullable<Booking["menuRequest"]>["state"], { title: string; text: string }> = {
+  PENDING: { title: "We are checking your menu changes", text: "You will see the final menu and price here before you pay anything." },
+  APPROVED: { title: "Your final menu", text: "Please check the final menu and price before you pay." },
+  REJECTED: { title: "We could not make your menu changes", text: "Your booking has the original package, at its original price." },
 };
 
 export function MyBooking({ params }: { params: Promise<{ number: string }> }) {
@@ -107,6 +115,7 @@ function BookingView({ number }: { number: string }) {
     );
   }
   const { title, text } = HEADLINES[query.data.status];
+  const { menuRequest } = query.data;
   return (
     <>
       <PageHeader title={title}>
@@ -116,6 +125,11 @@ function BookingView({ number }: { number: string }) {
         </p>
       </PageHeader>
       <div className="container-page space-y-10 pb-20">
+        {menuRequest && (
+          <MenuRequestDetails booking={query.data} title={MENU_REQUESTS[menuRequest.state].title}>
+            {query.data.canCancel && <p className="text-lg">{MENU_REQUESTS[menuRequest.state].text}</p>}
+          </MenuRequestDetails>
+        )}
         <BookingPayment booking={query.data} queryKey={queryKey} />
         <BookingDetails booking={query.data} />
         <section className="border-t border-line pt-6">

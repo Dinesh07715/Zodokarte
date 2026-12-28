@@ -443,7 +443,7 @@ model Booking {
   advanceAmount      Decimal @map("advance_amount") @db.Decimal(12, 2)
   /// Net of refunds. Balance = total_amount - amount_paid.
   amountPaid         Decimal @default(0) @map("amount_paid") @db.Decimal(12, 2)
-  /// What was agreed when booking: the cancellation terms, the delivery charge and the onion preference.
+  /// What was agreed: the cancellation terms, the delivery charge, the onion preference and any menu changes.
   policySnapshot     Json    @map("policy_snapshot")
 
   /// Unpaid bookings release their capacity after this instant.

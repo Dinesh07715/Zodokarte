@@ -5,8 +5,10 @@ import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } 
 import { CurrentUser, StaffOnly, type AuthUser } from '../auth/access.js';
 import { toBooking, toSummary, type BookingRow } from '../bookings/booking.mapper.js';
 import { NEXT_STATUSES } from '../bookings/booking-rules.js';
-import { BookingResponse, BookingSummaryResponse } from '../bookings/bookings.dto.js';
+import { BookingResponse, BookingSummaryResponse, DecideMenuRequestDto } from '../bookings/bookings.dto.js';
 import { BookingsService } from '../bookings/bookings.service.js';
+import { isWaiting } from '../bookings/menu-request.js';
+import { AdminMenuRequestsService } from './admin-menu-requests.service.js';
 import { Paginated } from '../common/response.js';
 import { OptionalText, Text } from '../common/validators.js';
 import { BookingStatus } from '../generated/prisma/client.js';
@@ -52,6 +54,7 @@ export class AdminBookingsController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly bookings: BookingsService,
+    private readonly menuRequests: AdminMenuRequestsService,
     private readonly audit: AuditService,
   ) {}
 
@@ -98,6 +101,15 @@ export class AdminBookingsController {
     return this.get(bookingNumber);
   }
 
+  @Post(':bookingNumber/menu-request')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Approve, alter or reject the menu changes a customer asked for, and set what they cost' })
+  @ApiOkResponse({ type: AdminBookingResponse })
+  async decideMenuRequest(@CurrentUser() user: AuthUser, @Param('bookingNumber') bookingNumber: string, @Body() dto: DecideMenuRequestDto): Promise<AdminBookingResponse> {
+    await this.menuRequests.decide(user, bookingNumber, dto);
+    return this.get(bookingNumber);
+  }
+
   @Post(':bookingNumber/notes')
   @HttpCode(200)
   @ApiOperation({ summary: 'Add an internal note' })
@@ -115,7 +127,7 @@ export class AdminBookingsController {
     ]);
     return {
       ...toBooking(booking),
-      nextStatuses: NEXT_STATUSES[booking.status],
+      nextStatuses: isWaiting(booking) ? NEXT_STATUSES[booking.status].filter((status) => status === 'CANCELLED') : NEXT_STATUSES[booking.status],
       distanceKm,
       notes: notes.map((note) => ({ body: note.body, author: note.author?.email ?? null, at: note.createdAt.toISOString() })),
     };
