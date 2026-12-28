@@ -129,10 +129,11 @@ export function SettingsPage() {
         <OpenSwitch name="Online booking" settingKey="catering.onlineBookingEnabled" isOpen={open.isBookingOpen} missing={open.missingForBooking} />
         <OpenSwitch name="Snack ordering" settingKey="snacks.onlineOrderingEnabled" isOpen={open.isOrderingOpen} missing={open.missingForOrdering} />
       </div>
+      {/* A setting this API does not know could not be saved. */}
       {GROUPS.map((group) => (
         <section key={group.title} className="mt-12">
           <h2 className="mb-2 text-2xl text-green">{group.title}</h2>
-          {group.settings.map((setting) => (
+          {group.settings.filter(({ key }) => key in values).map((setting) => (
             <SettingRow key={`${setting.key} ${JSON.stringify(values[setting.key])}`} setting={setting} value={values[setting.key]} />
           ))}
         </section>

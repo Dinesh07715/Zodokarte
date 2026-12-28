@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
-import { chooseSlot, continueBooking } from "./forms";
+import { chooseSlot, continueBooking, hasBreakfast } from "./forms";
 import { canSignIn, enterCode, newPhone, staffSignIn } from "./sign-in";
 
 /**
@@ -81,7 +81,7 @@ test("a customer books a customised menu, and staff confirm it", async ({ page, 
   await page.getByRole("button", { name: "Continue" }).click();
 
   const summary = page.getByRole("region", { name: "Order summary" });
-  for (const text of ["Food packed in boxes", "Lunch", "11:30 am to 12:00 pm", dayName, "1 Test Street, Hyderabad 500050", "Less spice", "Guthuvankaya Curry", "₹38,100", "Included in the price"]) await expect(summary.getByText(text, { exact: true }).first()).toBeVisible();
+  for (const text of [...((await hasBreakfast(page)) ? ["Food packed in boxes"] : []), "Lunch", "11:30 am to 12:00 pm", dayName, "1 Test Street, Hyderabad 500050", "Less spice", "Guthuvankaya Curry", "₹38,100", "Included in the price"]) await expect(summary.getByText(text, { exact: true }).first()).toBeVisible();
   await expect(summary.getByText(/Advance|Balance/)).toHaveCount(0);
   await expect(page.getByText("you pay the full amount of ₹38,100 on this website")).toBeVisible();
   await expectAccessible(page);

@@ -170,6 +170,7 @@ function DetailsForm({ menu, busy, onSave }: { menu: AdminMenu; busy: boolean; o
     imageUrl: menu.imageUrl ?? "",
     imageAlt: menu.imageAlt ?? "",
   });
+  const { meals } = draft;
   return (
     <form
       className="grid gap-5 sm:grid-cols-2"
@@ -199,15 +200,17 @@ function DetailsForm({ menu, busy, onSave }: { menu: AdminMenu; busy: boolean; o
       <TextField label="Fewest guests" inputMode="numeric" pattern="[0-9]+" required value={draft.minGuests} onChange={(e) => setDraft({ ...draft, minGuests: e.target.value })} />
       <TextField label="Most guests" hint="Empty: the general number in Settings" inputMode="numeric" pattern="[0-9]*" value={draft.maxGuests} onChange={(e) => setDraft({ ...draft, maxGuests: e.target.value })} />
       <TextField label="Position in the list" hint="Lowest first" inputMode="numeric" pattern="[0-9]+" required value={draft.sortOrder} onChange={(e) => setDraft({ ...draft, sortOrder: e.target.value })} />
-      <fieldset className="sm:col-span-2">
-        <legend className="font-medium">Served for</legend>
-        <div className="flex flex-wrap gap-x-8">
-          {SLOTS.map((meal) => (
-            <Checkbox key={meal} label={SLOT_NAMES[meal]} checked={draft.meals.includes(meal)} onChange={(e) => setDraft({ ...draft, meals: SLOTS.filter((m) => (m === meal ? e.target.checked : draft.meals.includes(m))) })} />
-          ))}
-        </div>
-        <p className="text-muted">Customers can book this menu only for these meals. Breakfast appears on the website once a menu for it is shown.</p>
-      </fieldset>
+      {meals && (
+        <fieldset className="sm:col-span-2">
+          <legend className="font-medium">Served for</legend>
+          <div className="flex flex-wrap gap-x-8">
+            {SLOTS.map((meal) => (
+              <Checkbox key={meal} label={SLOT_NAMES[meal]} checked={meals.includes(meal)} onChange={(e) => setDraft({ ...draft, meals: SLOTS.filter((m) => (m === meal ? e.target.checked : meals.includes(m))) })} />
+            ))}
+          </div>
+          <p className="text-muted">Customers can book this menu only for these meals. Breakfast appears on the website once a menu for it is shown.</p>
+        </fieldset>
+      )}
       <Checkbox label="Show on the home page" checked={draft.isFeatured} onChange={(e) => setDraft({ ...draft, isFeatured: e.target.checked })} />
       <div className="space-y-4 sm:col-span-2">
         <PhotoField label="Photograph" folder="menus" value={draft.imageUrl} onChange={(imageUrl) => setDraft((now) => ({ ...now, imageUrl }))} />
