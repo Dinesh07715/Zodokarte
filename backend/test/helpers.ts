@@ -68,6 +68,7 @@ export async function startApp(env: Record<string, string> = {}) {
       await prisma.product.deleteMany({ where: samples });
       await prisma.deliveryPincode.deleteMany();
       await prisma.deliveryZone.updateMany({ data: { baseCharge: null, perKmCharge: 0, freeAboveAmount: null, minOrderAmount: null, isActive: true } });
+      await prisma.businessSetting.deleteMany({ where: { key: { in: ['catering.delivery', 'catering.earlierDelivery', 'snacks.delivery'] } } });
       await prisma.otpVerification.deleteMany();
       await prisma.auditLog.deleteMany();
       await prisma.user.deleteMany();

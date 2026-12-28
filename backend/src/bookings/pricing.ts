@@ -1,7 +1,6 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import { Prisma, type ChargeType } from '../generated/prisma/client.js';
-import { deliveryCharge } from '../delivery/delivery-rules.js';
-import type { Destination } from '../delivery/delivery.service.js';
+import type { EventDelivery } from '../delivery/delivery.service.js';
 import type { AllSettings } from '../settings/settings.service.js';
 
 const { Decimal } = Prisma;
@@ -136,11 +135,9 @@ export function quoteBooking(menu: PricedMenu, addons: PricedAddon[], selection:
   };
 }
 
-/** Adds the delivery to the food, by the same zones and charges as for snacks. */
-export function addDelivery(quote: Quote, destination: Destination): Quote {
-  const km = 'km' in destination ? destination.km : null;
-  if (destination.status !== 'READY') return { ...quote, delivery: { charge: null, km } };
-  const charge = deliveryCharge(destination.zone, destination.km, quote.totalAmount);
+/** Adds the delivery to the food. Without a known charge the total stays without it, and says so. */
+export function addDelivery(quote: Quote, { km, charge }: EventDelivery): Quote {
+  if (!charge) return { ...quote, delivery: { charge: null, km } };
   const totalAmount = quote.totalAmount.add(charge);
   return { ...quote, additionalCharges: quote.additionalCharges.add(charge), totalAmount, advanceAmount: totalAmount, delivery: { charge, km } };
 }

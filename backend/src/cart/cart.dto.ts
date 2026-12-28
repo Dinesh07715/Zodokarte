@@ -45,7 +45,7 @@ export class CartDeliveryResponse {
   @ApiProperty({ description: 'With DISTANCE_UNKNOWN: Google could not be asked just now, so trying again may help' }) isTemporary!: boolean;
   @ApiProperty({ enum: PackagingType, isArray: true, description: 'What may be sent there' }) allowedPackaging!: PackagingType[];
   @ApiProperty({ type: String, nullable: true, description: 'null: not known yet' }) charge!: string | null;
-  @ApiProperty({ type: String, nullable: true }) freeAbove!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Always null: delivery is never free. Pages opened before still read it' }) freeAbove!: null;
   @ApiProperty({ type: String, nullable: true }) minOrder!: string | null;
   @ApiProperty({ description: 'Still missing to reach the minimum order' }) shortBy!: string;
 }

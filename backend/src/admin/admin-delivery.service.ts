@@ -1,15 +1,19 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import type { AuthUser } from '../auth/access.js';
 import { money } from '../common/response.js';
-import { isConfigured } from '../delivery/delivery-rules.js';
+import { isConfigured, isPriced, type EarlierBand, type Tariff } from '../delivery/delivery-rules.js';
+import { DeliveryService } from '../delivery/delivery.service.js';
 import type { DeliveryZone } from '../generated/prisma/client.js';
 import { GoogleMapsService } from '../maps/google-maps.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { AdminDeliveryResponse, AdminZoneResponse, SavePincodeDto, SaveZoneDto } from './admin-delivery.controller.js';
+import type { AdminDeliveryResponse, AdminZoneResponse, SavePincodeDto, SaveZoneDto, TariffDto } from './admin-delivery.controller.js';
+import { SETTINGS } from '../settings/settings.registry.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { AuditService } from './audit.service.js';
 
-const toZone = (zone: DeliveryZone): AdminZoneResponse => ({
+const toEarlier = (band: EarlierBand) => ({ minKm: band.minKm.toNumber(), maxKm: band.maxKm?.toNumber() ?? null, baseCharge: band.baseCharge && money(band.baseCharge), perKmCharge: money(band.perKmCharge) });
+
+const toZone = (zone: DeliveryZone, tariff: Tariff | null): AdminZoneResponse => ({
   id: zone.id,
   name: zone.name,
   minKm: zone.minKm.toNumber(),
@@ -17,10 +21,10 @@ const toZone = (zone: DeliveryZone): AdminZoneResponse => ({
   allowedPackaging: zone.allowedPackaging,
   baseCharge: zone.baseCharge && money(zone.baseCharge),
   perKmCharge: money(zone.perKmCharge),
-  freeAboveAmount: zone.freeAboveAmount && money(zone.freeAboveAmount),
+  freeAboveAmount: null,
   minOrderAmount: zone.minOrderAmount && money(zone.minOrderAmount),
   isActive: zone.isActive,
-  isPending: !isConfigured(zone),
+  isPending: !isConfigured(zone, tariff),
 });
 
 @Injectable()
@@ -30,24 +34,44 @@ export class AdminDeliveryService {
     private readonly audit: AuditService,
     private readonly maps: GoogleMapsService,
     private readonly settings: SettingsService,
+    private readonly delivery: DeliveryService,
   ) {}
 
   async get(): Promise<AdminDeliveryResponse> {
-    const [zones, pincodes, kitchen] = await Promise.all([
+    const [zones, pincodes, settings, earlierCatering] = await Promise.all([
       this.prisma.deliveryZone.findMany({ orderBy: { minKm: 'asc' } }),
       this.prisma.deliveryPincode.findMany({ orderBy: { pincode: 'asc' } }),
-      this.settings.get('business.kitchenLocation'),
+      this.settings.getAll(),
+      this.delivery.earlierCateringBands(),
     ]);
+    const { 'catering.delivery': catering, 'snacks.delivery': snacks } = settings;
+    const earlier = (tariff: Tariff | null, bands: EarlierBand[]) => (tariff ? [] : bands.filter(isPriced).map(toEarlier));
     return {
-      maps: { isConnected: this.maps.isAvailable, hasKitchen: kitchen !== null, dailyLimit: this.maps.dailyLimit, usage: this.maps.usage },
-      zones: zones.map(toZone),
+      catering: { tariff: catering, earlier: earlier(catering, earlierCatering), maxDistanceKm: settings['catering.maxDistanceKm'] },
+      snacks: { tariff: snacks, earlier: earlier(snacks, zones.filter((zone) => zone.isActive)) },
+      maps: { isConnected: this.maps.isAvailable, hasKitchen: settings['business.kitchenLocation'] !== null, dailyLimit: this.maps.dailyLimit, usage: this.maps.usage },
+      zones: zones.map((zone) => toZone(zone, snacks)),
       pincodes: pincodes.map((p) => ({ pincode: p.pincode, distanceKm: p.distanceKm.toNumber(), note: p.note ?? undefined })),
     };
   }
 
-  /** All zones together, nearest first. Each starts where the one before ends, so there are no gaps or overlaps. */
+  /** One category at a time: the other keeps its own. */
+  async saveTariff(actor: AuthUser, category: 'catering' | 'snacks', dto: TariffDto): Promise<AdminDeliveryResponse> {
+    const key = `${category}.delivery` as const;
+    const parsed = SETTINGS[key].schema.safeParse({ ...dto });
+    if (!parsed.success) throw new BadRequestException({ code: 'CHARGE_LIMITS', message: `${parsed.error.issues[0]!.message}.` });
+    const value = parsed.data!;
+    await this.prisma.$transaction(async (tx) => {
+      const before = await tx.businessSetting.findUnique({ where: { key } });
+      await tx.businessSetting.upsert({ where: { key }, create: { key, value }, update: { value } });
+      await this.audit.record(tx, actor, { action: 'delivery.charges_changed', entityType: 'delivery', entityId: category, before: { value: before?.value ?? null }, after: { value } });
+    });
+    return this.get();
+  }
+
+  /** All zones for snacks together, nearest first. Each starts where the one before ends, so there are no gaps or overlaps. */
   async saveZones(actor: AuthUser, zones: SaveZoneDto[]): Promise<AdminDeliveryResponse> {
-    const { zones: before } = await this.get();
+    const { zones: before, catering, snacks } = await this.get();
     const ids = new Set(zones.map((z) => z.id));
     if (ids.size !== before.length || before.some((z) => !ids.has(z.id))) {
       throw new BadRequestException({ code: 'ZONES_CHANGED', message: 'Send every delivery zone exactly once.' });
@@ -62,12 +86,15 @@ export class AdminDeliveryService {
       minKm = maxKm ?? minKm;
       return row;
     });
+    // Catering still goes by the zones as they were. It must not notice that those for snacks change.
+    const kept = catering.tariff ? null : (await this.delivery.earlierCateringBands()).map(toEarlier);
     await this.prisma.$transaction(async (tx) => {
+      if (kept) await tx.businessSetting.upsert({ where: { key: 'catering.earlierDelivery' }, create: { key: 'catering.earlierDelivery', value: kept }, update: {} });
       // The database forbids overlaps between active zones, even for a moment.
       await tx.deliveryZone.updateMany({ data: { isActive: false } });
       for (const { id, data } of rows) await tx.deliveryZone.update({ where: { id }, data });
       const after = await tx.deliveryZone.findMany({ orderBy: { minKm: 'asc' } });
-      await this.audit.record(tx, actor, { action: 'delivery.zones_changed', entityType: 'delivery', entityId: 'zones', before, after: after.map(toZone) });
+      await this.audit.record(tx, actor, { action: 'delivery.zones_changed', entityType: 'delivery', entityId: 'zones', before, after: after.map((zone) => toZone(zone, snacks.tariff)) });
     });
     return this.get();
   }

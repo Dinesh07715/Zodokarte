@@ -109,7 +109,7 @@ export function deliveryText(delivery: Delivery): string {
   if (delivery.status === "DISTANCE_UNKNOWN") return `We do not know the road distance to ${delivery.pincode} yet, so we cannot deliver there. Please check the PIN code, or try another one.`;
   if (delivery.status === "OUT_OF_RANGE") return `We do not deliver that far yet: ${delivery.pincode} is ${delivery.distanceKm} km by road from our kitchen. Please try another PIN code.`;
   if (delivery.status !== "READY") return `We do not deliver snacks to ${delivery.pincode} yet. Please try another PIN code.`;
-  return `${delivery.distanceKm} km by road from our kitchen.${delivery.freeAbove ? ` Delivery is free from ${rupees(delivery.freeAbove)}.` : ""}`;
+  return `${delivery.distanceKm} km by road from our kitchen.`;
 }
 
 function PincodeForm({ delivery }: { delivery: Cart["delivery"] }) {

@@ -1,7 +1,7 @@
 import type { NotificationChannel } from '../generated/prisma/client.js';
 
-const BOOKING = ['name', 'reference', 'date', 'meal', 'menu', 'guests', 'total', 'advance', 'paid', 'balance', 'deadline', 'changes', 'note', 'link', 'business'] as const;
-const ORDER = ['name', 'reference', 'items', 'total', 'paid', 'balance', 'deadline', 'note', 'link', 'business'] as const;
+const BOOKING = ['name', 'reference', 'date', 'meal', 'menu', 'guests', 'total', 'delivery', 'advance', 'paid', 'balance', 'deadline', 'changes', 'note', 'link', 'business'] as const;
+const ORDER = ['name', 'reference', 'items', 'total', 'delivery', 'paid', 'balance', 'deadline', 'note', 'link', 'business'] as const;
 const PAYMENT = ['name', 'reference', 'amount', 'total', 'paid', 'balance', 'link', 'business'] as const;
 
 export interface EventDefinition {
@@ -23,14 +23,14 @@ export const EVENTS = {
     audience: 'CUSTOMER',
     variables: BOOKING,
     subject: 'We have your booking request {{reference}}',
-    body: 'Hello {{name}},\n\nWe have your request {{reference}}: {{menu}} for {{guests}} guests, {{meal}} on {{date}}. The total is {{total}}.\n\nYou asked for: {{changes}}. We check this first, and show you the final menu and price before you pay.\n\nYour date is held. We will confirm it soon.\n\nFollow it here: {{link}}',
+    body: 'Hello {{name}},\n\nWe have your request {{reference}}: {{menu}} for {{guests}} guests, {{meal}} on {{date}}. The total is {{total}}.\n\nDelivery: {{delivery}}.\n\nYou asked for: {{changes}}. We check this first, and show you the final menu and price before you pay.\n\nYour date is held. We will confirm it soon.\n\nFollow it here: {{link}}',
   },
   'booking.menu_approved': {
     title: 'Menu changes approved',
     audience: 'CUSTOMER',
     variables: BOOKING,
     subject: 'Your menu for booking {{reference}} is ready',
-    body: 'Hello {{name}},\n\nWe have checked your menu changes for booking {{reference}}. The total is {{total}}.\n\n{{note}}\n\nSee your final menu and price: {{link}}',
+    body: 'Hello {{name}},\n\nWe have checked your menu changes for booking {{reference}}. The total is {{total}}.\n\nDelivery: {{delivery}}.\n\n{{note}}\n\nSee your final menu and price: {{link}}',
   },
   'booking.menu_rejected': {
     title: 'Menu changes not possible',
@@ -44,14 +44,14 @@ export const EVENTS = {
     audience: 'CUSTOMER',
     variables: BOOKING,
     subject: 'Please pay for your booking {{reference}}',
-    body: 'Hello {{name}},\n\nWe can cook for you on {{date}}. To confirm booking {{reference}}, please pay {{advance}}.\n\nPlease pay by {{deadline}}.\n\n{{note}}\n\nPay here: {{link}}',
+    body: 'Hello {{name}},\n\nWe can cook for you on {{date}}. To confirm booking {{reference}}, please pay {{advance}}.\n\nDelivery: {{delivery}}.\n\nPlease pay by {{deadline}}.\n\n{{note}}\n\nPay here: {{link}}',
   },
   'booking.confirmed': {
     title: 'Booking and menu confirmed',
     audience: 'CUSTOMER',
     variables: BOOKING,
     subject: 'Your booking {{reference}} is confirmed',
-    body: 'Hello {{name}},\n\nBooking {{reference}} is confirmed: {{menu}} for {{guests}} guests, {{meal}} on {{date}}.\n\nTotal {{total}}, paid {{paid}}, left to pay {{balance}}.\n\n{{note}}\n\nYour menu: {{link}}',
+    body: 'Hello {{name}},\n\nBooking {{reference}} is confirmed: {{menu}} for {{guests}} guests, {{meal}} on {{date}}.\n\nTotal {{total}}, paid {{paid}}, left to pay {{balance}}.\n\nDelivery: {{delivery}}.\n\n{{note}}\n\nYour menu: {{link}}',
   },
   'booking.dispatched': {
     title: 'Catering on its way',
@@ -79,7 +79,7 @@ export const EVENTS = {
     audience: 'CUSTOMER',
     variables: ORDER,
     subject: 'We have your order {{reference}}',
-    body: 'Hello {{name}},\n\nWe have your order {{reference}}: {{items}}. The total is {{total}}.\n\nPlease pay by {{deadline}}, so that we can keep it for you.\n\nFollow it here: {{link}}',
+    body: 'Hello {{name}},\n\nWe have your order {{reference}}: {{items}}. The total is {{total}}.\n\nDelivery: {{delivery}}.\n\nPlease pay by {{deadline}}, so that we can keep it for you.\n\nFollow it here: {{link}}',
   },
   'order.accepted': {
     title: 'Snack order accepted',
@@ -128,14 +128,14 @@ export const EVENTS = {
     audience: 'STAFF',
     variables: BOOKING,
     subject: 'New booking {{reference}} for {{date}}',
-    body: '{{name}} asks for {{menu}}, {{guests}} guests, {{meal}} on {{date}}. Total {{total}}, paid {{paid}}.\n\nMenu changes for you to approve: {{changes}}\n\nOpen it: {{link}}',
+    body: '{{name}} asks for {{menu}}, {{guests}} guests, {{meal}} on {{date}}. Total {{total}}, paid {{paid}}.\n\nDelivery: {{delivery}}.\n\nMenu changes for you to approve: {{changes}}\n\nOpen it: {{link}}',
   },
   'staff.order': {
     title: 'For you: new snack order',
     audience: 'STAFF',
     variables: ORDER,
     subject: 'New snack order {{reference}}',
-    body: '{{name}} ordered {{items}}. Total {{total}}, paid {{paid}}.\n\nOpen it: {{link}}',
+    body: '{{name}} ordered {{items}}. Total {{total}}, paid {{paid}}.\n\nDelivery: {{delivery}}.\n\nOpen it: {{link}}',
   },
   'staff.callback': {
     title: 'For you: callback request',

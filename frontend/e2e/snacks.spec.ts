@@ -72,7 +72,7 @@ test("a customer orders snacks, and staff deliver them", async ({ page, browser 
   await expect(page.getByText("Total without delivery")).toBeVisible();
   await staysOnSite(page);
   await checkPincode(page, "500001");
-  // 2 × ₹200 + ₹90, and ₹40 + 10 km × ₹2 for delivery.
+  // 2 × ₹200 + ₹90, and 10 km × ₹6 for delivery.
   await expect(page.getByText("₹550")).toBeVisible();
   await page.getByRole("group", { name: /Sample fresh snack/ }).getByRole("button", { name: "One more" }).click();
   await expect(page.getByText("₹640")).toBeVisible();
@@ -163,7 +163,7 @@ test("problems are put right in the cart, and the order is paid and confirmed on
   await main(page).getByRole("alert").getByRole("link", { name: "Change your cart" }).click();
   await page.getByRole("button", { name: "One more" }).click();
   await expect(minimum).toBeHidden();
-  // 2 × ₹90, and ₹40 + 10 km × ₹2 for delivery.
+  // 2 × ₹90, and 10 km × ₹6 for delivery.
   for (const text of ["₹60", "₹240"]) await expect(page.getByRole("region", { name: "Delivery and total" }).getByText(text)).toBeVisible();
   await staysOnSite(page);
   await next.click();
@@ -272,11 +272,88 @@ test("the owner adds a product, prices it, stocks it and publishes it", async ({
   expect((await page.request.get(`/api/v1/snacks/products/${slug}`)).status()).toBe(404);
 });
 
-test("the owner sets distances and charges, and sees what ordering needs", async ({ page, isMobile }) => {
+const TARIFFS = {
+  catering: { minCharge: "100", maxCharge: "1000", perKmCharge: "8" },
+  snacks: { minCharge: "40", maxCharge: "180", perKmCharge: "6" },
+};
+test("the owner sets the delivery charges of catering and of snacks apart", async ({ page, isMobile }) => {
   await page.goto("/admin/delivery");
   await staffSignIn(page);
-  await expect(page.getByRole("group", { name: "Within 30 km" }).getByLabel("Delivery charge, in rupees")).toHaveValue("40.00");
+  const parts = { catering: page.getByRole("region", { name: "Catering delivery settings" }), snacks: page.getByRole("region", { name: "Snacks delivery settings" }) };
+  const fields = (part: keyof typeof parts) => ["Minimum delivery charge, in ₹", "Maximum delivery charge, in ₹", "Charge per kilometre, in ₹"].map((name) => parts[part].getByLabel(name));
+  const expectFields = async (part: keyof typeof parts, { minCharge, maxCharge, perKmCharge } = TARIFFS[part]) => {
+    for (const [i, value] of [minCharge, maxCharge, perKmCharge].entries()) await expect(fields(part)[i]!).toHaveValue(value);
+  };
+  await expectFields("catering");
+  await expectFields("snacks");
+  // Each has its own service area too.
+  await expect(parts.catering.getByLabel("Farthest event, in kilometres")).toBeVisible();
+  await expect(parts.snacks.getByRole("group", { name: "Within 30 km" }).getByLabel("Minimum order, in rupees")).toHaveValue("100.00");
+  await expect(parts.catering.getByText("For example: 5 km costs ₹100, 15 km costs ₹120, 30 km costs ₹240.")).toBeVisible();
+  await expect(page.getByLabel(/free/i)).toHaveCount(0);
   await expectAccessible(page);
+
+  // For real, with the figures as they are: other tests go by them.
+  for (const part of ["catering", "snacks"] as const) {
+    const [saved] = await Promise.all([page.waitForRequest((r) => r.method() === "PUT"), parts[part].getByRole("button", { name: `Save ${part} charges` }).click()]);
+    expect(new URL(saved.url()).pathname).toBe(`/api/v1/admin/delivery/${part}`);
+    expect(saved.postDataJSON()).toEqual(TARIFFS[part]);
+    await expect(parts[part].getByRole("status")).toHaveText("Saved.");
+  }
+
+  // Nothing is sent that makes no sense.
+  const puts: unknown[] = [];
+  await page.route("**/api/v1/admin/delivery/*", async (route) => {
+    puts.push([new URL(route.request().url()).pathname.split("/").pop(), route.request().postDataJSON()]);
+    const now = (await (await page.request.get("/api/v1/admin/delivery")).json()) as { snacks: object };
+    await route.fulfill({ json: { ...now, snacks: { ...now.snacks, tariff: route.request().postDataJSON() as object } } });
+  });
+  const [min, max, perKm] = fields("snacks") as [ReturnType<Page["getByLabel"]>, ReturnType<Page["getByLabel"]>, ReturnType<Page["getByLabel"]>];
+  const save = parts.snacks.getByRole("button", { name: "Save snacks charges" });
+  for (const [field, value, problem] of [[min, "181", "The maximum must not be below the minimum."], [min, "0", "Enter an amount above 0, such as 50."], [perKm, "", "Enter an amount, such as 8 or 8.50."]] as const) {
+    const before = await field.inputValue();
+    await field.fill(value);
+    await save.click();
+    await expect(parts.snacks.getByText(problem)).toBeVisible();
+    await field.fill(before);
+  }
+  expect(puts).toEqual([]);
+
+  // Catering keeps what somebody is typing while snacks are saved.
+  await fields("catering")[0]!.fill("125");
+  const changed = { minCharge: "45", maxCharge: "210.50", perKmCharge: isMobile ? "7" : "7.25" };
+  await min.fill(changed.minCharge);
+  await max.fill(changed.maxCharge);
+  await perKm.fill(changed.perKmCharge);
+  await save.click();
+  await expect.poll(() => puts).toEqual([["snacks", changed]]);
+  await expectFields("snacks", changed);
+  await expectFields("catering", { ...TARIFFS.catering, minCharge: "125" });
+});
+
+test("delivery settings tell what is charged until the owner decides, and wait for a server from before", async ({ page }) => {
+  let isOld = false;
+  await page.route("**/api/v1/admin/delivery", async (route) => {
+    const now = (await (await route.fetch()).json()) as { catering: object };
+    const earlier = [{ minKm: 0, maxKm: 30, baseCharge: "40.00", perKmCharge: "2.00" }];
+    await route.fulfill({ json: isOld ? { ...now, catering: undefined, snacks: undefined } : { ...now, catering: { ...now.catering, tariff: null, earlier }, snacks: { tariff: null, earlier: [] } } });
+  });
+  await page.goto("/admin/delivery");
+  await staffSignIn(page);
+  const catering = page.getByRole("region", { name: "Catering delivery settings" });
+  await expect(catering.getByText("Within 30 km: ₹40 + ₹2 per km")).toBeVisible();
+  // No figure is suggested.
+  await expect(catering.getByLabel("Minimum delivery charge, in ₹")).toHaveValue("");
+  await expect(page.getByText("Until you save charges here, snacks cannot be ordered.")).toBeVisible();
+  isOld = true;
+  await page.reload();
+  await expect(page.getByText("The server is being updated.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /charges$/ })).toHaveCount(0);
+});
+
+test("the owner enters road distances, and sees what ordering needs", async ({ page, isMobile }) => {
+  await page.goto("/admin/delivery");
+  await staffSignIn(page);
   const pincode = isMobile ? "509001" : "509002";
   await page.getByLabel("PIN code", { exact: true }).fill(pincode);
   await page.getByLabel("Kilometres by road").fill("99.5");

@@ -40,7 +40,8 @@ export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price,
   const requests = needsList(needs);
   const user = session.data?.user;
   const needsPhone = useNeedsPhone(user);
-  const paysNext = payment.data?.isAvailable && !payment.data.reviewBookingsFirst && !menuRequest;
+  const isDeliveryUnknown = price.delivery?.charge === null;
+  const paysNext = payment.data?.isAvailable && !payment.data.reviewBookingsFirst && !menuRequest && !isDeliveryUnknown;
   const total = rupees(price.totalAmount);
   const rows = [
     ["Event date", longDate(payload.eventDate)],
@@ -108,7 +109,7 @@ export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price,
               </>
             )}
           </dl>
-          {price.delivery?.charge === null && <p className="font-medium text-terracotta">We cannot work out the delivery charge for this address right now. It is not in the total. We contact you about it.</p>}
+          {isDeliveryUnknown && <p className="font-medium text-terracotta">We cannot work out the delivery charge for this address right now. It is not in the total. We contact you about it.</p>}
         </div>
       </section>
       <section aria-labelledby="confirm-title" className="space-y-6 rounded-lg bg-sand p-6 lg:sticky lg:top-24">
@@ -117,6 +118,8 @@ export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price,
           <p className="mt-2">
             {menuRequest
               ? "We check your menu changes first. You then see the final menu and price, and pay only after that."
+              : isDeliveryUnknown
+              ? "We work out the delivery charge first and add it to your booking. You pay only after that."
               : paysNext
               ? `You pay the full amount of ${total} on the next page. We hold your date for ${payment.data?.holdMinutes} minutes until then.`
               : payment.data?.isAvailable

@@ -39,7 +39,6 @@ const GROUPS: { title: string; settings: Setting[] }[] = [
       { key: "catering.advanceNoticeHours", label: "Notice in hours, lunch and dinner", help: "Counted to the start of the delivery time.", kind: "number" },
       { key: "catering.breakfastNoticeHours", label: "Notice in hours, breakfast", help: "Counted to the start of the delivery time.", kind: "number" },
       { key: "catering.customizationMinGuests", label: "Guests needed for menu changes", help: "Dish swaps and extras are offered from this number.", kind: "number" },
-      { key: "catering.maxDistanceKm", label: "Farthest event, in kilometres", help: "By road from your kitchen. Farther addresses are refused online, and so are PIN codes whose distance is not known (see Delivery). Empty: no limit, you check each address yourself.", kind: "number", optional: true },
       { key: "catering.bookingHorizonDays", label: "Days the calendar is open ahead", help: "Later dates cannot be booked yet.", kind: "number" },
     ],
   },
@@ -106,8 +105,8 @@ const GROUPS: { title: string; settings: Setting[] }[] = [
 const LABELS = new Map([
   ...GROUPS.flatMap((g) => g.settings).map((s) => [s.key, s.label] as const),
   ["publishedProduct", "At least one published product (see Products)"],
-  ["deliveryCharges", "The charge and minimum order of at least one delivery zone (see Delivery)"],
-  ["roadDistances", "Road distances: enter PIN codes (see Delivery), or have a maps provider connected"],
+  ["deliveryCharges", "The delivery charges for snacks, and the minimum order of at least one distance (see Delivery Settings)"],
+  ["roadDistances", "Road distances: enter PIN codes (see Delivery Settings), or have a maps provider connected"],
   ["customerSignIn", "A way for customers to sign in: Google, WhatsApp or an SMS provider (connected by your developer)"],
 ]);
 

@@ -31,7 +31,7 @@ export class OrderingGate {
     const missing: string[] = [];
     if (settings['snacks.cancellationPolicy'] === null) missing.push('snacks.cancellationPolicy');
     if (products === 0) missing.push('publishedProduct');
-    if (!zones.some(isConfigured)) missing.push('deliveryCharges');
+    if (!zones.some((zone) => isConfigured(zone, settings['snacks.delivery']))) missing.push('deliveryCharges');
     if (!hasDistances) missing.push('roadDistances');
     if (!canSignIn) missing.push(CUSTOMER_SIGN_IN);
     return missing;

@@ -1,5 +1,5 @@
 import type { Destination } from '../delivery/delivery.service.js';
-import { deliveryCharge, packagingFor } from '../delivery/delivery-rules.js';
+import { packagingFor } from '../delivery/delivery-rules.js';
 import { Prisma, type PackagingType } from '../generated/prisma/client.js';
 import { inStock } from '../snacks/snacks.service.js';
 
@@ -53,7 +53,7 @@ export function priceCart(items: CartLine[], destination: Destination | null): P
   });
   const subtotal = lines.reduce((sum, line) => sum.add(line.lineTotal), new Decimal(0));
   const ready = destination?.status === 'READY' && lines.length > 0 ? destination : null;
-  const charge = ready ? deliveryCharge(ready.zone, ready.km, subtotal) : null;
+  const charge = ready?.charge ?? null;
   const shortBy = ready ? Decimal.max(0, ready.zone.minOrderAmount.sub(subtotal)) : new Decimal(0);
   return {
     lines,

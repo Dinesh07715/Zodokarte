@@ -36,7 +36,6 @@ const cart = z.object({
       distanceKm: z.number().nullable(),
       allowedPackaging: z.array(z.enum(PACKAGINGS)),
       charge: z.string().nullable(),
-      freeAbove: z.string().nullable(),
       minOrder: z.string().nullable(),
       shortBy: z.string(),
     })

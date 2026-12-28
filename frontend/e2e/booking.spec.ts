@@ -83,7 +83,8 @@ test("a customer books a customised menu, and staff confirm it", async ({ page, 
   const summary = page.getByRole("region", { name: "Order summary" });
   for (const text of [...((await hasBreakfast(page)) ? ["Food packed in boxes"] : []), "Lunch", "11:30 am to 12:00 pm", dayName, "1 Test Street, Hyderabad 500050", "Less spice", "Guthuvankaya Curry", "₹38,100", "Included in the price"]) await expect(summary.getByText(text, { exact: true }).first()).toBeVisible();
   await expect(summary.getByText(/Advance|Balance/)).toHaveCount(0);
-  await expect(page.getByText("you pay the full amount of ₹38,100 on this website")).toBeVisible();
+  // Nobody knows the distance yet, so ₹38,100 is not promised as the final price.
+  await expect(page.getByText("We work out the delivery charge first and add it to your booking. You pay only after that.")).toBeVisible();
   await expectAccessible(page);
   // Another menu costs less, and the event stays as it was.
   await page.getByRole("button", { name: "Change menu" }).click();
@@ -232,7 +233,8 @@ test("delivery is charged by itself, and follows the address", async ({ page, is
   await continueBooking(page);
   const summary = page.getByRole("region", { name: "Order summary" });
   await expect(summary.getByText("Delivery, 150 km by road")).toBeVisible();
-  for (const amount of ["₹4,800", "₹120", "₹4,920"]) await expect(summary.getByText(amount, { exact: true })).toBeVisible();
+  // 150 km × ₹8 is above the most that is charged for catering. Snacks have their own figures.
+  for (const amount of ["₹4,800", "₹1,000", "₹5,800"]) await expect(summary.getByText(amount, { exact: true })).toBeVisible();
   await expectAccessible(page);
 
   // Nobody has entered the distance of this one, so no charge is made up.
@@ -255,10 +257,55 @@ test("delivery is charged by itself, and follows the address", async ({ page, is
   await enterCode(page, phone);
   await page.getByLabel("I accept the cancellation policy").check();
   const [sent] = await Promise.all([page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/v1/bookings")), page.getByRole("button", { name: "Confirm booking" }).click()]);
-  expect(sent.postDataJSON()).toMatchObject({ expectedTotal: "4920.00" });
+  expect(sent.postDataJSON()).toMatchObject({ expectedTotal: "5800.00" });
   await expect(page.getByRole("heading", { name: "We have your request" })).toBeVisible();
   await expect(page.getByText("Delivery, 150 km by road").filter({ visible: true })).toBeVisible();
   await expect(page.getByText("Taxes are included in the price.", { exact: true }).filter({ visible: true })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel request" }).click();
+  await page.getByRole("button", { name: "Yes, cancel it" }).click();
+});
+
+test("a delivery charge that nobody knew is set by staff before payment, never forgotten", async ({ page, browser, isMobile }) => {
+  test.setTimeout(60_000);
+  await page.goto("/catering/book?menu=festive-veg-spread");
+  await page.getByLabel("Number of guests").fill("20");
+  for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Next month" }).click();
+  await chooseDate(page, isMobile);
+  await chooseSlot(page);
+  const phone = newPhone();
+  await fillAddress(page, phone);
+  await continueBooking(page);
+  await expect(page.getByText("It is not in the total. We contact you about it.")).toBeVisible();
+  await expect(page.getByText("We work out the delivery charge first and add it to your booking. You pay only after that.")).toBeVisible();
+  await enterCode(page, phone);
+  await page.getByLabel("I accept the cancellation policy").check();
+  await page.getByRole("button", { name: "Confirm booking" }).click();
+  await expect(page.getByRole("heading", { name: "We have your request" })).toBeVisible();
+  await expect(page.getByText("Not known yet").filter({ visible: true })).toBeVisible();
+  const number = page.url().split("/").pop()!.split(/[?#]/)[0];
+
+  const staff = await browser.newPage();
+  await staff.goto(`/admin/bookings/${number}`);
+  await staffSignIn(staff);
+  const form = staff.getByRole("form", { name: "Delivery charge not set" });
+  await expect(form).toBeVisible();
+  await expectAccessible(staff);
+  const sent: string[] = [];
+  staff.on("request", (r) => r.method() === "POST" && r.url().endsWith("/delivery-charge") && sent.push(r.url()));
+  for (const refused of ["0", "0.00", "-5", ""]) {
+    await form.getByLabel("Delivery charge, in ₹").fill(refused);
+    await form.getByRole("button", { name: "Add to the total" }).click();
+  }
+  expect(sent).toHaveLength(0);
+  await form.getByLabel("Delivery charge, in ₹").fill("350.50");
+  await form.getByRole("button", { name: "Add to the total" }).click();
+  await expect(form).toBeHidden();
+  await expect(staff.getByText("₹5,150.50").first()).toBeVisible();
+  await staff.close();
+
+  await page.reload();
+  for (const amount of ["₹350.50", "₹5,150.50"]) await expect(page.getByText(amount).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText("Not known yet").filter({ visible: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Cancel request" }).click();
   await page.getByRole("button", { name: "Yes, cancel it" }).click();
 });
