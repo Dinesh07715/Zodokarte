@@ -52,6 +52,14 @@ test("a new menu is seen by visitors at once, and gone at once when hidden", asy
   await expectAccessible(page);
   await form.getByRole("button", { name: "Add menu to the website" }).click();
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+  // Each category names what is in it.
+  await page.goto("/admin/categories");
+  const inCategory = (title: string) => page.getByRole("listitem").filter({ has: page.getByRole("button", { name: `Change ${title}`, exact: true }) });
+  await expect(inCategory("Rice")).toContainText("White Rice");
+  await expect(inCategory("Rice")).toContainText("Pulihara");
+  await expect(inCategory("Sweets")).toContainText(dish);
+  await expect(inCategory(category)).toContainText(name);
+  await expectAccessible(page);
   await page.goto("/admin/menus");
   await expect(page.getByRole("heading", { name: category, level: 2 })).toBeVisible();
   await page.getByRole("link", { name }).click();

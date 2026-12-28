@@ -1,15 +1,17 @@
 "use client";
 
-import { type UseQueryResult } from "@tanstack/react-query";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button, Checkbox, ErrorNotice, TextField } from "@/components/form";
 import { LoadState } from "@/components/loading";
 import { SimpleRowsSkeleton } from "@/components/skeletons";
 import { TextLink } from "@/components/section";
+import { request } from "@/lib/browser-api";
 import { AdminTitle } from "./admin-shell";
-import { adminCategories, groups, useChange } from "./api";
+import { adminCategories, groups, menuList, useChange } from "./api";
 import { useCategories, useGroups } from "./category-field";
 import { CategoryPhotos, type Picture } from "./category-photos";
+import { useDishes } from "./dishes-page";
 
 type Path = "courses" | "menu-categories" | "product-categories";
 interface Row {
@@ -17,6 +19,8 @@ interface Row {
   name: string;
   sortOrder: number;
   count: number;
+  /** The names of what is in it. */
+  contents?: string[];
   /** Only snack categories can be hidden. */
   isActive?: boolean;
 }
@@ -25,14 +29,19 @@ const useRowChange = (path: Path) => useChange(path === "product-categories" ? a
 export function CategoriesPage() {
   const menus = useGroups("menu-categories");
   const courses = useGroups("courses");
+  const allMenus = useQuery({ queryKey: ["admin", "menus"], queryFn: () => request(menuList, "GET", "/admin/menus") });
+  const dishes = useDishes();
+  const menuRows = menus.data?.map((row) => ({ ...row, contents: allMenus.data?.filter((menu) => menu.category === row.name).map(({ name }) => name) }));
+  const courseRows = courses.data?.map((row) => ({ ...row, contents: dishes.data?.filter((dish) => dish.categoryId === row.id && dish.isActive).map(({ name }) => name) }));
   return (
     <div className="max-w-3xl space-y-14">
       <AdminTitle title="Categories">
         <p>These help customers find a menu on the website.</p>
         <TextLink href="/admin/categories/photos">Change their photos</TextLink>
       </AdminTitle>
-      <CategoryList path="menu-categories" query={menus} rows={menus.data} title="Menu categories" one="menu category" noun={["menu", "menus"]} help="Such as Weddings or Office lunches. You choose one when you add a menu." />
-      <CategoryList path="courses" query={courses} rows={courses.data} title="Dish categories" one="dish category" noun={["dish", "dishes"]} help="Such as Rice, Dal or Sweets, in the order they are served. A menu appears under each dish it has." />
+      <CategoryList path="menu-categories" query={menus} rows={menuRows} title="Menu categories" one="menu category" noun={["menu", "menus"]} help="Such as Weddings or Office lunches. You choose one when you add a menu." />
+      <CategoryList path="courses" query={courses} rows={courseRows} title="Dish categories" one="dish category" noun={["dish", "dishes"]} help="Such as Rice, Dal or Sweets, in the order they are served. A menu appears under each dish it has." />
+      <TextLink href="/admin/dishes">Add or change a dish</TextLink>
     </div>
   );
 }
@@ -111,8 +120,9 @@ function CategoryList({ path, query, rows, title, one, noun, help }: ListProps) 
               <RowForm path={path} row={row} onClose={() => setOpen(null)} />
             ) : (
               <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-                <div>
+                <div className="min-w-0 flex-1 basis-60">
                   <p className="text-lg font-medium">{row.name}</p>
+                  {!!row.contents?.length && <p>{row.contents.join(", ")}</p>}
                   <p className="text-muted">
                     {row.count} {row.count === 1 ? noun[0] : noun[1]}
                     {row.isActive === false && ". Hidden"}
