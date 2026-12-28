@@ -241,6 +241,27 @@ test.describe("Google Maps", () => {
     await expect(address(page)).toHaveValue("9, Pin Street, Pin Nagar");
   });
 
+  test("a map that Google refuses for this website leaves the page working", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await simulateGoogle(page);
+    await page.unroute("https://maps.googleapis.com/**");
+    await simulateGoogleMap(page, true);
+    await page.goto("/profile");
+    await enterCode(page, newPhone());
+    await page.getByRole("button", { name: "Add an address" }).click();
+    await field(page).fill("test towers");
+    await page.getByRole("option", { name: /Test Towers/ }).click();
+    await expect(page.getByText("The map cannot be shown right now.")).toBeVisible();
+    await page.waitForTimeout(500);
+    await address(page).fill("5 Refused Street");
+    await page.getByLabel("Who receives the food").fill("Receiver");
+    await page.getByLabel("Mobile number").fill("9000000001");
+    await page.getByRole("button", { name: "Save address" }).click();
+    await expect(page.getByRole("heading", { name: "5 Refused Street" })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
   test("when Google fails, everything can still be typed", async ({ page }) => {
     await simulateGoogle(page);
     const error = { status: 503, json: { error: { code: "PLACES_UNAVAILABLE", message: "Address suggestions are not available right now. Please type your address." } } };
