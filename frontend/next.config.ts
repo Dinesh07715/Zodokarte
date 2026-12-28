@@ -47,6 +47,13 @@ const nextConfig: NextConfig = {
     }
     return config;
   },
+  // One address for everyone: sign-in with Google starts and ends on the same one. A site at www.x also answers at x.
+  redirects() {
+    const site = new URL(env.NEXT_PUBLIC_SITE_URL);
+    if (!site.hostname.startsWith("www.")) return [];
+    const bare = site.hostname.slice(4).replaceAll(".", "\\.");
+    return [{ source: "/:path*", has: [{ type: "host", value: bare }], destination: `${site.origin}/:path*`, permanent: false }];
+  },
   // Browsers reach the API through this site's own origin, so session cookies are
   // first-party on every deployment, previews included.
   rewrites() {
