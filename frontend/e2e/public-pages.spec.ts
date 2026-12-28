@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
 
-const PAGES = ["/", "/catering", "/categories/sweets", "/categories/weddings", "/photo-credits", "/catering/make-your-own", "/catering/bagara-special", "/catering/book?menu=bagara-special", "/snacks", "/snacks?search=sample&sort=price-low", "/cart", "/checkout", "/today-menu", "/track", "/about", "/contact", "/terms", "/login", "/admin/login"];
+const PAGES = ["/", "/catering", "/categories/sweets", "/categories/weddings", "/photo-credits", "/catering/make-your-own", "/catering/bagara-special", "/catering/book?menu=bagara-special", "/snacks", "/snacks?search=sample&sort=price-low", "/cart", "/checkout", "/today-menu", "/reviews", "/track", "/about", "/contact", "/terms", "/login", "/admin/login"];
 
 for (const path of PAGES) {
   test(`${path} is accessible and fits the screen`, async ({ page }) => {
@@ -28,6 +28,19 @@ test("the categories are events and a menu of one's own, not kinds of dish", asy
   await expect(page.getByRole("heading", { name: "Make your own menu", level: 1 })).toBeVisible();
   await page.goto("/catering");
   await expect(page.getByText(/choose by dish/i)).toHaveCount(0);
+});
+
+test("reviews come first on the home page, and customers can send one", async ({ page }) => {
+  for (const path of ["/", "/catering", "/snacks"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: "Customer reviews" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Write a review" })).toHaveAttribute("href", "/reviews");
+  }
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText("Customer reviews");
+  await page.getByRole("link", { name: "Write a review" }).click();
+  await expect(page.getByRole("heading", { name: "Customer reviews", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in to write a review" })).toHaveAttribute("href", "/login?next=%2Freviews");
 });
 
 test("the page of a kind of dish has only the menus with it", async ({ page }) => {

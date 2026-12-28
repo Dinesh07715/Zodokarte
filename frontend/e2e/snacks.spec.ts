@@ -135,6 +135,44 @@ test("a customer orders snacks, and staff deliver them", async ({ page, browser 
   await expect(page.getByRole("heading", { name: "Delivered", level: 1 })).toBeVisible();
   await expect(page.getByText("Arriving this evening")).toBeVisible();
   await expect(page.getByRole("button", { name: "Cancel order" })).toBeHidden();
+
+  // Then they tell others how it was, and everybody can read it at once.
+  await page.getByRole("link", { name: "Write a review" }).click();
+  const form = page.getByRole("form", { name: "Write a review" });
+  await expect(form.getByText("Sample dry mixture")).toBeVisible();
+  await form.getByRole("button", { name: "Post review" }).click();
+  await expect(page.getByRole("status")).toHaveCount(0);
+  const words = `Sample words ${number}`;
+  await form.getByRole("radio", { name: "4 stars" }).check({ force: true });
+  await form.getByLabel("Your name").fill("Browser Test");
+  await form.getByLabel("Your review").fill(words);
+  await expectAccessible(page);
+  await form.getByRole("button", { name: "Post review" }).click();
+  await expect(page.getByText("Thank you! Your review is on our website.")).toBeVisible();
+  await expect(page.getByText(words)).toBeVisible();
+  const visitorContext = await browser.newContext();
+  const visitor = await visitorContext.newPage();
+  await expect(async () => {
+    await visitor.goto("/reviews");
+    await expect(visitor.getByText(words)).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await expectAccessible(visitor);
+
+  // The owner can take it off the website, but not change it.
+  await visitor.goto("/admin/reviews");
+  await staffSignIn(visitor);
+  const row = visitor.getByRole("listitem").filter({ hasText: words });
+  await expect(row.getByRole("link", { name: `Order ${number}` })).toBeVisible();
+  await row.getByRole("button", { name: /^Hide/ }).click();
+  await expect(row.getByText("Hidden")).toBeVisible();
+  await expect(async () => {
+    await page.goto("/reviews");
+    await expect(page.getByRole("heading", { name: "Customer reviews", level: 1 })).toBeVisible();
+    await expect(page.getByText(words)).toHaveCount(0, { timeout: 1000 });
+  }).toPass();
+  await row.getByRole("button", { name: /^Delete/ }).click();
+  await expect(row).toHaveCount(0);
+  await visitorContext.close();
 });
 
 test("problems are put right in the cart, and the order is paid and confirmed on the website", async ({ page }) => {

@@ -103,7 +103,7 @@ export const STAFF_ROLES = ["STAFF", "ADMIN", "SUPER_ADMIN"] as const;
 export const staffList = z.array(z.object({ id: z.string(), name: z.string().nullable(), email: z.string().nullable(), role: z.enum(STAFF_ROLES), status: z.enum(USER_STATUSES), lastSignIn: z.string().nullable() }));
 export type StaffMember = z.output<typeof staffList>[number];
 
-export const adminReviews = z.array(z.object({ id: z.string(), authorName: z.string(), rating: z.number().nullable(), body: z.string(), isShown: z.boolean() }));
+export const adminReviews = z.array(z.object({ id: z.string(), authorName: z.string(), rating: z.number().nullable(), body: z.string(), isShown: z.boolean(), orderNumber: z.string().nullable().default(null) }));
 export type AdminReview = z.output<typeof adminReviews>[number];
 
 export const attention = z.object({ bookings: z.number(), orders: z.number(), callbacks: z.number(), failedMessages: z.number(), soldOut: z.number() });

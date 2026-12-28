@@ -124,12 +124,13 @@ test("a review is shown to visitors, and gone when deleted", async ({ page }) =>
   await expect(async () => expect(await (await page.request.get("/")).text()).not.toContain(words)).toPass({ timeout: 8000 });
 });
 
-test("only staff can clear what the website has stored", async ({ page, request }) => {
+test("visitors cannot clear what the website has stored, and customers only the reviews", async ({ page, request }) => {
   expect((await request.post("/refresh-content")).status()).toBe(401);
+  expect((await request.post("/refresh-content", { headers: { cookie: "session=wrong" } })).status()).toBe(403);
   await page.goto("/login");
   await enterCode(page, newPhone());
   await expect(page).toHaveURL(/my-bookings/);
-  expect((await page.request.post("/refresh-content")).status()).toBe(403);
+  expect((await page.request.post("/refresh-content")).status()).toBe(204);
 });
 
 test("a dish is added with a photograph that goes straight to Cloudinary", async ({ page }) => {

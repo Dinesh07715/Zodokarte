@@ -161,6 +161,7 @@ function OrderView({ number }: { number: string }) {
         )}
         <div className="flex flex-wrap items-center gap-4">
           <TextLink href="/my-orders">All my orders</TextLink>
+          {query.data.status === "DELIVERED" && <TextLink href="/reviews">Write a review</TextLink>}
           {isOver && (
             <Button variant="secondary" busy={reorder.isPending} onClick={() => reorder.mutate()}>
               Order again
