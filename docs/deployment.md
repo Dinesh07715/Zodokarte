@@ -100,6 +100,10 @@ Root directory `frontend`. `vercel.json` places it in Mumbai (`bom1`). Set the v
 
 Add the custom domain in Vercel, and set `NEXT_PUBLIC_SITE_URL` here and `CORS_ORIGINS` and `WEBSITE_URL` on the API to it. HTTPS comes with both hosting services. Redirect the bare domain to `www`, or the other way round, so that there is one address.
 
+### On Hostinger's Node.js hosting
+
+Two websites from this repository, each with its own root directory: `backend` (NestJS, output `dist`, entry file `main.js`) and `frontend` (Next.js, output `.next`). Give both `NPM_CONFIG_INCLUDE=dev`, so that the build tools are installed. The servers run an old Linux (glibc before 2.29), where Turbopack does not work, so the website is built with `next build --webpack`. Search engines list the site only with `ALLOW_INDEXING=true`. Adding or deleting a website there can reset the domain's DNS records: check them afterwards.
+
 ## Monitoring
 
 Use any uptime service that can send you a message. Ask every five minutes, through the website's address, so that both halves are tested:

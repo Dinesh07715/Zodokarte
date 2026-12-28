@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { env } from "./lib/env";
+import { env } from "./lib/env.ts"; // With its ending: Hostinger's old Linux leaves this file to Node.js, which needs it.
 
 /** Google's map needs scripts, pictures and data of its own. They stay forbidden on a website without its key. */
 const hasGoogleMap = !!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim();
@@ -30,6 +30,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // Shared hosting shows all of the machine's processors but allows few processes.
+  experimental: { cpus: 2 },
   cacheLife: {
     // Owner-managed content: refreshed in the background about once a minute, and
     // still served for a week if the API is down.
@@ -37,14 +39,6 @@ const nextConfig: NextConfig = {
   },
   // With the account named, nobody else can have their photographs resized at our expense.
   images: { remotePatterns: [new URL(`https://res.cloudinary.com/${env.CLOUDINARY_CLOUD_NAME ?? "*"}/**`)] },
-  turbopack: {
-    rules: {
-      "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
-        as: "*.css",
-      },
-    },
-  },
   // Browsers reach the API through this site's own origin, so session cookies are
   // first-party on every deployment, previews included.
   rewrites() {
