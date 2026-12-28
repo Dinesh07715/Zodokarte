@@ -112,12 +112,17 @@ function drawMap() {
   (window as unknown as { onGoogleMaps: () => void }).onGoogleMaps();
 }
 
+/** What Google does when the key is not for this website: its map throws at every change, and the page is told a little later. */
+const REFUSE = `google.maps.importLibrary("marker").then(({ AdvancedMarkerElement }) =>
+  Object.defineProperty(AdvancedMarkerElement.prototype, "position", { set() { throw new TypeError("Cannot read properties of undefined (reading 'get')"); } }));
+setTimeout(() => window.gm_authFailure(), 300);`;
+
 /** Answers with the requests for the script, whose addresses hold the key and the settings. */
-export async function simulateGoogleMap(page: Page) {
+export async function simulateGoogleMap(page: Page, isRefused = false) {
   const scripts: URLSearchParams[] = [];
   await page.route("https://maps.googleapis.com/**", (route) => {
     scripts.push(new URL(route.request().url()).searchParams);
-    return route.fulfill({ contentType: "text/javascript", body: `(${drawMap.toString()})()` });
+    return route.fulfill({ contentType: "text/javascript", body: `(${drawMap.toString()})();${isRefused ? REFUSE : ""}` });
   });
   return scripts;
 }

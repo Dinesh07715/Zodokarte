@@ -29,7 +29,20 @@ export function GoogleMap({ point, reading, onMove }: PlaceMapProps) {
   useEffect(() => {
     let isGone = false;
     let remove: (() => void) | undefined;
-    loadGoogleMaps(() => setIsMissing(true))
+    const giveUp = () => {
+      if (isGone) return;
+      setIsMissing(true);
+      setDrawn(undefined);
+    };
+    /** Once Google has refused the key, its map throws at every change. That must not take the page with it. */
+    const safely = (work: () => void) => {
+      try {
+        work();
+      } catch {
+        giveUp();
+      }
+    };
+    loadGoogleMaps(giveUp)
       .then(({ maps, marker }) => {
         if (isGone || !box.current) return;
         const map = new maps.Map(box.current, {
@@ -47,7 +60,7 @@ export function GoogleMap({ point, reading, onMove }: PlaceMapProps) {
         pin.addEventListener("gmp-dragend", () => pin.position && report(pin.position as google.maps.LatLngLiteral, map.getZoom()));
         map.addListener("click", ({ latLng }: google.maps.MapMouseEvent) => {
           if (!latLng) return;
-          pin.position = latLng;
+          safely(() => (pin.position = latLng));
           report(latLng, map.getZoom());
         });
         const circle = new maps.Circle({ strokeColor: "#234D3A", strokeWeight: 2, fillColor: "#234D3A", fillOpacity: 0.12, clickable: false });
@@ -57,26 +70,28 @@ export function GoogleMap({ point, reading, onMove }: PlaceMapProps) {
           google.maps.event.clearInstanceListeners(map);
         };
         setDrawn({
-          showPin: (to) => {
-            const at = toLatLng(to);
-            pin.position = at;
-            if (to.zoom && to.zoom !== map.getZoom()) map.setZoom(to.zoom);
-            // Moved by hand, the pin is in view already, and the map holds still.
-            if (!map.getBounds()?.contains(at)) map.setCenter(at);
-          },
-          showReading: (reading) => {
-            if (reading) {
-              circle.setCenter(toLatLng(reading));
-              circle.setRadius(reading.accuracy);
-            }
-            circle.setMap(reading ? map : null);
-          },
+          showPin: (to) =>
+            safely(() => {
+              const at = toLatLng(to);
+              pin.position = at;
+              if (to.zoom && to.zoom !== map.getZoom()) map.setZoom(to.zoom);
+              // Moved by hand, the pin is in view already, and the map holds still.
+              if (!map.getBounds()?.contains(at)) map.setCenter(at);
+            }),
+          showReading: (reading) =>
+            safely(() => {
+              if (reading) {
+                circle.setCenter(toLatLng(reading));
+                circle.setRadius(reading.accuracy);
+              }
+              circle.setMap(reading ? map : null);
+            }),
         });
       })
-      .catch(() => !isGone && setIsMissing(true));
+      .catch(giveUp);
     return () => {
       isGone = true;
-      remove?.();
+      if (remove) safely(remove);
       setDrawn(undefined);
     };
   }, []);
