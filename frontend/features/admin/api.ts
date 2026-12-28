@@ -38,7 +38,8 @@ export const adminMenu = menuSummary.extend({
   description: z.string().nullable(),
   categoryId: z.string().nullable(),
   minGuests: z.number(),
-  meals: z.array(z.enum(SLOTS)).default(["LUNCH", "DINNER"]),
+  /** Only from an API that offers breakfast. Another one refuses them when the menu is saved. */
+  meals: z.array(z.enum(SLOTS)).optional(),
   maxGuests: z.number().nullable(),
   sortOrder: z.number(),
   imageUrl: z.string().nullable(),

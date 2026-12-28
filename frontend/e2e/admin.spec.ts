@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
+import { hasBreakfast } from "./forms";
 import { canSignIn, enterCode, newPhone, staffSignIn } from "./sign-in";
 
 test.skip(!canSignIn, "needs API_LOG, STAFF_EMAIL and STAFF_PASSWORD: see the root README");
@@ -58,16 +59,21 @@ test("a new menu is seen by visitors at once, and gone at once when hidden", asy
     expect(res.status()).toBe(200);
     expect(await res.text()).toContain("<h1");
   }
-  // Only for breakfast: the booking form offers that meal alone, with its own slots and notice.
-  await page.getByLabel("Breakfast", { exact: true }).check();
-  await page.getByLabel("Lunch", { exact: true }).uncheck();
-  await page.getByLabel("Dinner", { exact: true }).uncheck();
-  await page.getByRole("button", { name: "Save details" }).click();
-  await expect(async () => expect(await (await page.request.get("/catering")).text()).toContain("For breakfast")).toPass({ timeout: 8000 });
-  await page.goto(address.replace("/catering/", "/catering/book?menu="));
-  await expect(page.getByRole("combobox", { name: "Meal" }).getByRole("option")).toHaveText(["Breakfast"]);
-  for (const time of ["7:00 am to 8:00 am", "8:00 am to 9:00 am"]) await expect(page.getByRole("radio", { name: time })).toBeVisible();
-  await expect(page.getByText("Please book breakfast at least 24 hours ahead.")).toBeVisible();
+  // An API without breakfast refuses it, so it is not offered there.
+  if (await hasBreakfast(page)) {
+    // Only for breakfast: the booking form offers that meal alone, with its own slots and notice.
+    await page.getByLabel("Breakfast", { exact: true }).check();
+    await page.getByLabel("Lunch", { exact: true }).uncheck();
+    await page.getByLabel("Dinner", { exact: true }).uncheck();
+    await page.getByRole("button", { name: "Save details" }).click();
+    await expect(async () => expect(await (await page.request.get("/catering")).text()).toContain("For breakfast")).toPass({ timeout: 8000 });
+    await page.goto(address.replace("/catering/", "/catering/book?menu="));
+    await expect(page.getByRole("combobox", { name: "Meal" }).getByRole("option")).toHaveText(["Breakfast"]);
+    for (const time of ["7:00 am to 8:00 am", "8:00 am to 9:00 am"]) await expect(page.getByRole("radio", { name: time })).toBeVisible();
+    await expect(page.getByText("Please book breakfast at least 24 hours ahead.")).toBeVisible();
+  } else {
+    await expect(page.getByLabel("Breakfast", { exact: true })).toHaveCount(0);
+  }
   await page.goto(address.replace("/catering/", "/admin/menus/"));
   await page.getByRole("button", { name: "Hide menu" }).click();
   await expect(page.getByText("Hidden from customers.")).toBeVisible();
@@ -156,6 +162,12 @@ test("many days are closed at once and shown in the calendar", async ({ page, is
   await form.getByLabel("Make them").selectOption("OPEN");
   await form.getByRole("button", { name: "Save these days" }).click();
   await expect(page.getByRole("button", { name: /holiday/ })).toHaveCount(0);
+  const offered = (await hasBreakfast(page)) ? ["Breakfast", "Lunch", "Dinner"] : ["Lunch", "Dinner"];
+  await expect(page.getByLabel("Meal", { exact: true }).getByRole("option")).toHaveText(offered);
+  await expect(form.getByLabel("Meals").getByRole("option")).toHaveText(["All meals", ...offered.map((meal) => `Only ${meal.toLowerCase()}`)]);
+  await page.goto("/admin/settings");
+  await expect(page.getByLabel("Lunch delivery time", { exact: true })).toBeVisible();
+  await expect(page.getByLabel(/breakfast/i)).toHaveCount(offered.length === 3 ? 3 : 0);
 });
 
 test("a customer is found, suspended and let in again", async ({ page, browser }) => {

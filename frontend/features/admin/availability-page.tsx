@@ -6,23 +6,26 @@ import { useState } from "react";
 import { z } from "zod";
 import { Button, Checkbox, ErrorNotice, Loading, Select, TextField } from "@/components/form";
 import { useSession } from "@/features/auth/api";
-import { bookingWindow, SLOT_NAMES, SLOTS, type Slot } from "@/features/booking/api";
+import { SLOT_NAMES, SLOTS, type Slot } from "@/features/booking/api";
 import { request, send } from "@/lib/browser-api";
 import { longDate, monthName, shiftMonth } from "@/lib/format";
 import { AdminTitle } from "./admin-shell";
 import { ledger, type Ledger } from "./api";
 
+/** The API names every meal it knows, also those without a delivery slot. It refuses any other. */
+const knownMeals = z.object({ today: z.iso.date(), deliverySlots: z.record(z.string(), z.unknown()) });
+
 export function AvailabilityPage() {
-  const today = useQuery({ queryKey: ["booking-window"], queryFn: () => request(bookingWindow, "GET", "/bookings/window") });
-  if (today.isPending) return <Loading />;
-  if (today.error) return <ErrorNotice error={today.error} />;
-  return <Dates today={today.data.today} />;
+  const { data, isPending, error } = useQuery({ queryKey: ["admin", "known-meals"], queryFn: () => request(knownMeals, "GET", "/bookings/window") });
+  if (isPending) return <Loading />;
+  if (error) return <ErrorNotice error={error} />;
+  return <Dates today={data.today} meals={SLOTS.filter((slot) => slot in data.deliverySlots)} />;
 }
 
 type Choice = { date: string; slot: Slot };
 const LETTERS: Record<Slot, string> = { BREAKFAST: "B", LUNCH: "L", DINNER: "D" };
 
-function Dates({ today }: { today: string }) {
+function Dates({ today, meals }: { today: string; meals: Slot[] }) {
   const isOwner = useSession().data?.user?.role !== "STAFF";
   const [month, setMonth] = useState(today.slice(0, 7));
   const [editing, setEditing] = useState<Choice>({ date: today, slot: "LUNCH" });
@@ -59,7 +62,7 @@ function Dates({ today }: { today: string }) {
               return <Day key={date} date={date} column={i === 0 ? ((new Date(first).getUTCDay() + 6) % 7) + 1 : undefined} isToday={date === today} rows={rows?.filter((row) => row.date === date) ?? []} isChosen={isOwner && editing.date === date} onPick={isOwner ? () => setEditing({ ...editing, date }) : undefined} />;
             })}
           </div>
-          <p className="mt-3 text-muted">B is breakfast, L is lunch and D is dinner, with the number of bookings.</p>
+          <p className="mt-3 text-muted">{meals.includes("BREAKFAST") && "B is breakfast, "}L is lunch and D is dinner, with the number of bookings.</p>
 
           <h2 className="mt-10 text-2xl text-green">In detail</h2>
           {query.isPending && <Loading />}
@@ -92,8 +95,8 @@ function Dates({ today }: { today: string }) {
         </section>
         {isOwner && (
           <div className="space-y-8">
-            <SlotEditor {...editing} onPick={setEditing} />
-            <RangeForm today={today} />
+            <SlotEditor {...editing} meals={meals} onPick={setEditing} />
+            <RangeForm today={today} meals={meals} />
           </div>
         )}
       </div>
@@ -132,11 +135,11 @@ function Day({ date, column, isToday, rows, isChosen, onPick }: { date: string; 
   );
 }
 
-function RangeForm({ today }: { today: string }) {
+function RangeForm({ today, meals }: { today: string; meals: Slot[] }) {
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState({ from: today, to: today, meals: "BOTH", state: "HOLIDAY", reason: "" });
+  const [draft, setDraft] = useState({ from: today, to: today, meal: "ALL", state: "HOLIDAY", reason: "" });
   const save = useMutation({
-    mutationFn: () => send("POST", "/admin/availability", { from: draft.from, to: draft.to, state: draft.state, reason: draft.reason, slots: draft.meals === "BOTH" ? SLOTS : [draft.meals] }),
+    mutationFn: () => send("POST", "/admin/availability", { from: draft.from, to: draft.to, state: draft.state, reason: draft.reason, slots: draft.meal === "ALL" ? meals : [draft.meal] }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "availability"] }),
   });
   const change = (part: Partial<typeof draft>) => {
@@ -156,11 +159,13 @@ function RangeForm({ today }: { today: string }) {
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField label="First day" type="date" required value={draft.from} onChange={(e) => change({ from: e.target.value, to: e.target.value > draft.to ? e.target.value : draft.to })} />
         <TextField label="Last day" type="date" required min={draft.from} value={draft.to} onChange={(e) => change({ to: e.target.value })} />
-        <Select label="Meals" value={draft.meals} onChange={(e) => change({ meals: e.target.value })}>
-          <option value="BOTH">All meals</option>
-          <option value="BREAKFAST">Only breakfast</option>
-          <option value="LUNCH">Only lunch</option>
-          <option value="DINNER">Only dinner</option>
+        <Select label="Meals" value={draft.meal} onChange={(e) => change({ meal: e.target.value })}>
+          <option value="ALL">All meals</option>
+          {meals.map((meal) => (
+            <option key={meal} value={meal}>
+              Only {SLOT_NAMES[meal].toLowerCase()}
+            </option>
+          ))}
         </Select>
         <Select label="Make them" value={draft.state} onChange={(e) => change({ state: e.target.value })}>
           <option value="HOLIDAY">Holiday</option>
@@ -178,7 +183,7 @@ function RangeForm({ today }: { today: string }) {
   );
 }
 
-function SlotEditor({ date, slot, onPick }: { date: string; slot: Slot; onPick: (pick: Choice) => void }) {
+function SlotEditor({ date, slot, meals, onPick }: { date: string; slot: Slot; meals: Slot[]; onPick: (pick: Choice) => void }) {
   const current = useQuery({
     queryKey: ["admin", "availability", "slot", date, slot],
     queryFn: async () => (await request(z.array(ledger), "GET", `/admin/availability?from=${date}&days=1`)).find((row) => row.slot === slot) ?? null,
@@ -188,7 +193,7 @@ function SlotEditor({ date, slot, onPick }: { date: string; slot: Slot; onPick: 
       <h2 className="text-2xl text-green">Close or limit a date</h2>
       <TextField label="Date" type="date" value={date} onChange={(e) => e.target.value && onPick({ date: e.target.value, slot })} />
       <Select label="Meal" value={slot} onChange={(e) => onPick({ date, slot: e.target.value as Slot })}>
-        {SLOTS.map((s) => (
+        {meals.map((s) => (
           <option key={s} value={s}>
             {SLOT_NAMES[s]}
           </option>
