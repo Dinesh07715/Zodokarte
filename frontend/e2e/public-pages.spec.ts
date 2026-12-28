@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
 
-const PAGES = ["/", "/catering", "/categories/sweets", "/categories/weddings", "/photo-credits", "/catering/make-your-own", "/catering/bagara-special", "/catering/book?menu=bagara-special", "/snacks", "/snacks?search=sample&sort=price-low", "/cart", "/checkout", "/today-menu", "/track", "/about", "/contact", "/terms", "/login", "/admin/login"];
+const PAGES = ["/", "/catering", "/categories/sweets", "/categories/weddings", "/photo-credits", "/catering/make-your-own", "/catering/bagara-special", "/catering/book?menu=bagara-special", "/snacks", "/snacks?search=sample&sort=price-low", "/cart", "/checkout", "/today-menu", "/reviews", "/track", "/about", "/contact", "/terms", "/login", "/admin/login"];
 
 for (const path of PAGES) {
   test(`${path} is accessible and fits the screen`, async ({ page }) => {
@@ -34,10 +34,13 @@ test("reviews come first on the home page, and customers can send one", async ({
   for (const path of ["/", "/catering", "/snacks"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: "Customer reviews" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Write a review on WhatsApp" })).toHaveAttribute("href", /wa\.me.*review/);
+    await expect(page.getByRole("link", { name: "Write a review" })).toHaveAttribute("href", "/reviews");
   }
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText("Customer reviews");
+  await page.getByRole("link", { name: "Write a review" }).click();
+  await expect(page.getByRole("heading", { name: "Customer reviews", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in to write a review" })).toHaveAttribute("href", "/login?next=%2Freviews");
 });
 
 test("the page of a kind of dish has only the menus with it", async ({ page }) => {

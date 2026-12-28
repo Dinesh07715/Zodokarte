@@ -322,4 +322,44 @@ describe('what customers said', () => {
     await owner.delete(`${V1}/admin/reviews/${added!.id}`).expect(200);
     await owner.delete(`${V1}/admin/reviews/${added!.id}`).expect(404);
   });
+
+  it('is written by customers, once for each delivered order, and only hidden by the owner', async () => {
+    const customer = await t.signInCustomer('90000 00071');
+    const other = await t.signInCustomer('90000 00072');
+    const { id: customerId } = await t.prisma.user.findUniqueOrThrow({ where: { phone: '+919000000071' } });
+    const order = { customerId, contactName: 'Test', contactPhone: '+919000000071', addressLine: '1 Test Street', city: 'Hyderabad', pincode: '500001', subtotal: 100, totalAmount: 100, policySnapshot: {} };
+    const numbers = ['299999991', '299999992'];
+    await t.prisma.snackOrder.createMany({ data: [{ ...order, orderNumber: numbers[0]!, idempotencyKey: 'review-1', status: 'DELIVERED' }, { ...order, orderNumber: numbers[1]!, idempotencyKey: 'review-2' }] });
+    const review = { number: numbers[0], authorName: 'Test customer', rating: 4, body: 'Test words' };
+    const open = async () => ((await customer.get(`${V1}/account/reviews/open`).expect(200)).body as { number: string }[]).map(({ number }) => number);
+    const shown = async (path = '') => (await t.agent().get(`${V1}/reviews${path}`).expect(200)).body as { id: string; body: string }[];
+
+    expect(await open()).toEqual([numbers[0]]);
+    await t.agent().post(`${V1}/account/reviews`).send(review).expect(401);
+    await other.post(`${V1}/account/reviews`).send(review).expect(404);
+    await customer.post(`${V1}/account/reviews`).send({ ...review, number: numbers[1] }).expect(404);
+    await customer.post(`${V1}/account/reviews`).send({ ...review, rating: 0 }).expect(400);
+    await customer.post(`${V1}/account/reviews`).send({ ...review, body: ' ' }).expect(400);
+    const answers = await Promise.all([customer.post(`${V1}/account/reviews`).send(review), customer.post(`${V1}/account/reviews`).send(review)]);
+    expect(answers.map(({ status }) => status).sort()).toEqual([201, 409]);
+    expect(await open()).toEqual([]);
+    const [written] = await shown();
+    expect(written).toEqual({ id: expect.any(String) as string, authorName: 'Test customer', rating: 4, body: 'Test words' });
+    expect(await shown('/featured')).toEqual([written]);
+
+    // The owner cannot put other words in the customer's mouth.
+    const url = `${V1}/admin/reviews/${written!.id}`;
+    const saved = (await owner.put(url).send({ authorName: 'X', rating: 5, body: 'Changed', isShown: false }).expect(200)).body as unknown[];
+    expect(saved).toEqual([{ id: written!.id, authorName: 'Test customer', rating: 4, body: 'Test words', isShown: false, orderNumber: numbers[0] }]);
+    expect(await shown()).toEqual([]);
+    await owner.delete(url).expect(200);
+    await t.prisma.snackOrder.deleteMany({ where: { orderNumber: { in: numbers } } });
+  });
+
+  it('is shown in full on the page of all reviews, and the newest six on the home page', async () => {
+    await t.prisma.review.createMany({ data: Array.from({ length: 8 }, (_, i) => ({ authorName: 'Many', body: `Words ${i}`, isOwnerProvided: true, status: 'APPROVED' as const, isFeatured: true })) });
+    expect((await t.agent().get(`${V1}/reviews`).expect(200)).body).toHaveLength(8);
+    expect((await t.agent().get(`${V1}/reviews/featured`).expect(200)).body).toHaveLength(6);
+    await t.prisma.review.deleteMany({ where: { authorName: 'Many' } });
+  });
 });

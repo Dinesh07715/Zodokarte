@@ -171,6 +171,7 @@ function BookingView({ number }: { number: string }) {
         <ErrorNotice error={cancel.error} />
         <div className="flex flex-wrap items-center gap-4">
           <TextLink href="/my-bookings">All my bookings</TextLink>
+          {query.data.status === "DELIVERED" && <TextLink href="/reviews">Write a review</TextLink>}
           {query.data.canCancel && <CancelButton label="Cancel request" question="Cancel this request and give up the date?" busy={cancel.isPending} onConfirm={() => cancel.mutate()} />}
         </div>
       </div>

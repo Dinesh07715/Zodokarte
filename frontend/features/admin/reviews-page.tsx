@@ -3,7 +3,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button, Checkbox, ErrorNotice, Select, TextArea, TextField } from "@/components/form";
+import { TextLink } from "@/components/section";
 import { request } from "@/lib/browser-api";
+import { adminPath } from "@/lib/navigation";
 import { AdminTitle } from "./admin-shell";
 import { adminReviews, useChange } from "./api";
 import { LoadState } from "@/components/loading";
@@ -17,7 +19,7 @@ export function ReviewsPage() {
   return (
     <div className="max-w-3xl">
       <AdminTitle title="Reviews">
-        <p>Words your customers really said to you, or sent you on WhatsApp. The website shows the newest six, on the home, catering and snacks pages.</p>
+        <p>Customers write a review on the website after their order is delivered. It is shown at once, and you can hide or delete it here. You can also add what a customer told you.</p>
       </AdminTitle>
       <NewReview />
       <LoadState query={query} label="reviews">
@@ -26,12 +28,13 @@ export function ReviewsPage() {
       <ErrorNotice error={change.error} />
       {query.data?.length === 0 && <p className="text-lg">None yet.</p>}
       <ul className="divide-y divide-line">
-        {query.data?.map(({ id, ...review }) => (
+        {query.data?.map(({ id, orderNumber, ...review }) => (
           <li key={id} className="space-y-3 py-5">
             <blockquote className="text-lg whitespace-pre-line">“{review.body}”</blockquote>
             <p className="text-muted">
               {review.authorName}
               {review.rating && `, ${review.rating} out of 5`}. {review.isShown ? "Shown" : "Hidden"}
+              {orderNumber && <>. <TextLink href={adminPath(orderNumber)}>Order {orderNumber}</TextLink></>}
             </p>
             <div className="flex flex-wrap gap-3">
               <Button variant="secondary" busy={change.isPending} aria-label={`${review.isShown ? "Hide" : "Show"} the review by ${review.authorName}`} onClick={() => change.mutate({ method: "PUT", path: `/admin/reviews/${id}`, body: { ...review, isShown: !review.isShown } })}>
