@@ -2,7 +2,6 @@ import { ButtonLink } from "@/components/button-link";
 import { BreadcrumbData, JsonLd } from "@/components/json-ld";
 import { PageHeader, Section } from "@/components/section";
 import { getMenus, noticeText } from "@/features/catering/api";
-import { CategoryRow } from "@/features/catering/category-row";
 import { MenuGrid } from "@/features/catering/menu-card";
 import { ContactButtons } from "@/features/contact/contact-buttons";
 import { Reviews } from "@/features/home/reviews";
@@ -27,10 +26,6 @@ export default async function CateringPage() {
           All vegetarian, for {settings.minGuests} to {settings.maxGuests} guests. Please book at least {noticeText(menus, settings)}.
         </p>
       </PageHeader>
-      <div className="container-page pb-14">
-        <h2 className="mb-8 text-2xl text-green">Choose by dish</h2>
-        <CategoryRow current="/catering" />
-      </div>
       <div className="container-page pb-16">
         {menus.length > 0 ? <MenuGrid menus={menus} heading="h2" /> : <p className="text-lg">No menus are available right now. Please contact us to plan your event.</p>}
       </div>

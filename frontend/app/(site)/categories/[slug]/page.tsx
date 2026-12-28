@@ -3,10 +3,8 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { BreadcrumbData } from "@/components/json-ld";
 import { PageHeader, Section } from "@/components/section";
-import { ButtonLink } from "@/components/button-link";
 import { getCategories } from "@/features/catering/categories";
-import { CategoryRow } from "@/features/catering/category-row";
-import { EventCards } from "@/features/catering/event-cards";
+import { CategoryCards } from "@/features/catering/category-cards";
 import { eventPhoto } from "@/features/catering/events";
 import { getDeliveryZones } from "@/features/snacks/api";
 import { ProductGrid } from "@/features/snacks/product-grid";
@@ -60,11 +58,8 @@ export default async function CategoryPage({ params }: PageProps<"/categories/[s
           </>
         )}
       </div>
-      <Section title="Want other dishes?" intro="Choose every dish yourself. We check your list and tell you the price before you pay.">
-        <ButtonLink href="/catering/make-your-own">Make your own menu</ButtonLink>
-      </Section>
-      <Section title={event ? "Other events" : "Other categories"} tone="sand">
-        {event ? <EventCards except={slug} /> : <CategoryRow current={`/categories/${slug}`} />}
+      <Section title="Other categories" tone="sand">
+        <CategoryCards except={slug} />
       </Section>
     </>
   );

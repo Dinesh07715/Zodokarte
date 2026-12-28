@@ -18,20 +18,23 @@ for (const path of PAGES) {
   });
 }
 
-test("a category leads to its menus, and to nothing else", async ({ page }) => {
+test("the categories are events and a menu of one's own, not kinds of dish", async ({ page }) => {
   await page.goto("/");
-  const categories = page.getByRole("navigation", { name: "Categories" });
-  await expect(categories.getByRole("link", { name: "Traditional Andhra Snacks" })).toBeVisible();
-  await categories.getByRole("link", { name: "Breads", exact: true }).click();
-  await expect(page).toHaveURL(/\/categories\/breads$/);
+  const section = page.locator("section").filter({ has: page.getByRole("heading", { name: "Shop by categories" }) });
+  await expect(section.getByRole("link", { name: /^See menus for/ })).not.toHaveCount(0);
+  await expect(section.getByRole("heading", { level: 3 }).last()).toHaveText("Make your own menu");
+  await expect(page.getByText(/choose by dish/i)).toHaveCount(0);
+  await section.getByRole("link", { name: "Choose your dishes" }).click();
+  await expect(page.getByRole("heading", { name: "Make your own menu", level: 1 })).toBeVisible();
+  await page.goto("/catering");
+  await expect(page.getByText(/choose by dish/i)).toHaveCount(0);
+});
+
+test("the page of a kind of dish has only the menus with it", async ({ page }) => {
+  await page.goto("/categories/breads");
   await expect(page.getByRole("heading", { name: "Breads", level: 1 })).toBeVisible();
   await expect(page.getByRole("article").filter({ hasText: "Festive Veg Spread" })).toBeVisible();
-  // Snacks have a page of their own.
-  await expect(categories.getByRole("link", { name: "Traditional Andhra Snacks" })).toHaveCount(0);
-  // It has no bread.
   await expect(page.getByRole("article").filter({ hasText: "Everyday Veg Meal" })).toHaveCount(0);
-  await categories.getByRole("link", { name: "Make your own menu" }).click();
-  await expect(page.getByRole("heading", { name: "Make your own menu", level: 1 })).toBeVisible();
 });
 
 test("an event leads to the menus that suit it, best first", async ({ page }) => {
@@ -42,7 +45,7 @@ test("an event leads to the menus that suit it, best first", async ({ page }) =>
   await expect(page.getByRole("article").first()).toContainText("Grand Wedding Spread");
   await expect(page.getByRole("article").filter({ hasText: "Everyday Veg Meal" })).toHaveCount(0);
   // The others, and not the one that is open.
-  await expect(page.getByRole("link", { name: /^See menus for/ })).toHaveCount(5);
+  await expect(page.getByRole("link", { name: /^See menus for (?!sample)/ })).toHaveCount(5);
   await page.getByRole("link", { name: "See menus for office lunches" }).click();
   await expect(page.getByRole("article").first()).toContainText("Everyday Veg Meal");
 });
