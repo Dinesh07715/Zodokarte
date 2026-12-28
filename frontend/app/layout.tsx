@@ -12,6 +12,8 @@ const hind = Hind({ variable: "--font-hind", subsets: ["latin", "latin-ext"], we
 export const metadata: Metadata = {
   metadataBase: new URL(env.NEXT_PUBLIC_SITE_URL),
   title: { default: SITE_NAME, template: "%s | Zodokarte" },
+  // Phones would offer to call booking and order numbers. Our own phone number is a link anyway.
+  formatDetection: { telephone: false },
   robots: { index: env.ALLOW_INDEXING, follow: env.ALLOW_INDEXING },
 };
 

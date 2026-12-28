@@ -214,7 +214,7 @@ describe('ordering', () => {
   it('goes from the cart to the door, and the stock follows', async () => {
     const placed = await order(customer, pack.dry, 2);
     expect(placed).toMatchObject({ status: 'PLACED', subtotal: '220.00', deliveryCharge: '60.00', totalAmount: '280.00', amountPaid: '0.00', distanceKm: 10, canCancel: true });
-    expect(placed.orderNumber).toMatch(/^ZS-[2-9A-HJ-NP-Z]{8}$/);
+    expect(placed.orderNumber).toMatch(/^2\d{8}$/);
     expect(placed.items).toMatchObject([{ name: 'Sample dry mixture', pack: '250 g', packaging: 'TRAVEL_SAFE', quantity: 2, unitPrice: '110.00' }]);
     expect((await cartOf(customer)).items).toEqual([]);
     expect(await stock(pack.dry)).toEqual({ quantity: DEMO_STOCK, reserved: 2 });

@@ -20,10 +20,16 @@ export const POLICY_LINKS = [
   { href: "/refund-policy", label: "Refund policy" },
 ];
 
-/** Bookings are numbered ZB-…, snack orders ZS-…; see `newReference` in the API. Accepts small letters and a missing hyphen. */
+/** Bookings are nine digits from 1, snack orders nine digits from 2; see `newNumber` in the API. Older ones are ZB-… and ZS-…. */
+export const isBookingNumber = (reference: string) => /^(1|ZB)/.test(reference);
+
+/** Accepts spaces, small letters and a missing hyphen. */
 export function readReference(text: string): string | null {
-  const match = /^Z([BS])-?([2-9A-HJ-NP-Z]{8})$/.exec(text.replace(/\s/g, "").toUpperCase());
-  return match && `Z${match[1]}-${match[2]}`;
+  const typed = text.replace(/[\s-]/g, "").toUpperCase();
+  if (/^[12]\d{8}$/.test(typed)) return typed;
+  const older = /^(Z[BS])([2-9A-HJ-NP-Z]{8})$/.exec(typed);
+  return older && `${older[1]}-${older[2]}`;
 }
 
-export const detailsPath = (reference: string) => `${reference.startsWith("ZB") ? "/my-bookings" : "/my-orders"}/${reference}`;
+export const detailsPath = (reference: string) => `${isBookingNumber(reference) ? "/my-bookings" : "/my-orders"}/${reference}`;
+export const adminPath = (reference: string) => `/admin/${isBookingNumber(reference) ? "bookings" : "orders"}/${reference}`;

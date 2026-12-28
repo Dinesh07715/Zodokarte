@@ -5,7 +5,7 @@ import type { PolicySnapshot } from '../bookings/booking.mapper.js';
 import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
 import { geoOf } from '../common/point.js';
-import { newReference } from '../common/reference.js';
+import { newNumber } from '../common/reference.js';
 import { money } from '../common/response.js';
 import { DeliveryService } from '../delivery/delivery.service.js';
 import type { OrderStatus, Prisma } from '../generated/prisma/client.js';
@@ -103,7 +103,7 @@ export class OrdersService {
       const { contact, address } = dto;
       const created = await tx.snackOrder.create({
         data: {
-          orderNumber: newReference('ZS'),
+          orderNumber: newNumber('order'),
           customerId,
           holdExpiresAt: canPayOnline(settings, this.env) ? minutesFromNow(settings['payments.holdMinutes']) : null,
           idempotencyKey: dto.idempotencyKey,

@@ -1,10 +1,15 @@
 import { randomInt } from 'node:crypto';
 import { UnprocessableEntityException } from '@nestjs/common';
 
-/** No 0/O or 1/I, because customers read these out on the phone. */
+/** No 0/O or 1/I, because people read these out. */
 const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 
-/** A short number that cannot be guessed from another, such as ZB-7KQ2M9XA. */
+/** What the first digit says. The website tells bookings from snack orders by it, and by the ZB- and ZS- of older ones. */
+const FIRST_DIGIT = { booking: '1', order: '2' };
+/** The number of a booking or snack order: nine digits that cannot be guessed from another. */
+export const newNumber = (kind: keyof typeof FIRST_DIGIT) => FIRST_DIGIT[kind] + String(randomInt(100_000_000)).padStart(8, '0');
+
+/** Such as SKU-7KQ2M9XA. */
 export const newReference = (prefix: string) => `${prefix}-${Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('')}`;
 
 export const slugify = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

@@ -10,6 +10,7 @@ import { useSession } from "@/features/auth/api";
 import { PAYMENT_STATUS_NAMES, PAYMENT_STATUSES, PURPOSE_NAMES, PURPOSES } from "@/features/payments/api";
 import { request } from "@/lib/browser-api";
 import { dateTime, phoneNumber, rupees } from "@/lib/format";
+import { adminPath, isBookingNumber } from "@/lib/navigation";
 import { AdminTitle } from "./admin-shell";
 import { useChange } from "./api";
 import { ListFilter, Pager, toQuery } from "./list-parts";
@@ -36,7 +37,6 @@ const list = z.object({ page: z.number(), pageSize: z.number(), total: z.number(
 
 const PROVIDER_NAMES: Record<Payment["provider"], string> = { RAZORPAY: "Razorpay", OFFLINE: "In person", MOCK: "Simulated, no real money" };
 const how = (p: Payment) => [PROVIDER_NAMES[p.provider], p.method].filter(Boolean).join(", ");
-const adminPath = (reference: string) => (reference.startsWith("ZB") ? `/admin/bookings/${reference}` : `/admin/orders/${reference}`);
 
 export function PaymentsPage() {
   const [filter, setFilter] = useState({ status: "", search: "", page: "1" });
@@ -207,7 +207,7 @@ export function PaymentsFor({ reference, balance, queryKey }: { reference: strin
   const queryClient = useQueryClient();
   const listKey = ["admin", "payments", "for", reference];
   const query = useQuery({ queryKey: listKey, queryFn: () => request(list, "GET", `/admin/payments?search=${encodeURIComponent(reference)}`) });
-  const isOrder = reference.startsWith("ZS");
+  const isOrder = !isBookingNumber(reference);
   const [draft, setDraft] = useState({ amount: "", method: "cash" });
   const id = useRef<string>(undefined);
   const record = useMutation({

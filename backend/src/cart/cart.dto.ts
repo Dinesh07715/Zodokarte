@@ -19,7 +19,7 @@ export class SetPincodeDto {
 }
 
 export class ReorderDto {
-  @ApiProperty({ example: 'ZS-7KQ2M9XA' }) @IsString() @MaxLength(20) orderNumber!: string;
+  @ApiProperty({ example: '204718365' }) @IsString() @MaxLength(20) orderNumber!: string;
 }
 
 export class CartItemResponse {
