@@ -2,13 +2,15 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Button, Checkbox, ErrorNotice, Loading, Select, TextField } from "@/components/form";
+import { Button, Checkbox, ErrorNotice, Select, TextField } from "@/components/form";
 import { TextLink } from "@/components/section";
 import { request } from "@/lib/browser-api";
 import { AdminTitle } from "./admin-shell";
 import { adminDishes, useChange, type AdminDish } from "./api";
 import { useGroups } from "./categories-page";
 import { PhotoField } from "./photo-field";
+import { LoadState } from "@/components/loading";
+import { SimpleRowsSkeleton } from "@/components/skeletons";
 
 const KEY = ["admin", "dishes"];
 export const useDishes = () => useQuery({ queryKey: KEY, queryFn: () => request(adminDishes, "GET", "/admin/dishes") });
@@ -37,8 +39,9 @@ export function DishesPage() {
           </div>
         )}
       </div>
-      {query.isPending && <Loading />}
-      <ErrorNotice error={query.error} />
+      <LoadState query={query} label="dishes">
+        <SimpleRowsSkeleton withButton />
+      </LoadState>
       {found?.length === 0 && <p className="text-lg">No dishes match.</p>}
       {[...Map.groupBy(found ?? [], (dish) => dish.course)].map(([course, dishes]) => (
         <section key={course} className="mb-10">

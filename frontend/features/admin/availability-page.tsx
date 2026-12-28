@@ -4,22 +4,34 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
-import { Button, Checkbox, ErrorNotice, Loading, Select, TextField } from "@/components/form";
+import { Button, Checkbox, ErrorNotice, Select, TextField } from "@/components/form";
 import { useSession } from "@/features/auth/api";
 import { SLOT_NAMES, SLOTS, type Slot } from "@/features/booking/api";
 import { request, send } from "@/lib/browser-api";
 import { longDate, monthName, shiftMonth } from "@/lib/format";
 import { AdminTitle } from "./admin-shell";
 import { ledger, type Ledger } from "./api";
+import { LoadState } from "@/components/loading";
+import { Lines, SimpleRowsSkeleton } from "@/components/skeletons";
+import { CalendarSkeleton } from "./skeletons";
 
 /** The API names every meal it knows, also those without a delivery slot. It refuses any other. */
 const knownMeals = z.object({ today: z.iso.date(), deliverySlots: z.record(z.string(), z.unknown()) });
 
 export function AvailabilityPage() {
-  const { data, isPending, error } = useQuery({ queryKey: ["admin", "known-meals"], queryFn: () => request(knownMeals, "GET", "/bookings/window") });
-  if (isPending) return <Loading />;
-  if (error) return <ErrorNotice error={error} />;
-  return <Dates today={data.today} meals={SLOTS.filter((slot) => slot in data.deliverySlots)} />;
+  const query = useQuery({ queryKey: ["admin", "known-meals"], queryFn: () => request(knownMeals, "GET", "/bookings/window") });
+  if (!query.data) {
+    return (
+      <>
+        <AdminTitle title="Dates" />
+        <LoadState query={query} label="dates">
+          <CalendarSkeleton />
+        </LoadState>
+      </>
+    );
+  }
+  const { today, deliverySlots } = query.data;
+  return <Dates today={today} meals={SLOTS.filter((slot) => slot in deliverySlots)} />;
 }
 
 type Choice = { date: string; slot: Slot };
@@ -50,7 +62,6 @@ function Dates({ today, meals }: { today: string; meals: Slot[] }) {
               <ChevronRight aria-hidden />
             </button>
           </div>
-          <ErrorNotice error={query.error} />
           <div aria-hidden className="grid grid-cols-7 text-center text-sm text-muted">
             {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((name) => (
               <span key={name}>{name}</span>
@@ -65,7 +76,9 @@ function Dates({ today, meals }: { today: string; meals: Slot[] }) {
           <p className="mt-3 text-muted">{meals.includes("BREAKFAST") && "B is breakfast, "}L is lunch and D is dinner, with the number of bookings.</p>
 
           <h2 className="mt-10 text-2xl text-green">In detail</h2>
-          {query.isPending && <Loading />}
+          <LoadState query={query} label="bookings of this month">
+            <SimpleRowsSkeleton count={3} withButton={isOwner} />
+          </LoadState>
           {rows?.length === 0 && <p className="mt-3 text-lg">Nothing in this month yet.</p>}
           <ul className="divide-y divide-line">
             {rows?.map((row) => (
@@ -199,8 +212,9 @@ function SlotEditor({ date, slot, meals, onPick }: { date: string; slot: Slot; m
           </option>
         ))}
       </Select>
-      {current.isPending && <Loading />}
-      <ErrorNotice error={current.error} />
+      <LoadState query={current} label="this date">
+        <Lines />
+      </LoadState>
       {current.data !== undefined && <SlotForm key={`${date} ${slot} ${current.dataUpdatedAt}`} date={date} slot={slot} row={current.data} />}
     </section>
   );

@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { ButtonLink } from "@/components/button-link";
-import { Button, ErrorNotice, Loading } from "@/components/form";
+import { Button, ErrorNotice } from "@/components/form";
+import { LoadState } from "@/components/loading";
 import { TextLink } from "@/components/section";
+import { ButtonBar } from "@/components/skeletons";
 import type { ProductDetail } from "@/features/snacks/schemas";
 import { rupees, whatsappLink } from "@/lib/format";
 import { useCart, useCartChange } from "./api";
@@ -51,8 +53,15 @@ export function AddToCart({ product, whatsapp }: { product: Pick<ProductDetail, 
         </div>
       </fieldset>
       {cannotTravel && <p className="font-medium text-terracotta">This snack cannot be sent to {delivery.pincode}, the PIN code of your cart.</p>}
-      {cart.isPending && <Loading />}
-      <ErrorNotice error={cart.data ? add.error : cart.error} />
+      {!cart.data && (
+        <LoadState query={cart} label="your cart">
+          <div className="flex flex-wrap gap-4">
+            <ButtonBar className="w-36" />
+            <ButtonBar />
+          </div>
+        </LoadState>
+      )}
+      <ErrorNotice error={cart.data && add.error} />
       {cart.data?.isOpen && (
         <div className="flex flex-wrap items-center gap-4">
           <Quantity label="Number of packs" value={quantity} onChange={setQuantity} />

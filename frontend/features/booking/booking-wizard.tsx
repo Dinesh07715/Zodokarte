@@ -4,7 +4,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { z } from "zod";
-import { Button, Checkbox, ErrorNotice, Loading, Select } from "@/components/form";
+import { Button, Checkbox, ErrorNotice, Select } from "@/components/form";
+import { hasFailed, LoadState } from "@/components/loading";
+import { ReviewSkeleton } from "@/components/site-skeletons";
+import { Amounts, Field } from "@/components/skeletons";
 import { Steps } from "@/components/steps";
 import { request, RequestError } from "@/lib/browser-api";
 import { draftStore } from "@/lib/draft";
@@ -263,8 +266,11 @@ takesOnionPreference={takesOnionPreference}
               />
             )}
 
-            {menuFits && options.isPending && <Loading />}
-            <ErrorNotice error={options.error} />
+            {menuSlug && (menuFits || options.error) && (
+              <LoadState query={options} label="the choices for this menu">
+                <Field />
+              </LoadState>
+            )}
             {menuFits && options.data && (options.data.swaps.length > 0 || options.data.addons.length > 0) && (
               <fieldset className="space-y-5">
                 <legend className="mb-3 font-display text-2xl text-green">Make it yours</legend>
@@ -301,7 +307,11 @@ takesOnionPreference={takesOnionPreference}
             {summary}
             {menuFits && <p className="text-xl text-green">{menu.name}</p>}
             {menuFits ? price.data && <PriceSummary price={price.data} guestCount={guests} /> : <p>Choose a menu to see the price.</p>}
-            <ErrorNotice error={price.error} />
+            {menuFits && (
+              <LoadState query={price} label="the price">
+                <Amounts count={2} />
+              </LoadState>
+            )}
             <div className="flex flex-wrap gap-3">
               <Button disabled={!menuFits || !price.data || price.isFetching || price.isError}
                 onClick={() => {
@@ -319,13 +329,15 @@ takesOnionPreference={takesOnionPreference}
         </div>
       )}
 
-      {step === 2 && !price.data && !price.error && !options.error && <Loading />}
       {step === 2 && !price.data && (
-        <ErrorNotice error={price.error ?? options.error}>
-          <Button variant="secondary" className="mt-3" onClick={changeMenu}>
-            Change menu
-          </Button>
-        </ErrorNotice>
+        <LoadState query={[price, options].find(hasFailed) ?? (options.data ? price : options)} label="your booking summary">
+          <ReviewSkeleton />
+        </LoadState>
+      )}
+      {step === 2 && !price.data && (hasFailed(price) || hasFailed(options)) && (
+        <Button variant="secondary" onClick={changeMenu}>
+          Change menu
+        </Button>
       )}
       {step === 2 && event && menu && price.data && (
         <ReviewStep

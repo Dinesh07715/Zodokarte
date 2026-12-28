@@ -2,7 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button, ErrorNotice, Loading, TextField } from "@/components/form";
+import { Button, TextField } from "@/components/form";
+import { LoadState } from "@/components/loading";
+import { ButtonBar, Field } from "@/components/skeletons";
 import { useSession } from "@/features/auth/api";
 import { CustomerSignIn } from "@/features/auth/customer-sign-in";
 import { detailsPath, readReference } from "@/lib/navigation";
@@ -18,8 +20,16 @@ export function TrackForm() {
   const [error, setError] = useState<string>();
   const [reference, setReference] = useState<string | null>(null);
 
-  if (session.isPending) return <Loading />;
-  if (!session.data) return <ErrorNotice error={session.error} />;
+  if (!session.data) {
+    return (
+      <LoadState query={session} label="the form">
+        <div className="max-w-md space-y-5">
+          <Field />
+          <ButtonBar className="w-24" />
+        </div>
+      </LoadState>
+    );
+  }
   if (reference && session.data.user?.role !== "CUSTOMER") {
     return (
       <div className="space-y-5">

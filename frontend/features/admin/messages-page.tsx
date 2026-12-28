@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 import { z } from "zod";
-import { Button, Checkbox, ErrorNotice, Loading, TextArea, TextField } from "@/components/form";
+import { Button, Checkbox, ErrorNotice, TextArea, TextField } from "@/components/form";
 import { TextLink } from "@/components/section";
 import { useSession } from "@/features/auth/api";
 import { request } from "@/lib/browser-api";
@@ -13,6 +13,9 @@ import { adminPath } from "@/lib/navigation";
 import { AdminTitle } from "./admin-shell";
 import { useChange } from "./api";
 import { ListFilter, Pager, toQuery } from "./list-parts";
+import { LoadState } from "@/components/loading";
+import { SimpleRowsSkeleton } from "@/components/skeletons";
+import { RowsSkeleton } from "./skeletons";
 
 const CHANNELS = ["WHATSAPP", "EMAIL", "SMS"] as const;
 type Channel = (typeof CHANNELS)[number];
@@ -53,8 +56,10 @@ export function MessagesPage() {
         </p>
       )}
       <ListFilter filter={filter} statuses={STATUS_NAMES} searchLabel="Number, phone or email" onChange={setFilter} />
-      {query.isPending && <Loading />}
-      <ErrorNotice error={query.error ?? retry.error} />
+      <LoadState query={query} label="messages">
+        <RowsSkeleton />
+      </LoadState>
+      <ErrorNotice error={retry.error} />
       {query.data?.notifications.length === 0 && <p className="text-lg">No messages match.</p>}
       <ul className="divide-y divide-line">
         {query.data?.notifications.map((n) => (
@@ -105,8 +110,17 @@ const MODES = { LIVE: "connected", LOG: "development only, nothing is sent", OFF
 
 export function WordingPage() {
   const query = useQuery({ queryKey: KEY, queryFn: () => request(templates, "GET", "/admin/notifications/templates") });
-  if (query.isPending) return <Loading />;
-  if (query.error) return <ErrorNotice error={query.error} />;
+  if (!query.data) {
+    return (
+      <>
+        <TextLink href="/admin/messages">All messages</TextLink>
+        <AdminTitle title="Wording of messages" />
+        <LoadState query={query} label="the wording of messages">
+          <SimpleRowsSkeleton />
+        </LoadState>
+      </>
+    );
+  }
   const { channels, events } = query.data;
   return (
     <>

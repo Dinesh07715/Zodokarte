@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { z } from "zod";
-import { ErrorNotice, Loading } from "@/components/form";
 import { TextLink } from "@/components/section";
 import { SLOT_NAMES, SLOTS, STATUS_NAMES, type BookingStatus } from "@/features/booking/api";
 import { ORDER_STATUS_NAMES, type OrderStatus } from "@/features/orders/api";
@@ -12,6 +11,9 @@ import { request } from "@/lib/browser-api";
 import { dateTime, longDate, rupees } from "@/lib/format";
 import { AdminTitle, WaitingList } from "./admin-shell";
 import { useAttention } from "./api";
+import { LoadState } from "@/components/loading";
+import { Lines } from "@/components/skeletons";
+import { DashboardSkeleton } from "./skeletons";
 
 const event = z.object({ bookingNumber: z.string(), date: z.iso.date(), slot: z.enum(SLOTS), guestCount: z.number(), menuName: z.string(), contactName: z.string(), city: z.string() });
 const dashboard = z.object({
@@ -28,8 +30,16 @@ type Activity = z.output<typeof dashboard>["activity"][number];
 export function DashboardPage() {
   const waiting = useAttention();
   const query = useQuery({ queryKey: ["admin", "dashboard"], queryFn: () => request(dashboard, "GET", "/admin/dashboard"), refetchInterval: 60_000, refetchOnMount: "always" });
-  if (query.isPending) return <Loading />;
-  if (!query.data) return <ErrorNotice error={query.error} />;
+  if (!query.data) {
+    return (
+      <>
+        <AdminTitle title="Dashboard" />
+        <LoadState query={query} label="the dashboard">
+          <DashboardSkeleton />
+        </LoadState>
+      </>
+    );
+  }
   const { today, bookings, orders, money, todaysEvents, upcoming, activity } = query.data;
   return (
     <>
@@ -39,7 +49,9 @@ export function DashboardPage() {
       <div className="mb-12 grid gap-6 lg:grid-cols-2">
         <section className="rounded-lg bg-sand p-6">
           <h2 className="mb-2 text-2xl text-green">Waiting for you</h2>
-          <ErrorNotice error={waiting.error} />
+          <LoadState query={waiting} label="what is waiting">
+            <Lines />
+          </LoadState>
           {waiting.data && <WaitingList waiting={waiting.data} />}
         </section>
         <section className="rounded-lg bg-green p-6 text-white [&_:focus-visible]:outline-white">

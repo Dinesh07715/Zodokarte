@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { use, useState } from "react";
-import { Button, ErrorNotice, Loading, TextArea, TextField } from "@/components/form";
+import { Button, ErrorNotice, TextArea, TextField } from "@/components/form";
 import { TextLink } from "@/components/section";
 import { ORDER_STATUS_NAMES, type Order, type OrderStatus } from "@/features/orders/api";
 import { PaymentState } from "@/features/payments/payment-state";
@@ -14,6 +14,8 @@ import { AdminTitle } from "./admin-shell";
 import { adminOrder, orderList, useChange } from "./api";
 import { PaymentsFor } from "./payments-page";
 import { ContactCustomer, ListFilter, Pager, StatusChange, toQuery } from "./list-parts";
+import { LoadState } from "@/components/loading";
+import { OrderSkeleton, RowsSkeleton } from "./skeletons";
 
 export function OrdersPage() {
   const [filter, setFilter] = useState({ status: "TO_ACCEPT", search: "", page: "1" });
@@ -22,8 +24,9 @@ export function OrdersPage() {
     <>
       <AdminTitle title="Snack orders" />
       <ListFilter filter={filter} statuses={{ TO_ACCEPT: "To accept", ...ORDER_STATUS_NAMES }} onChange={setFilter} />
-      {query.isPending && <Loading />}
-      <ErrorNotice error={query.error} />
+      <LoadState query={query} label="snack orders">
+        <RowsSkeleton />
+      </LoadState>
       {query.data?.orders.length === 0 && <p className="text-lg">No orders match.</p>}
       <ul className="divide-y divide-line">
         {query.data?.orders.map((o) => (
@@ -71,8 +74,17 @@ export function AdminOrderPage({ params }: { params: Promise<{ number: string }>
   const query = useQuery({ queryKey, queryFn: () => request(adminOrder, "GET", path) });
   const status = useChange(adminOrder, queryKey);
   const delivery = useChange(adminOrder, queryKey);
-  if (query.isPending) return <Loading />;
-  if (!query.data) return <ErrorNotice error={query.error} />;
+  if (!query.data) {
+    return (
+      <>
+        <TextLink href="/admin/orders">All snack orders</TextLink>
+        <AdminTitle title={number} />
+        <LoadState query={query} label="order details">
+          <OrderSkeleton />
+        </LoadState>
+      </>
+    );
+  }
   const order = query.data;
   return (
     <>

@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
-import { chooseSlot, continueBooking, hasBreakfast } from "./forms";
+import { chooseSlot, continueBooking, hasBreakfast, isLoaded } from "./forms";
 import { canSignIn, enterCode, newPhone, staffSignIn } from "./sign-in";
 
 /**
@@ -658,7 +658,7 @@ test("the owner sees what is pending and cannot remove a value booking needs", a
     if (isMobile) await page.getByRole("button", { name: "Open menu" }).click();
     await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name }).click();
     await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
-    await expect(page.getByText("Loading…")).toHaveCount(0);
+    await isLoaded(page);
     await expectAccessible(page);
   }
   await page.goto("/admin/menus/grand-wedding-spread");

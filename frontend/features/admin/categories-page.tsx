@@ -7,6 +7,8 @@ import { request } from "@/lib/browser-api";
 import { AdminTitle } from "./admin-shell";
 import { adminCategories, groups, useChange, type AdminCategory, type Group } from "./api";
 import { CATEGORIES_KEY, useCategories } from "./products-page";
+import { LoadState } from "@/components/loading";
+import { SimpleRowsSkeleton } from "@/components/skeletons";
 
 export const useGroups = (path: "courses" | "menu-categories") => useQuery({ queryKey: ["admin", path], queryFn: () => request(groups, "GET", `/admin/${path}`) });
 
@@ -32,7 +34,9 @@ function Groups({ path, title, noun, plural, help }: { path: "courses" | "menu-c
     <section>
       <h2 className="mb-2 text-2xl text-green">{title}</h2>
       <p className="mb-5 text-lg text-muted">{help}</p>
-      <ErrorNotice error={query.error} />
+      <LoadState query={query} label={title.toLowerCase()}>
+        <SimpleRowsSkeleton count={3} />
+      </LoadState>
       <ul className="divide-y divide-line">
         {query.data?.map((group) => (
           <GroupRow key={JSON.stringify(group)} group={group} path={path} noun={group.count === 1 ? noun : plural} />
@@ -90,7 +94,9 @@ function SnackCategories() {
     <section className="mt-14">
       <h2 className="mb-2 text-2xl text-green">Snack categories</h2>
       <p className="mb-5 text-lg text-muted">Hiding a category also hides its products.</p>
-      <ErrorNotice error={query.error} />
+      <LoadState query={query} label="snack categories">
+        <SimpleRowsSkeleton count={3} />
+      </LoadState>
       <ul className="divide-y divide-line">
         {query.data?.map((category) => (
           <CategoryRow key={JSON.stringify(category)} category={category} />

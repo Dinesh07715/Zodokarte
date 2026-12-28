@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useState } from "react";
-import { Button, Checkbox, ErrorNotice, Loading, Select, TextArea, TextField } from "@/components/form";
+import { Button, Checkbox, ErrorNotice, Select, TextArea, TextField } from "@/components/form";
 import { TextLink } from "@/components/section";
 import { SLOT_NAMES, SLOTS } from "@/features/booking/api";
 import { request } from "@/lib/browser-api";
@@ -14,6 +14,9 @@ import { adminMenu, menuList, requestChange, useChange, type AdminMenu } from ".
 import { useGroups } from "./categories-page";
 import { DishPicker } from "./dish-picker";
 import { PhotoField } from "./photo-field";
+import { LoadState } from "@/components/loading";
+import { SimpleRowsSkeleton } from "@/components/skeletons";
+import { EditorSkeleton } from "./skeletons";
 
 export function MenusPage() {
   const query = useQuery({ queryKey: ["admin", "menus"], queryFn: () => request(menuList, "GET", "/admin/menus"), refetchOnMount: "always" });
@@ -23,8 +26,9 @@ export function MenusPage() {
         <p>Catering menus with their dishes, prices and what customers may change. Changes show on the website at once; bookings already made keep their price.</p>
       </AdminTitle>
       <NewMenu />
-      {query.isPending && <Loading />}
-      <ErrorNotice error={query.error} />
+      <LoadState query={query} label="menus">
+        <SimpleRowsSkeleton />
+      </LoadState>
       <ul className="divide-y divide-line">
         {query.data?.map((menu) => (
           <li key={menu.slug} className="py-4">
@@ -83,8 +87,16 @@ export function MenuPage({ params }: { params: Promise<{ slug: string }> }) {
   const queryKey = ["admin", "menu", slug];
   const query = useQuery({ queryKey, queryFn: () => request(adminMenu, "GET", `/admin/menus/${encodeURIComponent(slug)}`) });
   const change = useChange(adminMenu, queryKey);
-  if (query.isPending) return <Loading />;
-  if (!query.data) return <ErrorNotice error={query.error} />;
+  if (!query.data) {
+    return (
+      <div className="max-w-3xl">
+        <TextLink href="/admin/menus">All menus</TextLink>
+        <LoadState query={query} label="menu details">
+          <EditorSkeleton />
+        </LoadState>
+      </div>
+    );
+  }
   const menu = query.data;
   const path = `/admin/menus/${encodeURIComponent(slug)}` as const;
   const remove = (what: "swaps" | "addons", id: string) => change.mutate({ method: "DELETE", path: `${path}/${what}/${id}` });

@@ -11,5 +11,5 @@ export function useSharedQuery<T, K extends QueryKey>(options: UseQueryOptions<T
   const query = useQuery(options);
   const isAwake = useSyncExternalStore(never, () => true, () => false);
   if (isAwake) return query;
-  return { ...query, data: undefined, error: null, status: "pending", isPending: true, isSuccess: false, isError: false } as Exclude<UseQueryResult<T>, DefinedUseQueryResult<T>>;
+  return { ...query, data: undefined, error: null, status: "pending", fetchStatus: "fetching", isPending: true, isSuccess: false, isError: false } as Exclude<UseQueryResult<T>, DefinedUseQueryResult<T>>;
 }

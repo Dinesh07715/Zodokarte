@@ -2,12 +2,14 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, useId, useState } from "react";
-import { Button, ErrorNotice, inputClass, Loading, TextField } from "@/components/form";
+import { Button, ErrorNotice, inputClass, TextField } from "@/components/form";
 import { request, type RequestError } from "@/lib/browser-api";
 import { AdminTitle, PendingBadge } from "./admin-shell";
 import { settings, useChange } from "./api";
 import { PhotoField } from "./photo-field";
 import { PointPicker } from "./point-picker";
+import { LoadState } from "@/components/loading";
+import { SettingsSkeleton } from "./skeletons";
 
 type Kind = "number" | "text" | "longText" | "window" | "location" | "hours" | "switch" | "logo" | "photo";
 interface Setting {
@@ -116,8 +118,16 @@ const readable = (text: string) => [...LABELS].reduce((result, [key, label]) => 
 
 export function SettingsPage() {
   const query = useQuery({ queryKey: KEY, queryFn: () => request(settings, "GET", "/admin/settings") });
-  if (query.isPending) return <Loading />;
-  if (query.error) return <ErrorNotice error={query.error} />;
+  if (!query.data) {
+    return (
+      <>
+        <AdminTitle title="Settings" />
+        <LoadState query={query} label="settings">
+          <SettingsSkeleton />
+        </LoadState>
+      </>
+    );
+  }
   const { values, ...open } = query.data;
   return (
     <>

@@ -5,8 +5,10 @@ import Link from "next/link";
 import { use } from "react";
 import { z } from "zod";
 import { ButtonLink } from "@/components/button-link";
-import { ErrorNotice, Loading } from "@/components/form";
+import { ErrorNotice } from "@/components/form";
+import { hasFailed, LoadingArea, LoadState } from "@/components/loading";
 import { PageHeader, TextLink } from "@/components/section";
+import { OwnBookingSkeleton, OwnListSkeleton } from "@/components/site-skeletons";
 import { AccountNav, CancelButton, CustomerOnly, OtherNumberHint } from "@/features/auth/customer-only";
 import { SignOutButton } from "@/features/auth/login-page";
 import { ContactButtons } from "@/features/contact/contact-buttons";
@@ -20,21 +22,32 @@ import { MenuRequestDetails } from "./menu-request";
 import { BookingPayment } from "./booking-payment";
 
 export const MyBookings = () => (
-  <CustomerOnly path="/my-bookings">
-    <PageHeader title="My bookings">
-      <AccountNav current="/my-bookings" />
-    </PageHeader>
-    <div className="container-page space-y-8 pb-20">
-      <BookingList />
-      <SignOutButton to="/" />
-    </div>
+  <CustomerOnly
+    path="/my-bookings"
+    loading={<LoadingArea label="your bookings"><OwnListSkeleton /></LoadingArea>}
+    frame={(content) => (
+      <>
+        <PageHeader title="My bookings">
+          <AccountNav current="/my-bookings" />
+        </PageHeader>
+        <div className="container-page space-y-8 pb-20">{content}</div>
+      </>
+    )}
+  >
+    <BookingList />
+    <SignOutButton to="/" />
   </CustomerOnly>
 );
 
 function BookingList() {
   const query = useQuery({ queryKey: ["bookings"], queryFn: () => request(z.array(bookingSummary), "GET", "/bookings") });
-  if (query.isPending) return <Loading />;
-  if (query.error) return <ErrorNotice error={query.error} />;
+  if (!query.data) {
+    return (
+      <LoadState query={query} label="your bookings">
+        <OwnListSkeleton />
+      </LoadState>
+    );
+  }
   if (query.data.length === 0) {
     return (
       <div>
@@ -81,10 +94,22 @@ const MENU_REQUESTS: Record<NonNullable<Booking["menuRequest"]>["state"], { titl
   REJECTED: { title: "We could not make your menu changes", text: "Your booking has the original package, at its original price." },
 };
 
+/** Also shown while the number in the address is not known yet. */
+export const MyBookingLoading = () => (
+  <>
+    <PageHeader title="Your booking" />
+    <div className="container-page pb-20">
+      <LoadingArea label="your booking">
+        <OwnBookingSkeleton />
+      </LoadingArea>
+    </div>
+  </>
+);
+
 export function MyBooking({ params }: { params: Promise<{ number: string }> }) {
   const { number } = use(params);
   return (
-    <CustomerOnly path={`/my-bookings/${number}`}>
+    <CustomerOnly path={`/my-bookings/${number}`} loading={<MyBookingLoading />}>
       <BookingView number={number} />
     </CustomerOnly>
   );
@@ -104,12 +129,12 @@ function BookingView({ number }: { number: string }) {
     onError: () => void queryClient.invalidateQueries({ queryKey }),
   });
 
-  if (query.isPending) return <div className="container-page py-16"><Loading /></div>;
+  if (query.isPending && !hasFailed(query)) return <MyBookingLoading />;
   if (!query.data) {
     return (
       <div className="container-page space-y-6 py-16">
         <h1 className="text-4xl text-green">Booking {number}</h1>
-        <ErrorNotice error={query.error} />
+        <LoadState query={query} label="your booking" />
         {query.error instanceof RequestError && query.error.status === 404 && <OtherNumberHint />}
         <TextLink href="/my-bookings">All my bookings</TextLink>
       </div>

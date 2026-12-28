@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { use, useState } from "react";
-import { Button, ErrorNotice, Loading } from "@/components/form";
+import { Button, ErrorNotice } from "@/components/form";
 import { TextLink } from "@/components/section";
 import { DetailBlock } from "@/components/details";
 import { useSession } from "@/features/auth/api";
@@ -14,6 +14,8 @@ import { dateTime, longDate, phoneNumber, rupees } from "@/lib/format";
 import { AdminTitle } from "./admin-shell";
 import { adminCustomer, customerList, useChange } from "./api";
 import { ContactCustomer, ListFilter, Pager, toQuery } from "./list-parts";
+import { LoadState } from "@/components/loading";
+import { CustomerSkeleton, RowsSkeleton } from "./skeletons";
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
@@ -26,8 +28,9 @@ export function CustomersPage() {
         <p>Everyone who has signed in with a mobile number, newest first.</p>
       </AdminTitle>
       <ListFilter filter={filter} statuses={{ ACTIVE: "Active", SUSPENDED: "Suspended" }} searchLabel="Name, phone or email" onChange={setFilter} />
-      {query.isPending && <Loading />}
-      <ErrorNotice error={query.error} />
+      <LoadState query={query} label="customers">
+        <RowsSkeleton />
+      </LoadState>
       {query.data?.customers.length === 0 && <p className="text-lg">No customers match.</p>}
       <ul className="divide-y divide-line">
         {query.data?.customers.map((c) => (
@@ -60,8 +63,16 @@ export function CustomerPage({ params }: { params: Promise<{ id: string }> }) {
   const queryKey = ["admin", "customer", id];
   const query = useQuery({ queryKey, queryFn: () => request(adminCustomer, "GET", path) });
   const change = useChange(adminCustomer, queryKey);
-  if (query.isPending) return <Loading />;
-  if (!query.data) return <ErrorNotice error={query.error} />;
+  if (!query.data) {
+    return (
+      <>
+        <TextLink href="/admin/customers">All customers</TextLink>
+        <LoadState query={query} label="customer details">
+          <CustomerSkeleton />
+        </LoadState>
+      </>
+    );
+  }
   const c = query.data;
   const isSuspended = c.status === "SUSPENDED";
   return (

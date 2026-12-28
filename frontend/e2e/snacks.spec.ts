@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
-import { fillCheckout, signInToOrder } from "./forms";
+import { fillCheckout, signInToOrder, isLoaded } from "./forms";
 import { canSignIn, newPhone, staffSignIn } from "./sign-in";
 
 /** The whole snack ordering workflow in a real browser. Needs the same as booking.spec.ts. */
@@ -244,7 +244,7 @@ test("the owner adds a product, prices it, stocks it and publishes it", async ({
   await page.goto("/admin/products");
   await staffSignIn(page);
   await page.getByLabel("New product").fill(name);
-  await expect(page.getByText("Loading…")).toHaveCount(0);
+  await isLoaded(page);
   await expectAccessible(page);
   await page.getByRole("button", { name: "Add as draft" }).click();
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
@@ -329,6 +329,7 @@ test("the owner sets the delivery charges of catering and of snacks apart", asyn
   await expect.poll(() => puts).toEqual([["snacks", changed]]);
   await expectFields("snacks", changed);
   await expectFields("catering", { ...TARIFFS.catering, minCharge: "125" });
+  await page.unrouteAll({ behavior: "wait" });
 });
 
 test("delivery settings tell what is charged until the owner decides, and wait for a server from before", async ({ page }) => {
@@ -371,6 +372,6 @@ test("the owner enters road distances, and sees what ordering needs", async ({ p
   await page.getByRole("button", { name: "Save Kitchen location" }).click();
   await expect(page.getByText("Not saved.")).toHaveCount(2);
   await page.goto("/admin/orders");
-  await expect(page.getByText("Loading…")).toHaveCount(0);
+  await isLoaded(page);
   await expectAccessible(page);
 });

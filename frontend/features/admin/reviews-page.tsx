@@ -2,10 +2,12 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Button, Checkbox, ErrorNotice, Loading, Select, TextArea, TextField } from "@/components/form";
+import { Button, Checkbox, ErrorNotice, Select, TextArea, TextField } from "@/components/form";
 import { request } from "@/lib/browser-api";
 import { AdminTitle } from "./admin-shell";
 import { adminReviews, useChange } from "./api";
+import { LoadState } from "@/components/loading";
+import { SimpleRowsSkeleton } from "@/components/skeletons";
 
 const KEY = ["admin", "reviews"];
 
@@ -18,8 +20,10 @@ export function ReviewsPage() {
         <p>Words your customers really said to you, for the home page. It shows the newest six. Without any, that part of the page is left out.</p>
       </AdminTitle>
       <NewReview />
-      {query.isPending && <Loading />}
-      <ErrorNotice error={query.error ?? change.error} />
+      <LoadState query={query} label="reviews">
+        <SimpleRowsSkeleton count={3} />
+      </LoadState>
+      <ErrorNotice error={change.error} />
       {query.data?.length === 0 && <p className="text-lg">None yet.</p>}
       <ul className="divide-y divide-line">
         {query.data?.map(({ id, ...review }) => (

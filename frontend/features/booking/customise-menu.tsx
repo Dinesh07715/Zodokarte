@@ -4,7 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ButtonLink } from "@/components/button-link";
-import { Button, ErrorNotice, Loading, TextArea } from "@/components/form";
+import { Button, TextArea } from "@/components/form";
+import { LoadState } from "@/components/loading";
+import { CustomiseSkeleton } from "@/components/site-skeletons";
 import { request } from "@/lib/browser-api";
 import { rupees } from "@/lib/format";
 import { bookingWindow } from "./api";
@@ -22,11 +24,17 @@ interface CustomisableMenu {
 /** Wishes for a menu, before the booking they are sent with. */
 export function CustomiseMenu({ menu }: { menu: CustomisableMenu }) {
   const router = useRouter();
-  const { data, isPending, error } = useQuery({ queryKey: ["booking-window"], queryFn: () => request(bookingWindow, "GET", "/bookings/window") });
+  const query = useQuery({ queryKey: ["booking-window"], queryFn: () => request(bookingWindow, "GET", "/bookings/window") });
   const wishes = useMenuWishes(menu.slug);
   const [isAsked, setIsAsked] = useState(false);
-  if (isPending) return <Loading />;
-  if (error) return <ErrorNotice error={error} />;
+  const { data } = query;
+  if (!data) {
+    return (
+      <LoadState query={query} label="your menu">
+        <CustomiseSkeleton />
+      </LoadState>
+    );
+  }
   const book = `/catering/book?menu=${menu.slug}`;
   if (!data.isOpen || !data.takesMenuRequests) {
     return (

@@ -3,13 +3,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { z } from "zod";
-import { Button, Checkbox, ErrorNotice, Loading, Select, TextField } from "@/components/form";
+import { Button, Checkbox, ErrorNotice, Select, TextField } from "@/components/form";
 import { request } from "@/lib/browser-api";
 import { kitchenDay, longDate, shortDate } from "@/lib/format";
 import { AdminTitle } from "./admin-shell";
 import { dailyMenus, requestChange, type DailyMenu } from "./api";
 import { DishPicker } from "./dish-picker";
 import { useDishes } from "./dishes-page";
+import { LoadState } from "@/components/loading";
+import { DailyMenuSkeleton, DishesSkeleton } from "./skeletons";
 
 const DAYS_BACK = 7;
 const DAYS_AHEAD = 21;
@@ -19,8 +21,16 @@ export function DailyMenuPage() {
   // Days gone by are loaded too, so that their menus can be used again.
   const query = useQuery({ queryKey: KEY, queryFn: () => request(dailyMenus, "GET", `/admin/daily-menus?from=${kitchenDay(-DAYS_BACK)}&days=${DAYS_BACK + DAYS_AHEAD}`) });
   const [chosen, setChosen] = useState<string | null>(null);
-  if (query.isPending) return <Loading />;
-  if (!query.data) return <ErrorNotice error={query.error} />;
+  if (!query.data) {
+    return (
+      <>
+        <AdminTitle title="Daily menu" />
+        <LoadState query={query} label="the daily menu">
+          <DailyMenuSkeleton />
+        </LoadState>
+      </>
+    );
+  }
   const { today, menus } = query.data;
   const day = chosen ?? today;
   const menu = menus.find((m) => m.date === day);
@@ -62,8 +72,13 @@ function DayEditor({ date, menu, others }: { date: string; menu?: DailyMenu; oth
   const isBusy = save.isPending || remove.isPending;
   const isChanged = JSON.stringify(draft) !== JSON.stringify(toDraft(menu));
 
-  if (dishes.isPending) return <Loading />;
-  if (!dishes.data) return <ErrorNotice error={dishes.error} />;
+  if (!dishes.data) {
+    return (
+      <LoadState query={dishes} label="dishes">
+        <DishesSkeleton />
+      </LoadState>
+    );
+  }
   const choosable = dishes.data.filter((dish) => dish.isActive);
   const nameOf = new Map(dishes.data.map((dish) => [dish.id, dish.name]));
   // Dishes hidden since then cannot be served again.

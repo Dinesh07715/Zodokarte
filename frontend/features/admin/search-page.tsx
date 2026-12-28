@@ -4,9 +4,10 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { z } from "zod";
-import { ErrorNotice, Loading } from "@/components/form";
 import { request } from "@/lib/browser-api";
 import { AdminTitle } from "./admin-shell";
+import { LoadState } from "@/components/loading";
+import { SimpleRowsSkeleton } from "@/components/skeletons";
 
 const KINDS = { BOOKING: { name: "Bookings", path: "bookings" }, ORDER: { name: "Snack orders", path: "orders" }, CUSTOMER: { name: "Customers", path: "customers" } } as const;
 const hits = z.array(z.object({ kind: z.enum(["BOOKING", "ORDER", "CUSTOMER"]), id: z.string(), title: z.string(), detail: z.string() }));
@@ -17,8 +18,9 @@ export function SearchPage() {
   return (
     <>
       <AdminTitle title={text ? `Results for “${text}”` : "Search"}>{!text && <p>Use the search at the top of the page.</p>}</AdminTitle>
-      {query.isLoading && <Loading />}
-      <ErrorNotice error={query.error} />
+      <LoadState query={query} label="results">
+        <SimpleRowsSkeleton />
+      </LoadState>
       {query.data?.length === 0 && <p className="text-lg">Nothing found. Try the phone number, or part of the name.</p>}
       {[...Map.groupBy(query.data ?? [], (hit) => hit.kind)].map(([kind, found]) => (
         <section key={kind} className="mb-10">

@@ -7,8 +7,11 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { ButtonLink } from "@/components/button-link";
-import { Button, Checkbox, ErrorNotice, Loading, TextArea, TextField } from "@/components/form";
+import { Button, Checkbox, ErrorNotice, TextArea, TextField } from "@/components/form";
+import { hasFailed, LoadingArea, LoadState } from "@/components/loading";
 import { TextLink } from "@/components/section";
+import { CheckoutSkeleton } from "@/components/site-skeletons";
+import { FieldsSkeleton } from "@/components/skeletons";
 import { Steps } from "@/components/steps";
 import { useAddressChoice } from "@/features/account/address-choice";
 import { addressFields, localPhone, useAddresses, type Address } from "@/features/account/api";
@@ -35,8 +38,13 @@ export function Checkout({ policy }: { policy: string | null }) {
   // Whoever begins as a visitor keeps the same form while signing in; nobody else waits for nothing.
   const [isBegun, setIsBegun] = useState(false);
   if (session.data && !user && !isBegun) setIsBegun(true);
-  if (cart.isPending || session.isPending) return <Loading />;
-  if (!cart.data || !session.data) return <ErrorNotice error={cart.error ?? session.error} />;
+  if (!cart.data || !session.data) {
+    return (
+      <LoadState query={[cart, session].find(hasFailed) ?? (cart.data ? session : cart)} label="the checkout">
+        <CheckoutSkeleton />
+      </LoadState>
+    );
+  }
   if (cart.data.items.length === 0 || policy === null) {
     return (
       <div>
@@ -52,8 +60,10 @@ export function Checkout({ policy }: { policy: string | null }) {
       </div>
       {user && !customer ? (
         <p className="text-lg">You are signed in as staff. Sign in as a customer to order.</p>
-      ) : customer && addresses.isPending && !isBegun ? (
-        <Loading />
+      ) : customer && addresses.isPending && !hasFailed(addresses) && !isBegun ? (
+        <LoadingArea label="your saved addresses">
+          <FieldsSkeleton count={6} />
+        </LoadingArea>
       ) : (
         <CheckoutForm cart={cart.data} user={customer} policy={policy} addresses={addresses.data ?? []} />
       )}

@@ -1,5 +1,8 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { LoadingArea } from "@/components/loading";
+import { RefreshButton } from "@/components/refresh-button";
+import { DayMenuSkeleton } from "@/components/site-skeletons";
 import { longDate } from "@/lib/format";
 import { byCourse, getTodaysMenu } from "./api";
 
@@ -7,7 +10,7 @@ import { byCourse, getTodaysMenu } from "./api";
 export function TodaysMenu() {
   return (
     <div className="min-h-32 rounded-lg border border-line bg-white p-6 sm:p-8">
-      <Suspense fallback={<p>Loading today&apos;s menu…</p>}>
+      <Suspense fallback={<LoadingArea label="today's menu"><DayMenuSkeleton /></LoadingArea>}>
         <Dishes />
       </Suspense>
     </div>
@@ -20,7 +23,14 @@ async function Dishes() {
     console.error("Could not load today's menu", error);
     return null;
   });
-  if (!today) return <p className="text-lg">Today&apos;s menu could not be loaded. Please try again in a few minutes.</p>;
+  if (!today) {
+    return (
+      <div role="alert" className="space-y-4">
+        <p className="text-lg">Today&apos;s menu could not be loaded. Please try again.</p>
+        <RefreshButton />
+      </div>
+    );
+  }
 
   const { date, isPublished, note, dishes } = today;
   return (

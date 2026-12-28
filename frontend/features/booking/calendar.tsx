@@ -3,7 +3,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
-import { ErrorNotice, Loading } from "@/components/form";
+import { LoadState } from "@/components/loading";
+import { MonthSkeleton } from "@/components/site-skeletons";
 import { request } from "@/lib/browser-api";
 import { longDate, monthName, shiftMonth as shift } from "@/lib/format";
 import { availability, type Slot, type SlotStatus } from "./api";
@@ -43,8 +44,9 @@ export function Calendar({ today, guests, slot, value, onChange }: { today: stri
           <ChevronRight aria-hidden />
         </button>
       </div>
-      {query.isPending && <Loading>Checking dates…</Loading>}
-      <ErrorNotice error={query.error} />
+      <LoadState query={query} label="the free dates">
+        <MonthSkeleton />
+      </LoadState>
       {query.data && (
         <>
           <div aria-hidden className="grid grid-cols-7 text-center text-sm text-muted">

@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Loading } from "@/components/form";
+import { Button } from "@/components/form";
+import { LoadState } from "@/components/loading";
 import { TextLink } from "@/components/section";
+import { SignInSkeleton } from "@/components/site-skeletons";
 import { useSignInMethods } from "./api";
 import { GoogleLink } from "./google-link";
 import { OtpForm } from "./otp-form";
@@ -21,9 +23,16 @@ interface CustomerSignInProps {
 
 /** The ways to sign in: Google, or a mobile number, which has its own screens. Each opens the customer's account, or makes one the first time. */
 export function CustomerSignIn({ next, onSignedIn, initialPhone, inSteps }: CustomerSignInProps) {
-  const { data: methods } = useSignInMethods();
+  const query = useSignInMethods();
+  const methods = query.data;
   const [withMobile, setWithMobile] = useState(false);
-  if (!methods) return <Loading />;
+  if (!methods) {
+    return (
+      <LoadState query={query} label="the ways to sign in">
+        <SignInSkeleton />
+      </LoadState>
+    );
+  }
   const canSend = methods.sms || methods.whatsapp;
   const offersMobile = canSend || (inSteps && methods.google);
   if (inSteps && withMobile && offersMobile) return <OtpForm onSignedIn={onSignedIn} initialPhone={initialPhone} onBack={() => setWithMobile(false)} />;

@@ -6,8 +6,10 @@ import { Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
-import { Button, Checkbox, ErrorNotice, Loading, Select, TextArea, TextField } from "@/components/form";
+import { Button, Checkbox, ErrorNotice, Select, TextArea, TextField } from "@/components/form";
+import { hasFailed, LoadingArea } from "@/components/loading";
 import { TextLink } from "@/components/section";
+import { EventFormSkeleton } from "@/components/site-skeletons";
 import { useAddressChoice } from "@/features/account/address-choice";
 import { addressFields, localPhone, useAddresses, type Address } from "@/features/account/api";
 import { useSession } from "@/features/auth/api";
@@ -96,7 +98,15 @@ export function EventForm(props: EventFormProps) {
   const user = session.data?.user?.role === "CUSTOMER" ? session.data.user : null;
   const addresses = useAddresses(!!user);
   // Visitors who are not signed in type everything, as does anyone whose addresses cannot be read.
-  return session.isPending || (user && addresses.isPending) ? <Loading /> : <Fields {...props} user={user} addresses={addresses.data ?? []} />;
+  const isWaiting = [session, ...(user ? [addresses] : [])].some((query) => query.isPending && !hasFailed(query));
+  if (isWaiting) {
+    return (
+      <LoadingArea label="the booking form">
+        <EventFormSkeleton />
+      </LoadingArea>
+    );
+  }
+  return <Fields {...props} user={user} addresses={addresses.data ?? []} />;
 }
 
 function Fields({ rules, deliverySlots, takesOnionPreference, menu, today, event, onAvailable, user, addresses }: EventFormProps & { user: { name: string | null; phone: string | null; email: string | null } | null; addresses: Address[] }) {

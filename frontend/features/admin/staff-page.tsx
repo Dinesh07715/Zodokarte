@@ -2,12 +2,14 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Button, ErrorNotice, Loading, Select, TextField } from "@/components/form";
+import { Button, ErrorNotice, Select, TextField } from "@/components/form";
 import { useSession } from "@/features/auth/api";
 import { request, send } from "@/lib/browser-api";
 import { dateTime } from "@/lib/format";
 import { AdminTitle, ROLE_NAMES } from "./admin-shell";
 import { STAFF_ROLES, staffList, useChange, type StaffMember } from "./api";
+import { LoadState } from "@/components/loading";
+import { SimpleRowsSkeleton } from "@/components/skeletons";
 
 const KEY = ["admin", "staff"];
 const MIN_PASSWORD = 12;
@@ -29,8 +31,9 @@ export function StaffPage() {
         <dt className="font-semibold">Super admin</dt>
         <dd>All of that, and this page.</dd>
       </dl>
-      {query.isPending && <Loading />}
-      <ErrorNotice error={query.error} />
+      <LoadState query={query} label="staff">
+        <SimpleRowsSkeleton />
+      </LoadState>
       <ul className="divide-y divide-line">{query.data?.map((person) => <Person key={`${person.id} ${person.role} ${person.status}`} person={person} isMe={person.email === me?.email} />)}</ul>
       <NewPerson />
     </div>

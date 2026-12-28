@@ -7,8 +7,11 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
-import { Button, ErrorNotice, Loading, TextField } from "@/components/form";
+import { Button, ErrorNotice, TextField } from "@/components/form";
+import { LoadingArea, LoadState } from "@/components/loading";
 import { PageHeader } from "@/components/section";
+import { AddressesSkeleton } from "@/components/site-skeletons";
+import { FieldsSkeleton, SimpleRowsSkeleton } from "@/components/skeletons";
 import { googleProblem, useNeedsPhone, useSignInMethods } from "@/features/auth/api";
 import { AccountNav, CustomerOnly } from "@/features/auth/customer-only";
 import { GoogleLink } from "@/features/auth/google-link";
@@ -24,18 +27,30 @@ import { detailsPath } from "@/lib/navigation";
 import { addressFields, addressName, localPhone, payments, profile, useAddressChange, useAddresses, type Address } from "./api";
 
 export const ProfilePage = () => (
-  <CustomerOnly path="/profile">
-    <PageHeader title="Profile">
-      <AccountNav current="/profile" />
-    </PageHeader>
-    <div className="container-page pb-20">
-      <div className="max-w-4xl space-y-14">
-        <Profile />
-        <Addresses />
-        <Payments />
-        <SignOutButton to="/" />
-      </div>
-    </div>
+  <CustomerOnly
+    path="/profile"
+    loading={
+      <LoadingArea label="your details">
+        <FieldsSkeleton count={2} />
+        <h2 className="mt-14 mb-5 text-2xl text-green">Saved addresses</h2>
+        <AddressesSkeleton />
+      </LoadingArea>
+    }
+    frame={(content) => (
+      <>
+        <PageHeader title="Profile">
+          <AccountNav current="/profile" />
+        </PageHeader>
+        <div className="container-page pb-20">
+          <div className="max-w-4xl space-y-14">{content}</div>
+        </div>
+      </>
+    )}
+  >
+    <Profile />
+    <Addresses />
+    <Payments />
+    <SignOutButton to="/" />
   </CustomerOnly>
 );
 
@@ -46,7 +61,13 @@ function Profile() {
   return (
     <section>
       <h2 className="mb-5 text-2xl text-green">Your details</h2>
-      {query.isPending ? <Loading /> : query.data ? <ProfileForm saved={query.data} /> : <ErrorNotice error={query.error} />}
+      {query.data ? (
+        <ProfileForm saved={query.data} />
+      ) : (
+        <LoadState query={query} label="your details">
+          <FieldsSkeleton count={2} />
+        </LoadState>
+      )}
       {query.data && needsPhone && (
         <div className="mt-8 space-y-3">
           <p>Add your mobile number to sign in with a code as well, and find the same bookings and orders.</p>
@@ -120,8 +141,10 @@ function Addresses() {
   return (
     <section>
       <h2 className="mb-5 text-2xl text-green">Saved addresses</h2>
-      {query.isPending && <Loading />}
-      <ErrorNotice error={query.error ?? change.error} />
+      <LoadState query={query} label="your saved addresses">
+        <AddressesSkeleton />
+      </LoadState>
+      <ErrorNotice error={change.error} />
       {query.data?.length === 0 && editing !== "new" && <p className="mb-5 text-lg">You have no saved addresses yet.</p>}
       <ul className="mb-6 grid gap-4 md:grid-cols-2">
         {query.data?.map((a) =>
@@ -242,8 +265,9 @@ function Payments() {
   return (
     <section>
       <h2 className="mb-5 text-2xl text-green">Payments</h2>
-      {query.isPending && <Loading />}
-      <ErrorNotice error={query.error} />
+      <LoadState query={query} label="your payments">
+        <SimpleRowsSkeleton count={2} />
+      </LoadState>
       {query.data?.length === 0 && <p className="text-lg">No payments yet.</p>}
       <ul className="divide-y divide-line">
         {query.data?.map((p, i) => (

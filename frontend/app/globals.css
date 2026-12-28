@@ -19,6 +19,24 @@
   --color-catering: #0b6b45;
   --color-snacks: #d9793b;
 
+  /* The light that passes over placeholders while a page loads. */
+  --color-shimmer: color-mix(in oklab, var(--color-green) 14%, var(--color-cream));
+
+  --animate-shimmer: shimmer 1.8s ease-in-out infinite;
+  @keyframes shimmer {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: -100% 0;
+    }
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
+
   --font-display: var(--font-young-serif), Georgia, serif;
   --font-sans: var(--font-hind), system-ui, sans-serif;
 }
@@ -42,4 +60,19 @@
 
 @utility container-page {
   @apply mx-auto w-full max-w-6xl px-5 sm:px-8;
+}
+
+/* A placeholder for text or anything else that is still loading. Still for those who prefer less motion. */
+@utility skeleton {
+  @apply rounded-sm bg-line/60 motion-safe:animate-shimmer;
+  background-image: linear-gradient(100deg, transparent 30%, var(--color-shimmer) 50%, transparent 70%);
+  background-size: 200% 100%;
+}
+
+/* Comes into view after a moment, so that quick answers show nothing in between. */
+@utility appear-late {
+  animation: appear 200ms ease-out var(--appear-delay, 250ms) backwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation-duration: 1ms;
+  }
 }

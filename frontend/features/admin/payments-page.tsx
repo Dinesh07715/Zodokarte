@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { use, useRef, useState } from "react";
 import { z } from "zod";
-import { Button, ErrorNotice, Loading, Select, TextField } from "@/components/form";
+import { Button, ErrorNotice, Select, TextField } from "@/components/form";
 import { TextLink } from "@/components/section";
 import { useSession } from "@/features/auth/api";
 import { PAYMENT_STATUS_NAMES, PAYMENT_STATUSES, PURPOSE_NAMES, PURPOSES } from "@/features/payments/api";
@@ -14,6 +14,9 @@ import { adminPath, isBookingNumber } from "@/lib/navigation";
 import { AdminTitle } from "./admin-shell";
 import { useChange } from "./api";
 import { ListFilter, Pager, toQuery } from "./list-parts";
+import { LoadState } from "@/components/loading";
+import { Lines } from "@/components/skeletons";
+import { RecordSkeleton, RowsSkeleton } from "./skeletons";
 
 const payment = z.object({
   id: z.string(),
@@ -45,8 +48,9 @@ export function PaymentsPage() {
     <>
       <AdminTitle title="Payments" />
       <ListFilter filter={filter} statuses={PAYMENT_STATUS_NAMES} searchLabel="Number, name, phone or payment reference" onChange={setFilter} />
-      {query.isPending && <Loading />}
-      <ErrorNotice error={query.error} />
+      <LoadState query={query} label="payments">
+        <RowsSkeleton />
+      </LoadState>
       {query.data?.payments.length === 0 && <p className="text-lg">No payments match.</p>}
       <PaymentList payments={query.data?.payments ?? []} withContact />
       {query.data && <Pager {...query.data} onChange={(page) => setFilter({ ...filter, page: String(page) })} />}
@@ -94,8 +98,16 @@ export function AdminPaymentPage({ params }: { params: Promise<{ id: string }> }
   const queryKey = ["admin", "payment", id];
   const query = useQuery({ queryKey, queryFn: () => request(payment, "GET", path) });
   const session = useSession();
-  if (query.isPending) return <Loading />;
-  if (!query.data) return <ErrorNotice error={query.error} />;
+  if (!query.data) {
+    return (
+      <>
+        <TextLink href="/admin/payments">All payments</TextLink>
+        <LoadState query={query} label="payment details">
+          <RecordSkeleton />
+        </LoadState>
+      </>
+    );
+  }
   const p = query.data;
   const isPaid = p.status === "SUCCEEDED" || p.status === "PARTIALLY_REFUNDED";
   const isOwner = !!session.data?.user && session.data.user.role !== "STAFF";
@@ -224,7 +236,9 @@ export function PaymentsFor({ reference, balance, queryKey }: { reference: strin
   return (
     <section className="mt-10 max-w-3xl border-t border-line pt-6">
       <h2 className="mb-3 text-2xl text-green">Payments</h2>
-      <ErrorNotice error={query.error} />
+      <LoadState query={query} label="payments">
+        <Lines />
+      </LoadState>
       {query.data?.payments.length === 0 && <p className="text-lg">None yet.</p>}
       <PaymentList payments={query.data?.payments ?? []} />
       {Number(balance) > 0 && (

@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Image from "next/image";
 import { use, useState } from "react";
-import { Button, Checkbox, ErrorNotice, Loading, Select, TextArea, TextField } from "@/components/form";
+import { Button, Checkbox, ErrorNotice, Select, TextArea, TextField } from "@/components/form";
 import { TextLink } from "@/components/section";
 import { useSession } from "@/features/auth/api";
 import { PACKAGING_NAMES, PACKAGINGS } from "@/features/snacks/schemas";
@@ -13,6 +13,8 @@ import { AdminTitle, PendingBadge } from "./admin-shell";
 import { adminProduct, useChange, type AdminProduct } from "./api";
 import { PhotoField } from "./photo-field";
 import { PRODUCT_STATUS_NAMES, useCategories } from "./products-page";
+import { LoadState } from "@/components/loading";
+import { EditorSkeleton } from "./skeletons";
 
 type Change = ReturnType<typeof useChange<typeof adminProduct>>;
 const MISSING = { PACKAGING: "how it is packed, which decides how far it can be sent", PACK: "at least one pack on sale, with its price" };
@@ -24,8 +26,16 @@ export function ProductPage({ params }: { params: Promise<{ id: string }> }) {
   const path = `/admin/products/${encodeURIComponent(id)}` as const;
   const query = useQuery({ queryKey, queryFn: () => request(adminProduct, "GET", path) });
   const change = useChange(adminProduct, queryKey);
-  if (query.isPending) return <Loading />;
-  if (!query.data) return <ErrorNotice error={query.error} />;
+  if (!query.data) {
+    return (
+      <div className="max-w-3xl">
+        <TextLink href="/admin/products">All products</TextLink>
+        <LoadState query={query} label="product details">
+          <EditorSkeleton />
+        </LoadState>
+      </div>
+    );
+  }
   const product = query.data;
   const setStatus = (status: AdminProduct["status"]) => change.mutate({ method: "PATCH", path: `${path}/status`, body: { status } });
   return (
