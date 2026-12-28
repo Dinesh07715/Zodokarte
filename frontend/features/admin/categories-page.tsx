@@ -6,13 +6,14 @@ import { Button, Checkbox, ErrorNotice, TextField } from "@/components/form";
 import { request } from "@/lib/browser-api";
 import { AdminTitle } from "./admin-shell";
 import { adminCategories, groups, useChange, type AdminCategory, type Group } from "./api";
+import { CategoryPhotos, type Pictures } from "./category-photos";
 import { CATEGORIES_KEY, useCategories } from "./products-page";
 import { LoadState } from "@/components/loading";
 import { SimpleRowsSkeleton } from "@/components/skeletons";
 
 export const useGroups = (path: "courses" | "menu-categories") => useQuery({ queryKey: ["admin", path], queryFn: () => request(groups, "GET", `/admin/${path}`) });
 
-export function CategoriesPage() {
+export function CategoriesPage({ pictures }: { pictures: Pictures }) {
   return (
     <div className="max-w-4xl space-y-14">
       <AdminTitle title="Categories">
@@ -21,6 +22,7 @@ export function CategoriesPage() {
       <Groups path="courses" title="Courses" noun="dish" plural="dishes" help="Such as rice, dal or sweets, in the order they are served." />
       <Groups path="menu-categories" title="Menu categories" noun="menu" plural="menus" help="Optional. Shown with each menu, such as the occasion it is for." />
       <SnackCategories />
+      <CategoryPhotos {...pictures} />
     </div>
   );
 }

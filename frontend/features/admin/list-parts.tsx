@@ -1,6 +1,7 @@
 "use client";
 
-import { Mail, MessageCircle, Phone } from "lucide-react";
+import { Mail, Phone } from "lucide-react";
+import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import { useState, type ReactNode } from "react";
 import { ButtonLink } from "@/components/button-link";
 import { Button, ErrorNotice, Select, TextArea, TextField } from "@/components/form";
@@ -128,7 +129,7 @@ export const ContactCustomer = ({ name, phone, email, about }: { name: string | 
       <Phone aria-hidden size={20} /> Call
     </ButtonLink>
     <ButtonLink href={whatsappLink(phone, `Hello${name ? ` ${name}` : ""}${about ? `, about ${about}` : ""}: `)} variant="secondary">
-      <MessageCircle aria-hidden size={20} /> WhatsApp
+      <WhatsAppIcon /> WhatsApp
     </ButtonLink>
     {email && (
       <ButtonLink href={`mailto:${email}`} variant="secondary">

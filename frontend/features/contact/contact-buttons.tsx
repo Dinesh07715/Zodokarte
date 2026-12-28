@@ -1,9 +1,10 @@
 "use client";
 
-import { Headset, MessageCircle, Phone, PhoneIncoming, X } from "lucide-react";
+import { Headset, Phone, PhoneIncoming, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ButtonLink } from "@/components/button-link";
 import { Button } from "@/components/form";
+import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import { whatsappLink } from "@/lib/format";
 import { greeting, type Topic } from "./api";
 import { useContact } from "./contact-provider";
@@ -15,7 +16,7 @@ export function ContactButtons({ reason, reference }: Topic) {
     <div className="flex flex-wrap gap-3">
       {whatsapp && (
         <ButtonLink href={whatsappLink(whatsapp, greeting({ reason, reference }))}>
-          <MessageCircle aria-hidden size={20} /> Chat on WhatsApp
+          <WhatsAppIcon /> Chat on WhatsApp
         </ButtonLink>
       )}
       {phone && (
@@ -42,7 +43,7 @@ export function ContactRows({ onChoose }: { onChoose?: () => void }) {
       {whatsapp && (
         <li>
           <a className={rowClass} href={whatsappLink(whatsapp, greeting({ reason: "OTHER" }))} target="_blank" rel="noopener" onClick={onChoose}>
-            <MessageCircle aria-hidden size={20} /> WhatsApp
+            <WhatsAppIcon /> WhatsApp
           </a>
         </li>
       )}

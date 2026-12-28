@@ -50,6 +50,8 @@ export const SETTINGS = {
   'business.logoUrl': define(true, photo.nullable(), null),
   /** Homepage photograph. Until set, the site draws the featured menu on a banana leaf. */
   'business.heroImage': define(true, z.object({ url: photo, alt: text }).nullable(), null),
+  /** Photographs for the category pictures on the website, by category. The website draws or picks one for the rest. */
+  'website.categoryPhotos': define(true, z.record(z.string().min(1).max(200), photo).refine((all) => Object.keys(all).length <= 200, 'too many photographs'), {}),
   'business.phone': define(true, typedNumber.pipe(z.string().regex(/^\+?\d{5,15}$/, 'Enter a phone number such as +91 98765 43210')).nullable(), null),
   'business.whatsapp': define(true, typedNumber.pipe(z.string().regex(/^\+[1-9]\d{7,14}$/, 'Enter the number with its country code, such as +91 98765 43210')).nullable(), null),
   /** When someone answers the phone, Monday first. A day without hours is closed. null: not decided, so the site says nothing. */

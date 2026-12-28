@@ -14,6 +14,7 @@ const publicSettings = z
     "business.tagline": z.string(),
     "business.logoUrl": z.string().nullable(),
     "business.heroImage": imageSchema.nullable(),
+    "website.categoryPhotos": z.record(z.string(), z.url()).default({}),
     "business.phone": z.string().nullable(),
     "business.whatsapp": z.string().nullable(),
     "business.hours": hours.nullable(),
@@ -38,6 +39,8 @@ const publicSettings = z
     tagline: s["business.tagline"],
     logoUrl: s["business.logoUrl"],
     heroImage: s["business.heroImage"],
+    /** By `CategoryTile.key`. */
+    categoryPhotos: s["website.categoryPhotos"],
     phone: s["business.phone"],
     whatsapp: s["business.whatsapp"],
     hours: s["business.hours"],
