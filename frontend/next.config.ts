@@ -39,6 +39,14 @@ const nextConfig: NextConfig = {
   },
   // With the account named, nobody else can have their photographs resized at our expense.
   images: { remotePatterns: [new URL(`https://res.cloudinary.com/${env.CLOUDINARY_CLOUD_NAME ?? "*"}/**`)] },
+  // Pages such as catering/[slug] get files without brackets in their names: browsers got 404 for those on Hostinger.
+  webpack(config, { dev, isServer }) {
+    if (!dev && !isServer) {
+      const { filename } = config.output;
+      config.output.filename = (file: { chunk?: { name?: string } }) => filename.replace("[name]", file.chunk?.name?.replace(/[[\]]/g, "_") ?? "[name]");
+    }
+    return config;
+  },
   // Browsers reach the API through this site's own origin, so session cookies are
   // first-party on every deployment, previews included.
   rewrites() {
