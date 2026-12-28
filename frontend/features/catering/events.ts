@@ -77,4 +77,7 @@ export const EVENTS: CateredEvent[] = [
 ];
 
 /** The owner's photograph, or else the example. */
+/** The card for a menu of one's own. The owner's photo for it is kept under this key. */
+export const OWN_MENU_CARD = { key: "make-your-own", name: "Make your own menu" };
+
 export const eventPhoto = ({ slug, photo, alt }: CateredEvent, own: Record<string, string>) => (own[slug] ? { src: own[slug], alt: "" } : { src: photo, alt });

@@ -18,28 +18,24 @@ export interface Picture {
 }
 
 /** The pictures of "Shop by categories". */
-export function CategoryPhotos({ groups }: { groups: { title: string; pictures: Picture[] }[] }) {
+export function CategoryPhotos({ pictures }: { pictures: Picture[] }) {
   const query = useQuery({ queryKey: SETTINGS_KEY, queryFn: () => request(settings, "GET", "/admin/settings") });
   const saved = query.data?.values[PHOTOS] as Record<string, string> | undefined;
   // An older API could not save them.
   if (query.data && !saved) return null;
   return (
     <section>
-      <p className="mb-5 text-lg text-muted">Shown under “Shop by categories”. Without your photo, an event shows an example photo and a dish shows a drawing.</p>
+      <p className="mb-5 text-lg text-muted">Shown under “Shop by categories”. Without your photo, an event shows an example photo and the others a drawing.</p>
       <LoadState query={query} label="category photos">
         <SimpleRowsSkeleton count={3} />
       </LoadState>
-      {saved &&
-        groups.map(({ title, pictures }) => (
-          <div key={title} className="mb-8">
-            <h2 className="mb-4 text-2xl text-green">{title}</h2>
-            <ul className="grid gap-4 sm:grid-cols-2">
-              {pictures.map((picture) => (
-                <PhotoCard key={`${picture.key} ${saved[picture.key]}`} picture={picture} saved={saved} />
-              ))}
-            </ul>
-          </div>
-        ))}
+      {saved && (
+        <ul className="grid gap-4 sm:grid-cols-2">
+          {pictures.map((picture) => (
+            <PhotoCard key={`${picture.key} ${saved[picture.key]}`} picture={picture} saved={saved} />
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

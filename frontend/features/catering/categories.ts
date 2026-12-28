@@ -16,7 +16,10 @@ export interface Category {
 
 const slugOf = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "menus";
 
-export const sameName = (a: string, b: string) => slugOf(a) === slugOf(b);
+const sameName = (a: string, b: string) => slugOf(a) === slugOf(b);
+
+/** Whether it is a kind of event or a menu category of the owner, and not a course. */
+export const isForMenus = ({ dishes }: Category) => dishes.length === 0;
 
 /** Kinds of event, the owner's other menu categories, then the courses. Only those that lead to a menu on sale. */
 export async function getCategories(): Promise<Category[]> {

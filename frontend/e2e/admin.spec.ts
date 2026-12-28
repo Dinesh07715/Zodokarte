@@ -173,7 +173,7 @@ test("the owner's photo replaces the drawing of a category, and goes again", asy
   await page.route("https://api.cloudinary.com/**", (route) => route.fulfill({ json: { secure_url: url }, headers: { "Access-Control-Allow-Origin": "*" } }));
   await page.route("**/_next/image?*", (route) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }));
   await openAdmin(page, "/admin/categories/photos");
-  for (const [name, link] of [["Weddings", "See menus for weddings"], ["Chutneys", "Chutneys"]] as const) {
+  for (const [name, link] of [["Weddings", "See menus for weddings"], ["Make your own menu", "Choose your dishes"]] as const) {
     const card = page.getByRole("form", { name: `Photo for ${name}` });
     await card.getByLabel("Choose a photograph").setInputFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer: Buffer.from("photo bytes") });
     await expect(card.getByAltText("The chosen photograph")).toBeVisible();

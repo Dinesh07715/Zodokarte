@@ -40,13 +40,13 @@ export function CategoriesPage() {
         <TextLink href="/admin/categories/photos">Change their photos</TextLink>
       </AdminTitle>
       <CategoryList path="menu-categories" query={menus} rows={menuRows} title="Menu categories" one="menu category" noun={["menu", "menus"]} help="Such as Weddings or Office lunches. You choose one when you add a menu." />
-      <CategoryList path="courses" query={courses} rows={courseRows} title="Dish categories" one="dish category" noun={["dish", "dishes"]} help="Such as Rice, Dal or Sweets, in the order they are served. A menu appears under each dish it has." />
+      <CategoryList path="courses" query={courses} rows={courseRows} title="Dish categories" one="dish category" noun={["dish", "dishes"]} help="Such as Rice, Dal or Sweets, in the order they are served. Your dishes are sorted by these." />
       <TextLink href="/admin/dishes">Add or change a dish</TextLink>
     </div>
   );
 }
 
-export function SnackCategoriesPage({ pictures }: { pictures: Picture[] }) {
+export function SnackCategoriesPage() {
   const query = useCategories();
   return (
     <div className="max-w-3xl space-y-14">
@@ -54,24 +54,18 @@ export function SnackCategoriesPage({ pictures }: { pictures: Picture[] }) {
         <p>You choose one when you add a product. Hiding a category also hides its products.</p>
       </AdminTitle>
       <CategoryList path="product-categories" query={query} rows={query.data?.map(({ productCount, ...row }) => ({ ...row, count: productCount }))} title="Your categories" one="category" noun={["product", "products"]} />
-      {pictures.length > 0 && <CategoryPhotos groups={[{ title: "Snacks", pictures }]} />}
     </div>
   );
 }
 
-export function CategoryPhotosPage({ events, dishes }: { events: Picture[]; dishes: Picture[] }) {
+export function CategoryPhotosPage({ pictures }: { pictures: Picture[] }) {
   return (
     <div className="max-w-4xl">
       <TextLink href="/admin/categories">Categories</TextLink>
       <AdminTitle title="Category photos">
         <p>The pictures of the categories on your home page.</p>
       </AdminTitle>
-      <CategoryPhotos
-        groups={[
-          { title: "Events", pictures: events },
-          { title: "Dishes", pictures: dishes },
-        ]}
-      />
+      <CategoryPhotos pictures={pictures} />
     </div>
   );
 }

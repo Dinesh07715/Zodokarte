@@ -284,8 +284,6 @@ test("the owner adds a product under a kind of dish, and customers find it there
     await expect(visitor.getByRole("link", { name })).toBeVisible({ timeout: 1000 });
   }).toPass();
   await expectAccessible(visitor);
-  // One round picture for the category, not one for the dishes and one for the packs.
-  await expect(visitor.getByRole("navigation", { name: "Categories" }).getByRole("link", { name: kind, exact: true })).toHaveCount(1);
   await visitor.close();
 
   await page.goto("/admin/products");
