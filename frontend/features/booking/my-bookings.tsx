@@ -15,6 +15,7 @@ import { request, RequestError } from "@/lib/browser-api";
 import { longDate, rupees } from "@/lib/format";
 import { booking, bookingSummary, deliveredText, type Booking, SLOT_NAMES, STATUS_NAMES, type BookingStatus } from "./api";
 import { BookingDetails } from "./booking-details";
+import { FoodInstructions } from "./food-instructions";
 import { MenuRequestDetails } from "./menu-request";
 import { BookingPayment } from "./booking-payment";
 
@@ -125,6 +126,7 @@ function BookingView({ number }: { number: string }) {
         </p>
       </PageHeader>
       <div className="container-page space-y-10 pb-20">
+        <FoodInstructions needs={query.data.needs} audience="customer" />
         {menuRequest && (
           <MenuRequestDetails booking={query.data} title={MENU_REQUESTS[menuRequest.state].title}>
             {query.data.canCancel && <p className="text-lg">{MENU_REQUESTS[menuRequest.state].text}</p>}

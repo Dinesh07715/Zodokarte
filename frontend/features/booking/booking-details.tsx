@@ -6,10 +6,10 @@ import { PriceSummary } from "./price-summary";
 export const venueText = ({ addressLine, landmark, city, state, pincode }: Booking["venue"]) => `${addressLine}${landmark ? `, near ${landmark}` : ""}, ${city}${state ? `, ${state}` : ""} ${pincode}`;
 
 export const needsList = (needs: Booking["needs"]): string[] =>
+  [needs.lessSpice && "Less spice", needs.jainFood && "Jain food", needs.onionPreference && ONION_NAMES[needs.onionPreference], ...otherNeeds(needs)].filter((line): line is string => typeof line === "string");
+/** Those that `FoodInstructions` does not show. */
+const otherNeeds = (needs: Booking["needs"]): string[] =>
   [
-    needs.lessSpice && "Less spice",
-    needs.jainFood && "Jain food",
-    needs.onionPreference && ONION_NAMES[needs.onionPreference],
     needs.hasLiftAccess !== undefined && (needs.hasLiftAccess ? "Lift available" : "No lift"),
     needs.floorNumber && `Floor: ${needs.floorNumber}`,
     needs.parkingInfo && `Parking: ${needs.parkingInfo}`,
@@ -26,7 +26,7 @@ function taxesAndDelivery({ price: { delivery }, deliverySlot }: Booking) {
 
 export function BookingDetails({ booking }: { booking: Booking }) {
   const { contact, venue, needs, schedule, deliverySlot } = booking;
-  const requests = needsList(needs);
+  const requests = otherNeeds(needs);
   return (
     <div className="grid gap-8 lg:grid-cols-2">
       <Block title="Progress">
