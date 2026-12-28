@@ -3,17 +3,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { z } from "zod";
-import { Button, Checkbox, ErrorNotice, Select } from "@/components/form";
+import { Button, ErrorNotice } from "@/components/form";
 import { hasFailed, LoadState } from "@/components/loading";
 import { ReviewSkeleton } from "@/components/site-skeletons";
-import { Amounts, Field } from "@/components/skeletons";
+import { Amounts } from "@/components/skeletons";
 import { Steps } from "@/components/steps";
 import { request, RequestError } from "@/lib/browser-api";
 import { draftStore } from "@/lib/draft";
-import { longDate, rupees } from "@/lib/format";
+import { longDate } from "@/lib/format";
 import type { Image as Photo } from "@/lib/image";
-import { booking, customization, quote, SLOT_NAMES, slotText, type DeliverySlots, type Slot } from "./api";
+import { booking, quote, SLOT_NAMES, slotText, type DeliverySlots, type Slot } from "./api";
 import { EventForm, type CheckedEvent } from "./event-form";
 import { forgetMenuWishes, keepMenuWishes, NO_OWN, OWN_MENU, toMenuRequest, useMenuWishes } from "./menu-wishes";
 import { ChosenMenu, fitsMenu, MenuChoice } from "./menu-step";
@@ -46,8 +45,6 @@ const drafts = draftStore<{
   event: CheckedEvent;
   menuSlug: string | null;
   isPicking: boolean;
-  swaps: Record<string, string>;
-  addonIds: string[];
   attempt: { body: string; key: string };
 }>("booking", 3);
 const NEW_ATTEMPT = { body: "", key: "" };
@@ -57,10 +54,6 @@ const STEPS = ["Event details", "Choose a menu", "Review and confirm"];
 /** Refusals that another date, number of guests or address can solve. */
 const EVENT_PROBLEMS = ["TOO_FEW_GUESTS", "TOO_MANY_GUESTS", "OUTSIDE_SERVICE_AREA", "DISTANCE_UNKNOWN"];
 
-/** Whether any dish can be swapped or added for this many guests. */
-const canChangeDishes = (options: z.output<typeof customization> | undefined, guests: number) =>
-  !!options && [...options.swaps.flatMap((s) => s.options), ...options.addons].some((o) => guests >= o.minGuests);
-
 export function BookingWizard({ menus, rules, deliverySlots, chargesDelivery, takesOnionPreference, takesMenuRequests, takesOwnMenus, today, initialMenu }: { menus: BookableMenu[]; rules: BookingRules; deliverySlots: DeliverySlots; chargesDelivery: boolean; takesOnionPreference: boolean; takesMenuRequests: boolean; takesOwnMenus: boolean; today: string; initialMenu: string | null }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -69,22 +62,13 @@ export function BookingWizard({ menus, rules, deliverySlots, chargesDelivery, ta
     const kept = drafts.read();
     if (!kept || (kept.menuSlug === initialMenu || !isOffered(initialMenu)) && isOffered(kept.menuSlug)) return kept;
     // They have since pressed "Book Now" on another menu, or theirs is no longer offered.
-    return { ...kept, step: Math.min(kept.step, 1), menuSlug: isOffered(initialMenu) ? initialMenu : null, isPicking: !isOffered(initialMenu), swaps: {}, addonIds: [] };
+    return { ...kept, step: Math.min(kept.step, 1), menuSlug: isOffered(initialMenu) ? initialMenu : null, isPicking: !isOffered(initialMenu) };
   });
   const [step, setStep] = useState(draft?.step ?? 0);
   const [event, setEvent] = useState<CheckedEvent | null>(draft?.event ?? null);
   const [menuSlug, setMenuSlug] = useState(draft ? draft.menuSlug : (menus.find((m) => m.slug === initialMenu)?.slug ?? null));
   /** All menus are on offer. Not for those who chose theirs before coming here, until they ask to change it. */
   const [isPicking, setIsPicking] = useState(draft ? draft.isPicking : menuSlug === null);
-  /** Dish name → chosen option id. */
-  const [swaps, setSwaps] = useState<Record<string, string>>(draft?.swaps ?? {});
-  const [addonIds, setAddonIds] = useState<string[]>(draft?.addonIds ?? []);
-
-  const chooseMenu = (slug: string) => {
-    setMenuSlug(slug);
-    setSwaps({});
-    setAddonIds([]);
-  };
   // "Book Now" on another menu, while this page was kept alive behind the one with the menus.
   const [lastMenu, setLastMenu] = useState(initialMenu);
   /** A booking was made here, and the next one has not begun. */
@@ -92,7 +76,7 @@ export function BookingWizard({ menus, rules, deliverySlots, chargesDelivery, ta
   if (initialMenu !== lastMenu) {
     setLastMenu(initialMenu);
     if (isOffered(initialMenu) && initialMenu !== menuSlug) {
-      chooseMenu(initialMenu!);
+      setMenuSlug(initialMenu);
       setIsPicking(false);
       setStep(Math.min(step, 1));
     } else if (!isOffered(initialMenu) && isAfresh) {
@@ -116,19 +100,10 @@ export function BookingWizard({ menus, rules, deliverySlots, chargesDelivery, ta
   const menuFits = !!menu && fitsMenu(menu, guests) && !!meal && menu.meals.includes(meal);
 
   const isOwn = menuSlug === OWN_MENU;
-  const { own = NO_OWN } = useMenuWishes(OWN_MENU);
-
-  const customizing = {
-    queryKey: ["customization", menuSlug],
-    queryFn: () => request(customization, "GET", `/catering/menus/${encodeURIComponent(menuSlug!)}/customization`),
-    staleTime: 60_000,
-  };
-  const options = useQuery({ ...customizing, enabled: !!menuSlug && !isOwn });
-  // Choices made for more guests are dropped when the number falls below what they need.
-  const offered = new Map([...(options.data?.swaps.flatMap((s) => s.options) ?? []), ...(options.data?.addons ?? [])].map((o) => [o.id, o.minGuests]));
-  const canChange = canChangeDishes(options.data, guests);
-  const usable = (ids: string[]) => ids.filter((id) => guests >= (offered.get(id) ?? Infinity)).sort();
-  const choice = { ...(isOwn ? { ownMenu: { dishes: own.dishes.map((dish) => dish.name), others: own.others } } : { menuSlug }), guestCount: guests, swapOptionIds: usable(Object.values(swaps)), addonIds: usable(addonIds) };
+  const wishes = useMenuWishes(OWN_MENU);
+  const own = wishes.own ?? NO_OWN;
+  // Menus are fixed. The API still wants to hear that nothing was swapped or added.
+  const choice = { ...(isOwn ? { ownMenu: { dishes: own.dishes.map((dish) => dish.name), others: own.others } } : { menuSlug }), guestCount: guests, swapOptionIds: [], addonIds: [] };
 
   const venue = event?.payload.venue;
   // The same place as the booking will name, because the API prices the delivery again from that.
@@ -136,23 +111,21 @@ export function BookingWizard({ menus, rules, deliverySlots, chargesDelivery, ta
   const price = useQuery({
     queryKey: ["quote", choice, destination],
     queryFn: () => request(quote, "POST", "/bookings/quote", { ...choice, ...destination }),
-    enabled: menuFits && (isOwn || options.isSuccess),
-    // While dishes are changed, the last price stays until the next one is known. Never beside another address.
+    enabled: menuFits,
+    // While another menu is looked at, the last price stays until the next one is known. Never beside another address.
     placeholderData: (previous, query) => (JSON.stringify(query?.queryKey[2]) === JSON.stringify(destination) ? previous : undefined),
   });
 
-  // A dish that was swapped at a set price is not there to be changed any more.
-  const wishes = useMenuWishes(menuSlug);
-  const swapped = price.data?.lines.map((line) => line.replacedName) ?? [];
-  const menuRequest = takesMenuRequests ? toMenuRequest(wishes, (dish) => !swapped.includes(dish)) : null;
+  /** What they wrote beside the dishes of their own menu. */
+  const menuRequest = isOwn && takesMenuRequests ? toMenuRequest(wishes) : null;
 
   /** The same answers keep the same key, so pressing the button twice cannot book twice. */
   const attempt = useRef(draft?.attempt ?? NEW_ATTEMPT);
   const keepDraft = useCallback(() => {
-    if (event) drafts.save({ step, event, menuSlug, isPicking, swaps, addonIds, attempt: attempt.current });
+    if (event) drafts.save({ step, event, menuSlug, isPicking, attempt: attempt.current });
     else drafts.forget();
     keepMenuWishes();
-  }, [step, event, menuSlug, isPicking, swaps, addonIds]);
+  }, [step, event, menuSlug, isPicking]);
   useEffect(keepDraft, [keepDraft]);
   /** The button only turns busy on the next render, which a double click can beat. */
   const isSending = useRef(false);
@@ -187,8 +160,6 @@ export function BookingWizard({ menus, rules, deliverySlots, chargesDelivery, ta
       isSending.current = false;
       forgetMenuWishes();
       setEvent(null);
-      setSwaps({});
-      setAddonIds([]);
       setStep(0);
       setMenuSlug(initialMenu);
       setIsPicking(initialMenu === null);
@@ -206,16 +177,14 @@ export function BookingWizard({ menus, rules, deliverySlots, chargesDelivery, ta
     setIsPicking(true);
     goTo(1);
   };
-  /** A menu chosen before is not asked for again. Its own step appears only if this many guests can change its dishes. */
-  const afterEvent = async (checked: CheckedEvent) => {
+  /** A menu chosen before is not asked for again. */
+  const afterEvent = (checked: CheckedEvent) => {
     const { guestCount, slot } = checked.payload;
     const isChosen = !isPicking && !!menu && fitsMenu(menu, guestCount) && menu.meals.includes(slot);
-    // If the dishes cannot be read now, the review says so.
-    const dishes = isChosen && !isOwn ? await queryClient.ensureQueryData(customizing).catch(() => undefined) : undefined;
     setEvent(checked);
     setIsAfresh(false);
     if (!isChosen) setIsPicking(true);
-    goTo(isChosen && !canChangeDishes(dishes, guestCount) ? 2 : 1);
+    goTo(isChosen ? 2 : 1);
   };
 
   const summary = event && (
@@ -224,17 +193,16 @@ export function BookingWizard({ menus, rules, deliverySlots, chargesDelivery, ta
     </p>
   );
 
-  const steps = STEPS.map((name, i) => ({ name: i === 1 && !isPicking ? "Your menu" : name, i })).filter(({ i }) => i !== 1 || isPicking || canChange || step === 1);
+  const steps = STEPS.map((name, i) => ({ name: i === 1 && !isPicking ? "Your menu" : name, i })).filter(({ i }) => i !== 1 || isPicking || step === 1);
 
   return (
     <div>
       <Steps names={steps.map(({ name }) => name)} current={steps.findIndex(({ i }) => i === step)} />
       <h2 ref={heading} tabIndex={-1} className="mb-6 text-3xl text-green outline-none">{steps.find(({ i }) => i === step)?.name}</h2>
 
-      {step === 0 && menuRequest && !isOwn && !isPicking && <p className="mb-6 border-l-4 border-green pl-4">Your requested menu changes are kept. You see them again before you confirm.</p>}
       {step === 0 && (
         <EventForm
-takesOnionPreference={takesOnionPreference}
+          takesOnionPreference={takesOnionPreference}
           rules={rules}
           today={today}
           deliverySlots={deliverySlots}
@@ -254,7 +222,7 @@ takesOnionPreference={takesOnionPreference}
                 chosen={menuSlug}
                 canMakeOwn={takesOwnMenus}
                 onChoose={(slug) => {
-                  chooseMenu(slug);
+                  setMenuSlug(slug);
                   // Loading the page again must not bring back the menu it was first opened with.
                   window.history.replaceState(null, "", `?${new URLSearchParams({ menu: slug })}`);
                 }}
@@ -271,42 +239,6 @@ takesOnionPreference={takesOnionPreference}
               />
             )}
 
-            {menuSlug && !isOwn && (menuFits || options.error) && (
-              <LoadState query={options} label="the choices for this menu">
-                <Field />
-              </LoadState>
-            )}
-            {menuFits && options.data && (options.data.swaps.length > 0 || options.data.addons.length > 0) && (
-              <fieldset className="space-y-5">
-                <legend className="mb-3 font-display text-2xl text-green">Make it yours</legend>
-                {options.data.swaps.map((dish) => (
-                  <Select key={dish.name} label={`${dish.course}: ${dish.name}`} value={swaps[dish.name] ?? ""} onChange={(e) => setSwaps({ ...swaps, [dish.name]: e.target.value })}>
-                    <option value="">Keep {dish.name}</option>
-                    {dish.options.map((o) => (
-                      <option key={o.id} value={o.id} disabled={guests < o.minGuests}>
-                        {o.name} ({Number(o.extraPerPerson) > 0 ? `+${rupees(o.extraPerPerson)} per person` : "no extra charge"}){guests < o.minGuests ? `, from ${o.minGuests} guests` : ""}
-                      </option>
-                    ))}
-                  </Select>
-                ))}
-                {options.data.addons.map((addon) => (
-                  <Checkbox
-                    key={addon.id}
-                    disabled={guests < addon.minGuests}
-                    checked={choice.addonIds.includes(addon.id)}
-                    onChange={(e) => setAddonIds(e.target.checked ? [...addonIds, addon.id] : addonIds.filter((id) => id !== addon.id))}
-                    label={
-                      <>
-                        <span className="font-medium">Add {addon.name}</span>, {rupees(addon.price)}
-                        {addon.chargeType === "PER_PERSON" && " per person"}
-                        {guests < addon.minGuests && `, from ${addon.minGuests} guests`}
-                        {addon.description && <span className="block text-muted">{addon.description}</span>}
-                      </>
-                    }
-                  />
-                ))}
-              </fieldset>
-            )}
           </div>
           <div className="space-y-5 self-start rounded-lg bg-sand p-6 lg:sticky lg:top-24">
             {summary}
@@ -335,11 +267,11 @@ takesOnionPreference={takesOnionPreference}
       )}
 
       {step === 2 && !price.data && (
-        <LoadState query={[price, options].find(hasFailed) ?? (isOwn || options.data ? price : options)} label="your booking summary">
+        <LoadState query={price} label="your booking summary">
           <ReviewSkeleton />
         </LoadState>
       )}
-      {step === 2 && !price.data && (hasFailed(price) || hasFailed(options)) && (
+      {step === 2 && !price.data && hasFailed(price) && (
         <Button variant="secondary" onClick={changeMenu}>
           Change menu
         </Button>
@@ -350,7 +282,6 @@ takesOnionPreference={takesOnionPreference}
           menu={menu}
           price={price.data}
           menuRequest={menuRequest}
-          canAskForChanges={takesMenuRequests}
           policy={rules.policy}
           // Stays busy until the booking's own page has opened.
           busy={submit.isPending || submit.isSuccess || price.isFetching}

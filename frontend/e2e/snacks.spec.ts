@@ -239,36 +239,75 @@ test("the checkout says so when ordering closes meanwhile", async ({ page }) => 
   await expect(page.getByRole("button", { name: "Review your order" })).toBeDisabled();
 });
 
-test("the owner adds a product, prices it, stocks it and publishes it", async ({ page }) => {
+test("the owner adds a product under a kind of dish, and customers find it there", async ({ page, isMobile }) => {
+  // The category is made with the first product, so two runs at once would both make it.
+  const kind = isMobile ? "Dal" : "Rice";
   const name = `Sample test ${randomUUID().slice(0, 8)}`;
   await page.goto("/admin/products");
   await staffSignIn(page);
-  await page.getByLabel("New product").fill(name);
   await isLoaded(page);
   await expectAccessible(page);
-  await page.getByRole("button", { name: "Add as draft" }).click();
-  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Publish" })).toBeDisabled();
-  await page.getByLabel("Travel-safe box").check();
-  await page.getByRole("button", { name: "Save product" }).click();
-  await page.getByLabel("Pack, such as 250 g").fill("300 g");
+  await page.getByRole("link", { name: "Add product" }).last().click();
+  await expect(page.getByRole("heading", { name: "Add product", level: 1 })).toBeVisible();
+  await page.getByLabel("Name", { exact: true }).fill(name);
+  const category = page.getByLabel("Category", { exact: true });
+  // Every kind of food and event on the website can be chosen, not only what was made before.
+  for (const one of ["Rice", "Dal", "Sweets", "Weddings"]) await expect(category.getByRole("option", { name: one, exact: true })).toHaveCount(1);
+  await category.selectOption({ label: kind });
+  await page.getByLabel("Pack", { exact: true }).fill("300 g");
   await page.getByLabel("Price in rupees").fill("0");
-  await page.getByRole("button", { name: "Add pack" }).click();
-  await expect(page.getByText("Enter a price in rupees above 0")).toBeVisible();
-  await page.getByLabel("Price in rupees").fill("75.50");
-  await page.getByRole("button", { name: "Add pack" }).click();
-  const stock = page.getByRole("group", { name: "Stock of 300 g" });
-  await stock.getByLabel("Packs").fill("4");
-  await stock.getByRole("button", { name: "Add to stock" }).click();
-  await expect(stock.getByText("4 to sell")).toBeVisible();
+  await page.getByLabel("Packs to sell").fill("4");
+  await page.getByRole("button", { name: "Add product to the website" }).click();
+  await expect(page.getByText("Please choose how it can be packed.")).toBeVisible();
+  await page.getByLabel("Travel-safe box").check();
   await expectAccessible(page);
-  await page.getByRole("button", { name: "Publish" }).click();
-  const link = page.getByRole("link", { name: "See it on the site" });
-  await expect(link).toBeVisible();
-  const slug = (await link.getAttribute("href"))!.split("/").pop();
-  expect(await (await page.request.get(`/api/v1/snacks/products/${slug}`)).json()).toMatchObject({ name, fromPrice: "75.50", inStock: true });
+  await page.getByRole("button", { name: "Add product to the website" }).click();
+  await expect(page.getByText("Enter a price in rupees above 0")).toBeVisible();
+  // Tried again, it is still one product.
+  await page.getByLabel("Price in rupees").fill("75.50");
+  await page.getByRole("button", { name: "Add product to the website" }).click();
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+  const stock = page.getByRole("group", { name: "Stock of 300 g" });
+  await expect(stock.getByText("4 to sell")).toBeVisible();
+  await stock.getByLabel("Packs").fill("2");
+  await stock.getByRole("button", { name: "Add to stock" }).click();
+  await expect(stock.getByText("6 to sell")).toBeVisible();
+  await isLoaded(page);
+  await expect(page.getByLabel("Category", { exact: true }).filter({ visible: true }).locator("option:checked")).toHaveText(kind);
+  await expectAccessible(page);
+  const slug = (await page.getByRole("link", { name: "See it on the site" }).getAttribute("href"))!.split("/").pop();
+  expect(await (await page.request.get(`/api/v1/snacks/products/${slug}`)).json()).toMatchObject({ name, category: kind, fromPrice: "75.50", inStock: true });
+
+  const visitor = await page.context().newPage();
+  await expect(async () => {
+    await visitor.goto(`/categories/${kind.toLowerCase()}`);
+    await expect(visitor.getByRole("link", { name })).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await expectAccessible(visitor);
+  // One round picture for the category, not one for the dishes and one for the packs.
+  await expect(visitor.getByRole("navigation", { name: "Categories" }).getByRole("link", { name: kind, exact: true })).toHaveCount(1);
+  await visitor.close();
+
+  await page.goto("/admin/products");
+  await expect(page.getByRole("region").or(page.locator("section")).filter({ has: page.getByRole("heading", { name: kind, exact: true }) }).getByRole("link", { name })).toBeVisible();
+  // The page for the next product does not remember this one.
+  await page.goto("/admin/products");
+  await page.getByRole("link", { name: "Add product" }).last().click();
+  await page.getByLabel("Name", { exact: true }).fill(`${name} again`);
+  await page.getByLabel("Fresh", { exact: true }).check();
+  await page.getByLabel("Pack", { exact: true }).fill("1 kg");
+  await page.getByLabel("Price in rupees").fill("9");
+  await page.getByLabel("Packs to sell").fill("1");
+  await page.getByRole("button", { name: "Save, but keep it hidden" }).click();
+  await expect(page.getByRole("heading", { name: `${name} again`, level: 1 })).toBeVisible();
+  await page.getByRole("navigation", { name: "Snacks pages" }).getByRole("link", { name: "Products" }).click();
+  await page.getByRole("link", { name: "Add product" }).last().click();
+  await expect(page.getByLabel("Name", { exact: true }).filter({ visible: true })).toHaveValue("");
+  await expect(page.getByLabel("Name", { exact: true }).filter({ visible: true })).toBeEnabled();
+  await page.getByRole("navigation", { name: "Snacks pages" }).getByRole("link", { name: "Products" }).click();
+  await page.getByRole("link", { name, exact: true }).click();
   await page.getByRole("button", { name: "Archive" }).click();
-  await expect(page.getByText("Archived, not public.")).toBeVisible();
+  await expect(page.getByText("Archived, hidden.")).toBeVisible();
   expect((await page.request.get(`/api/v1/snacks/products/${slug}`)).status()).toBe(404);
 });
 

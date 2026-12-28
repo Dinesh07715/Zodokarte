@@ -1,9 +1,9 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import Image from "next/image";
 import { use, useState } from "react";
-import { Button, Checkbox, ErrorNotice, Select, TextArea, TextField } from "@/components/form";
+import { Button, Checkbox, ErrorNotice, TextArea, TextField } from "@/components/form";
 import { TextLink } from "@/components/section";
 import { useSession } from "@/features/auth/api";
 import { PACKAGING_NAMES, PACKAGINGS } from "@/features/snacks/schemas";
@@ -12,7 +12,8 @@ import { rupees } from "@/lib/format";
 import { AdminTitle, PendingBadge } from "./admin-shell";
 import { adminProduct, useChange, type AdminProduct } from "./api";
 import { PhotoField } from "./photo-field";
-import { PRODUCT_STATUS_NAMES, useCategories } from "./products-page";
+import { CategoryField, useProductCategoryChoice } from "./category-field";
+import { PRODUCT_STATUS_NAMES } from "./products-page";
 import { LoadState } from "@/components/loading";
 import { EditorSkeleton } from "./skeletons";
 
@@ -55,18 +56,18 @@ export function ProductPage({ params }: { params: Promise<{ id: string }> }) {
           <section aria-label="Publishing" className="my-8 space-y-4 rounded-lg bg-sand p-6">
             {product.missing.length > 0 && (
               <p>
-                <PendingBadge /> Before it can be published, please add {product.missing.map((m) => MISSING[m]).join(" and ")}.
+                <PendingBadge /> Before customers can see it, please add {product.missing.map((m) => MISSING[m]).join(" and ")}.
               </p>
             )}
             <div className="flex flex-wrap gap-3">
               {product.status !== "ACTIVE" && (
                 <Button disabled={product.missing.length > 0} busy={change.isPending} onClick={() => setStatus("ACTIVE")}>
-                  Publish
+                  Show on the website
                 </Button>
               )}
               {product.status !== "DRAFT" && (
                 <Button variant="secondary" busy={change.isPending} onClick={() => setStatus("DRAFT")}>
-                  Back to draft
+                  Hide
                 </Button>
               )}
               {product.status !== "ARCHIVED" && (
@@ -128,7 +129,8 @@ export function ProductPage({ params }: { params: Promise<{ id: string }> }) {
 }
 
 function DetailsForm({ product, busy, onSave }: { product: AdminProduct; busy: boolean; onSave: (body: object) => void }) {
-  const categories = useCategories();
+  const category = useProductCategoryChoice();
+  const saving = useMutation({ mutationFn: category.save });
   const [draft, setDraft] = useState({
     name: product.name,
     description: product.description ?? "",
@@ -140,42 +142,45 @@ function DetailsForm({ product, busy, onSave }: { product: AdminProduct; busy: b
   });
   return (
     <form
-      className="grid gap-5 sm:grid-cols-2"
+      className="grid items-start gap-5 sm:grid-cols-2"
       onSubmit={(event) => {
         event.preventDefault();
-        onSave({ ...draft, categoryId: draft.categoryId || null, sortOrder: Number(draft.sortOrder) });
+        saving.mutate(draft.categoryId, {
+          onSuccess: (categoryId) => {
+            setDraft((now) => ({ ...now, categoryId: categoryId ?? "" }));
+            onSave({ ...draft, categoryId, sortOrder: Number(draft.sortOrder) });
+          },
+        });
       }}
     >
-      <TextField className="sm:col-span-2" label="Name" required maxLength={150} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+      <TextField label="Name" required maxLength={150} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+      <CategoryField choice={category} value={draft.categoryId} onChange={(categoryId) => setDraft({ ...draft, categoryId })} />
       <TextArea className="sm:col-span-2" label="Description (optional)" maxLength={2000} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
       <TextArea className="sm:col-span-2" label="Ingredients (optional)" hint="Include anything people may be allergic to, such as peanuts or sesame." maxLength={2000} value={draft.ingredients} onChange={(e) => setDraft({ ...draft, ingredients: e.target.value })} />
-      <Select label="Category" value={draft.categoryId} onChange={(e) => setDraft({ ...draft, categoryId: e.target.value })}>
-        <option value="">None</option>
-        {categories.data?.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-            {!c.isActive && " (hidden)"}
-          </option>
-        ))}
-      </Select>
-      <TextField label="Position in the list" hint="Lowest first" inputMode="numeric" pattern="[0-9]+" required value={draft.sortOrder} onChange={(e) => setDraft({ ...draft, sortOrder: e.target.value })} />
-      <div role="group" aria-label="Can be packed as" className="sm:col-span-2">
-        <p className="font-medium">Can be packed as</p>
-        <div className="flex flex-wrap gap-x-8">
-          {PACKAGINGS.map((kind) => (
-            <Checkbox key={kind} label={PACKAGING_NAMES[kind]} checked={draft.packaging.includes(kind)} onChange={(e) => setDraft({ ...draft, packaging: PACKAGINGS.filter((k) => (k === kind ? e.target.checked : draft.packaging.includes(k))) })} />
-          ))}
-        </div>
-      </div>
+      <PackagingField value={draft.packaging} onChange={(packaging) => setDraft({ ...draft, packaging })} />
       <Checkbox label="Show on the home page" checked={draft.isFeatured} onChange={(e) => setDraft({ ...draft, isFeatured: e.target.checked })} />
-      <div className="sm:col-span-2">
-        <Button type="submit" busy={busy}>
+      <TextField label="Position in the list" hint="Lowest first" inputMode="numeric" pattern="[0-9]+" required value={draft.sortOrder} onChange={(e) => setDraft({ ...draft, sortOrder: e.target.value })} />
+      <div className="space-y-4 sm:col-span-2">
+        <ErrorNotice error={saving.error} />
+        <Button type="submit" busy={busy || saving.isPending}>
           Save product
         </Button>
       </div>
     </form>
   );
 }
+
+export const PackagingField = ({ value, onChange }: { value: AdminProduct["packaging"]; onChange: (value: AdminProduct["packaging"]) => void }) => (
+  <div role="group" aria-label="Can be packed as" className="sm:col-span-2">
+    <p className="font-medium">Can be packed as</p>
+    <p className="text-muted">This decides how far it can be sent.</p>
+    <div className="flex flex-wrap gap-x-8">
+      {PACKAGINGS.map((kind) => (
+        <Checkbox key={kind} label={PACKAGING_NAMES[kind]} checked={value.includes(kind)} onChange={(e) => onChange(PACKAGINGS.filter((k) => (k === kind ? e.target.checked : value.includes(k))))} />
+      ))}
+    </div>
+  </div>
+);
 
 function VariantForm({ variant, busy, onSave }: { variant?: AdminProduct["variants"][number]; busy: boolean; onSave: (body: object) => void }) {
   const [draft, setDraft] = useState({ label: variant?.label ?? "", price: variant?.price ?? "", isActive: variant?.isActive ?? true });

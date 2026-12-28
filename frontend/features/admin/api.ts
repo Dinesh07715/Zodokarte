@@ -32,7 +32,7 @@ export const ledger = z.object({
 });
 export type Ledger = z.output<typeof ledger>;
 
-const menuSummary = z.object({ slug: z.string(), name: z.string(), pricePerPerson: z.string(), isActive: z.boolean(), isFeatured: z.boolean(), dishCount: z.number(), isCustomizable: z.boolean(), optionCount: z.number() });
+const menuSummary = z.object({ slug: z.string(), name: z.string(), pricePerPerson: z.string(), isActive: z.boolean(), isFeatured: z.boolean(), dishCount: z.number(), /** Missing in older answers of the API. */ category: z.string().nullish() });
 export const menuList = z.array(menuSummary);
 export const adminMenu = menuSummary.extend({
   description: z.string().nullable(),
@@ -44,10 +44,7 @@ export const adminMenu = menuSummary.extend({
   sortOrder: z.number(),
   imageUrl: z.string().nullable(),
   imageAlt: z.string().nullable(),
-  customizationMinGuests: z.number().nullable(),
-  items: z.array(z.object({ id: z.string(), dishId: z.string(), isActive: z.boolean(), name: z.string(), course: z.string(), swaps: z.array(z.object({ id: z.string(), name: z.string(), extraPerPerson: z.string() })) })),
-  addons: z.array(z.object({ id: z.string(), name: z.string(), chargeType: z.enum(["PER_PERSON", "FLAT"]), price: z.string(), onEveryMenu: z.boolean() })),
-  dishes: z.array(z.object({ id: z.string(), name: z.string(), course: z.string() })),
+  items: z.array(z.object({ id: z.string(), dishId: z.string(), isActive: z.boolean(), name: z.string(), course: z.string() })),
 });
 export type AdminMenu = z.output<typeof adminMenu>;
 

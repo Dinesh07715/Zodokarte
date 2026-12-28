@@ -40,6 +40,7 @@ class AdminMenuSummaryResponse {
   @ApiProperty() isActive!: boolean;
   @ApiProperty() isFeatured!: boolean;
   @ApiProperty() dishCount!: number;
+  @ApiProperty({ type: String, nullable: true }) category!: string | null;
   @ApiProperty() isCustomizable!: boolean;
   @ApiProperty({ description: 'Swaps and extras set up so far. 0 on a customisable menu means pending configuration.' }) optionCount!: number;
 }
@@ -89,7 +90,7 @@ export class AdminMenusController {
       this.prisma.cateringMenu.findMany({
         where: { deletedAt: null },
         orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-        include: { items: { include: { _count: { select: { swapOptions: true } } } }, _count: { select: { addons: true } } },
+        include: { category: true, items: { include: { _count: { select: { swapOptions: true } } } }, _count: { select: { addons: true } } },
       }),
       this.prisma.menuAddon.count({ where: { menuId: null } }),
     ]);
@@ -100,6 +101,7 @@ export class AdminMenusController {
       isActive: menu.isActive,
       isFeatured: menu.isFeatured,
       dishCount: menu.items.length,
+      category: menu.category?.name ?? null,
       isCustomizable: menu.isCustomizable,
       optionCount: menu.items.reduce((sum, item) => sum + item._count.swapOptions, menu._count.addons + shared),
     }));
@@ -111,6 +113,7 @@ export class AdminMenusController {
     const menu = await this.prisma.cateringMenu.findFirst({
       where: { slug, deletedAt: null },
       include: {
+        category: true,
         items: {
           orderBy: [{ dish: { category: { sortOrder: 'asc' } } }, { sortOrder: 'asc' }],
           include: { dish: { include: { category: true } }, swapOptions: { include: { replacementDish: true }, orderBy: { extraPerPerson: 'asc' } } },
@@ -127,6 +130,7 @@ export class AdminMenusController {
       name: menu.name,
       description: menu.description,
       categoryId: menu.categoryId,
+      category: menu.category?.name ?? null,
       pricePerPerson: money(menu.pricePerPerson),
       minGuests: menu.minGuests,
       maxGuests: menu.maxGuests,

@@ -2,89 +2,59 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
 import { z } from "zod";
-import { Button, ErrorNotice, TextField } from "@/components/form";
-import { TextLink } from "@/components/section";
+import { ButtonLink } from "@/components/button-link";
 import { useSession } from "@/features/auth/api";
 import { request } from "@/lib/browser-api";
 import { rupees } from "@/lib/format";
-import { AdminTitle, PendingBadge } from "./admin-shell";
-import { adminCategories, adminProduct, requestChange, type AdminProduct } from "./api";
+import { AdminTitle } from "./admin-shell";
+import { adminProduct, type AdminProduct } from "./api";
+import { useCategories } from "./category-field";
 import { LoadState } from "@/components/loading";
 import { SimpleRowsSkeleton } from "@/components/skeletons";
 
-export const PRODUCT_STATUS_NAMES: Record<AdminProduct["status"], string> = { DRAFT: "Draft, not public", ACTIVE: "Published", ARCHIVED: "Archived, not public" };
-export const CATEGORIES_KEY = ["admin", "categories"];
-export const useCategories = () => useQuery({ queryKey: CATEGORIES_KEY, queryFn: () => request(adminCategories, "GET", "/admin/product-categories") });
+export const PRODUCT_STATUS_NAMES: Record<AdminProduct["status"], string> = { DRAFT: "Hidden", ACTIVE: "On the website", ARCHIVED: "Archived, hidden" };
+
+const NO_CATEGORY = "No category";
 
 export function ProductsPage() {
   const isOwner = useSession().data?.user?.role !== "STAFF";
   const query = useQuery({ queryKey: ["admin", "products"], queryFn: () => request(z.array(adminProduct), "GET", "/admin/products"), refetchOnMount: "always" });
+  const categories = useCategories();
+  const names = new Map(categories.data?.map(({ id, name }) => [id, name]));
+  const byCategory = [...Map.groupBy(query.data ?? [], (p) => names.get(p.categoryId ?? "") ?? NO_CATEGORY)].sort(([a], [b]) => Number(a === NO_CATEGORY) - Number(b === NO_CATEGORY));
   return (
     <div className="max-w-4xl">
-      <AdminTitle title="Products">
-        <p>Snacks with their packs, prices and stock. Changes show on the website at once.</p>
-      </AdminTitle>
-      {isOwner && <NewProduct />}
+      <div className="flex flex-wrap items-start justify-between gap-x-4 max-sm:mb-8">
+        <AdminTitle title="Products">
+          <p>Snacks with their price and stock. Changes show on the website at once.</p>
+        </AdminTitle>
+        {isOwner && <ButtonLink href="/admin/products/new">Add product</ButtonLink>}
+      </div>
       <LoadState query={query} label="products">
         <SimpleRowsSkeleton />
       </LoadState>
-      <ul className="divide-y divide-line">
-        {query.data?.map((p) => (
-          <li key={p.id} className="py-4">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              <Link href={`/admin/products/${p.id}`} className="text-lg font-semibold text-green hover:underline">
-                {p.name}
-              </Link>
-              {p.missing.length > 0 && <PendingBadge />}
-              <span className="text-muted">{PRODUCT_STATUS_NAMES[p.status]}</span>
-            </div>
-            {p.variants.length > 0 && <p>{p.variants.map((v) => `${v.label}: ${rupees(v.price)}, ${v.quantity - v.reserved} to sell`).join(". ")}</p>}
-          </li>
+      {query.data?.length === 0 && <p className="text-lg">No products yet.</p>}
+      {/* Without their names the products would jump from group to group. */}
+      {!categories.isPending &&
+        byCategory.map(([category, products]) => (
+          <section key={category} className="mb-10">
+            <h2 className="mb-1 text-2xl text-green">{category}</h2>
+            <ul className="divide-y divide-line">
+              {products.map((p) => (
+                <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-4">
+                  <div>
+                    <Link href={`/admin/products/${p.id}`} className="text-lg font-semibold text-green hover:underline">
+                      {p.name}
+                    </Link>
+                    {p.variants.length > 0 && <p>{p.variants.map((v) => `${v.label}: ${rupees(v.price)}, ${v.quantity - v.reserved} to sell`).join(". ")}</p>}
+                  </div>
+                  <span className={p.status === "ACTIVE" ? "text-muted" : "font-semibold text-terracotta"}>{PRODUCT_STATUS_NAMES[p.status]}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
         ))}
-      </ul>
-      {isOwner && (
-        <p className="mt-10">
-          <TextLink href="/admin/categories">Change the categories</TextLink>
-        </p>
-      )}
     </div>
-  );
-}
-
-function NewProduct() {
-  const router = useRouter();
-  const [name, setName] = useState("");
-  const [error, setError] = useState<unknown>(null);
-  const [isPending, setIsPending] = useState(false);
-  const create = async () => {
-    setIsPending(true);
-    try {
-      const { id } = await requestChange(adminProduct, "POST", "/admin/products", { name, categoryId: null, packaging: [], isFeatured: false, sortOrder: 0 });
-      router.push(`/admin/products/${id}`);
-    } catch (e) {
-      setError(e);
-    } finally {
-      setIsPending(false);
-    }
-  };
-  return (
-    <form
-      className="mb-8 space-y-4 rounded-lg bg-sand p-6"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void create();
-      }}
-    >
-      <div className="flex flex-wrap items-end gap-4">
-        <TextField className="grow" label="New product" required maxLength={150} value={name} onChange={(e) => setName(e.target.value)} />
-        <Button type="submit" busy={isPending}>
-          Add as draft
-        </Button>
-      </div>
-      <ErrorNotice error={error} />
-    </form>
   );
 }

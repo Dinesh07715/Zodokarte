@@ -1,149 +1,171 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button, Checkbox, ErrorNotice, TextField } from "@/components/form";
-import { request } from "@/lib/browser-api";
-import { AdminTitle } from "./admin-shell";
-import { adminCategories, groups, useChange, type AdminCategory, type Group } from "./api";
-import { CategoryPhotos, type Pictures } from "./category-photos";
-import { CATEGORIES_KEY, useCategories } from "./products-page";
 import { LoadState } from "@/components/loading";
 import { SimpleRowsSkeleton } from "@/components/skeletons";
+import { TextLink } from "@/components/section";
+import { request } from "@/lib/browser-api";
+import { AdminTitle } from "./admin-shell";
+import { adminCategories, groups, menuList, useChange } from "./api";
+import { useCategories, useGroups } from "./category-field";
+import { CategoryPhotos, type Picture } from "./category-photos";
+import { useDishes } from "./dishes-page";
 
-export const useGroups = (path: "courses" | "menu-categories") => useQuery({ queryKey: ["admin", path], queryFn: () => request(groups, "GET", `/admin/${path}`) });
+type Path = "courses" | "menu-categories" | "product-categories";
+interface Row {
+  id: string;
+  name: string;
+  sortOrder: number;
+  count: number;
+  /** The names of what is in it. */
+  contents?: string[];
+  /** Only snack categories can be hidden. */
+  isActive?: boolean;
+}
+const useRowChange = (path: Path) => useChange(path === "product-categories" ? adminCategories : groups, ["admin", path]);
 
-export function CategoriesPage({ pictures }: { pictures: Pictures }) {
+export function CategoriesPage() {
+  const menus = useGroups("menu-categories");
+  const courses = useGroups("courses");
+  const allMenus = useQuery({ queryKey: ["admin", "menus"], queryFn: () => request(menuList, "GET", "/admin/menus") });
+  const dishes = useDishes();
+  const menuRows = menus.data?.map((row) => ({ ...row, contents: allMenus.data?.filter((menu) => menu.category === row.name).map(({ name }) => name) }));
+  const courseRows = courses.data?.map((row) => ({ ...row, contents: dishes.data?.filter((dish) => dish.categoryId === row.id && dish.isActive).map(({ name }) => name) }));
   return (
-    <div className="max-w-4xl space-y-14">
+    <div className="max-w-3xl space-y-14">
       <AdminTitle title="Categories">
-        <p>How dishes, menus and snacks are grouped. The lowest position comes first.</p>
+        <p>These help customers find a menu on the website.</p>
+        <TextLink href="/admin/categories/photos">Change their photos</TextLink>
       </AdminTitle>
-      <Groups path="courses" title="Courses" noun="dish" plural="dishes" help="Such as rice, dal or sweets, in the order they are served." />
-      <Groups path="menu-categories" title="Menu categories" noun="menu" plural="menus" help="Optional. Shown with each menu, such as the occasion it is for." />
-      <SnackCategories />
-      <CategoryPhotos {...pictures} />
+      <CategoryList path="menu-categories" query={menus} rows={menuRows} title="Menu categories" one="menu category" noun={["menu", "menus"]} help="Such as Weddings or Office lunches. You choose one when you add a menu." />
+      <CategoryList path="courses" query={courses} rows={courseRows} title="Dish categories" one="dish category" noun={["dish", "dishes"]} help="Such as Rice, Dal or Sweets, in the order they are served. A menu appears under each dish it has." />
+      <TextLink href="/admin/dishes">Add or change a dish</TextLink>
     </div>
   );
 }
 
-function Groups({ path, title, noun, plural, help }: { path: "courses" | "menu-categories"; title: string; noun: string; plural: string; help: string }) {
-  const query = useGroups(path);
-  const add = useChange(groups, ["admin", path]);
+export function SnackCategoriesPage({ pictures }: { pictures: Picture[] }) {
+  const query = useCategories();
+  return (
+    <div className="max-w-3xl space-y-14">
+      <AdminTitle title="Snack categories">
+        <p>You choose one when you add a product. Hiding a category also hides its products.</p>
+      </AdminTitle>
+      <CategoryList path="product-categories" query={query} rows={query.data?.map(({ productCount, ...row }) => ({ ...row, count: productCount }))} title="Your categories" one="category" noun={["product", "products"]} />
+      {pictures.length > 0 && <CategoryPhotos groups={[{ title: "Snacks", pictures }]} />}
+    </div>
+  );
+}
+
+export function CategoryPhotosPage({ events, dishes }: { events: Picture[]; dishes: Picture[] }) {
+  return (
+    <div className="max-w-4xl">
+      <TextLink href="/admin/categories">Categories</TextLink>
+      <AdminTitle title="Category photos">
+        <p>The pictures of the categories on your home page.</p>
+      </AdminTitle>
+      <CategoryPhotos
+        groups={[
+          { title: "Events", pictures: events },
+          { title: "Dishes", pictures: dishes },
+        ]}
+      />
+    </div>
+  );
+}
+
+interface ListProps {
+  path: Path;
+  query: UseQueryResult<unknown>;
+  rows?: Row[];
+  title: string;
+  /** What one of them is called. */
+  one: string;
+  noun: [one: string, many: string];
+  help?: string;
+}
+
+function CategoryList({ path, query, rows, title, one, noun, help }: ListProps) {
+  const add = useRowChange(path);
   const [name, setName] = useState("");
-  const singular = title.toLowerCase().replace("categories", "category").replace("courses", "course");
+  const [open, setOpen] = useState<string | null>(null);
   return (
     <section>
       <h2 className="mb-2 text-2xl text-green">{title}</h2>
-      <p className="mb-5 text-lg text-muted">{help}</p>
+      {help && <p className="mb-5 text-lg text-muted">{help}</p>}
+      <form
+        className="mb-4 flex flex-wrap items-end gap-4 rounded-lg bg-sand p-6"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const last = Math.max(0, ...(rows ?? []).map((row) => row.sortOrder));
+          add.mutate({ method: "POST", path: `/admin/${path}`, body: { name, sortOrder: last + 1, ...(path === "product-categories" && { isActive: true }) } }, { onSuccess: () => setName("") });
+        }}
+      >
+        <TextField className="grow" label={`New ${one}`} required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
+        <Button type="submit" busy={add.isPending}>
+          Add {one}
+        </Button>
+      </form>
+      <ErrorNotice error={add.error} />
       <LoadState query={query} label={title.toLowerCase()}>
         <SimpleRowsSkeleton count={3} />
       </LoadState>
+      {rows?.length === 0 && <p className="text-lg">None yet.</p>}
       <ul className="divide-y divide-line">
-        {query.data?.map((group) => (
-          <GroupRow key={JSON.stringify(group)} group={group} path={path} noun={group.count === 1 ? noun : plural} />
+        {rows?.map((row) => (
+          <li key={row.id} className="py-3">
+            {open === row.id ? (
+              <RowForm path={path} row={row} onClose={() => setOpen(null)} />
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+                <div className="min-w-0 flex-1 basis-60">
+                  <p className="text-lg font-medium">{row.name}</p>
+                  {!!row.contents?.length && <p>{row.contents.join(", ")}</p>}
+                  <p className="text-muted">
+                    {row.count} {row.count === 1 ? noun[0] : noun[1]}
+                    {row.isActive === false && ". Hidden"}
+                  </p>
+                </div>
+                <Button variant="secondary" aria-label={`Change ${row.name}`} onClick={() => setOpen(row.id)}>
+                  Change
+                </Button>
+              </div>
+            )}
+          </li>
         ))}
       </ul>
-      <form
-        className="mt-6 flex flex-wrap items-end gap-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const last = Math.max(0, ...(query.data ?? []).map((g) => g.sortOrder));
-          add.mutate({ method: "POST", path: `/admin/${path}`, body: { name, sortOrder: last + 1 } }, { onSuccess: () => setName("") });
-        }}
-      >
-        <TextField className="grow" label={`New ${singular}`} required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
-        <Button type="submit" variant="secondary" busy={add.isPending}>
-          Add {singular}
-        </Button>
-      </form>
-      <ErrorNotice error={add.error} />
     </section>
   );
 }
 
-function GroupRow({ group: { id, name, sortOrder, count }, path, noun }: { group: Group; path: string; noun: string }) {
-  const [draft, setDraft] = useState({ name, sortOrder: String(sortOrder) });
-  const change = useChange(groups, ["admin", path]);
-  const isChanged = draft.name !== name || draft.sortOrder !== String(sortOrder);
+function RowForm({ path, row, onClose }: { path: Path; row: Row; onClose: () => void }) {
+  const [draft, setDraft] = useState({ name: row.name, sortOrder: String(row.sortOrder), ...(row.isActive !== undefined && { isActive: row.isActive }) });
+  const change = useRowChange(path);
   return (
-    <li className="py-4">
-      <form
-        className="grid items-end gap-4 sm:grid-cols-[1fr_6rem_7rem]"
-        onSubmit={(event) => {
-          event.preventDefault();
-          change.mutate({ method: "PUT", path: `/admin/${path}/${id}`, body: { name: draft.name, sortOrder: Number(draft.sortOrder) } });
-        }}
-      >
-        <TextField label={`Name (${count} ${noun})`} required maxLength={100} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
-        <TextField label="Position" inputMode="numeric" pattern="[0-9]+" required value={draft.sortOrder} onChange={(e) => setDraft({ ...draft, sortOrder: e.target.value })} />
-        {isChanged && (
-          <Button type="submit" busy={change.isPending} aria-label={`Save ${name}`}>
-            Save
-          </Button>
-        )}
-      </form>
-      <ErrorNotice error={change.error} />
-    </li>
-  );
-}
-
-function SnackCategories() {
-  const query = useCategories();
-  const add = useChange(adminCategories, CATEGORIES_KEY);
-  const [name, setName] = useState("");
-  return (
-    <section className="mt-14">
-      <h2 className="mb-2 text-2xl text-green">Snack categories</h2>
-      <p className="mb-5 text-lg text-muted">Hiding a category also hides its products.</p>
-      <LoadState query={query} label="snack categories">
-        <SimpleRowsSkeleton count={3} />
-      </LoadState>
-      <ul className="divide-y divide-line">
-        {query.data?.map((category) => (
-          <CategoryRow key={JSON.stringify(category)} category={category} />
-        ))}
-      </ul>
-      <form
-        className="mt-6 flex flex-wrap items-end gap-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          add.mutate({ method: "POST", path: "/admin/product-categories", body: { name, isActive: true, sortOrder: query.data?.length ?? 0 } }, { onSuccess: () => setName("") });
-        }}
-      >
-        <TextField className="grow" label="New category" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
-        <Button type="submit" variant="secondary" busy={add.isPending}>
-          Add category
+    <form
+      aria-label={`Change ${row.name}`}
+      className="space-y-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        change.mutate({ method: "PUT", path: `/admin/${path}/${row.id}`, body: { ...draft, sortOrder: Number(draft.sortOrder) } }, { onSuccess: onClose });
+      }}
+    >
+      <div className="grid items-start gap-4 sm:grid-cols-[1fr_10rem]">
+        <TextField label="Name" required maxLength={100} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+        <TextField label="Position" hint="Lowest first" inputMode="numeric" pattern="[0-9]+" required value={draft.sortOrder} onChange={(e) => setDraft({ ...draft, sortOrder: e.target.value })} />
+      </div>
+      {draft.isActive !== undefined && <Checkbox label="Shown on the website" checked={draft.isActive} onChange={(e) => setDraft({ ...draft, isActive: e.target.checked })} />}
+      <div className="flex flex-wrap gap-3">
+        <Button type="submit" busy={change.isPending}>
+          Save
         </Button>
-      </form>
-      <ErrorNotice error={add.error} />
-    </section>
-  );
-}
-
-function CategoryRow({ category: { id, productCount, ...saved } }: { category: AdminCategory }) {
-  const [draft, setDraft] = useState({ ...saved, sortOrder: String(saved.sortOrder) });
-  const change = useChange(adminCategories, CATEGORIES_KEY);
-  const isChanged = draft.name !== saved.name || draft.isActive !== saved.isActive || draft.sortOrder !== String(saved.sortOrder);
-  return (
-    <li className="py-4">
-      <form
-        className="grid items-end gap-4 sm:grid-cols-[2fr_6rem_1fr_7rem]"
-        onSubmit={(event) => {
-          event.preventDefault();
-          change.mutate({ method: "PUT", path: `/admin/product-categories/${id}`, body: { ...draft, sortOrder: Number(draft.sortOrder) } });
-        }}
-      >
-        <TextField label={`Category name (${productCount} ${productCount === 1 ? "product" : "products"})`} required value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
-        <TextField label="Position" inputMode="numeric" pattern="[0-9]+" required value={draft.sortOrder} onChange={(e) => setDraft({ ...draft, sortOrder: e.target.value })} />
-        <Checkbox label="Shown" checked={draft.isActive} onChange={(e) => setDraft({ ...draft, isActive: e.target.checked })} />
-        {isChanged && (
-          <Button type="submit" busy={change.isPending} aria-label={`Save ${saved.name}`}>
-            Save
-          </Button>
-        )}
-      </form>
+        <Button variant="secondary" onClick={onClose}>
+          Close
+        </Button>
+      </div>
       <ErrorNotice error={change.error} />
-    </li>
+    </form>
   );
 }

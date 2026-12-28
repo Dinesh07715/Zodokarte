@@ -19,7 +19,7 @@ test("every new admin page loads and is accessible", async ({ page }) => {
   await openAdmin(page, "/admin");
   await expect(page).toHaveURL(/\/admin\/dashboard$/);
   for (const [path, heading] of [
-    ["dashboard", "Dashboard"], ["reports", "Reports"], ["dishes", "Dishes"], ["daily-menu", "Daily menu"], ["categories", "Categories"],
+    ["dashboard", "Dashboard"], ["reports", "Reports"], ["dishes", "Dishes"], ["daily-menu", "Daily menu"], ["categories", "Categories"], ["categories/photos", "Category photos"], ["snack-categories", "Snack categories"], ["menus/new", "Add menu"], ["products/new", "Add product"],
     ["customers", "Customers"], ["staff", "Staff"], ["profile", "My profile"], ["reviews", "Reviews"],
   ] as const) {
     await page.goto(`/admin/${path}`);
@@ -30,19 +30,39 @@ test("every new admin page loads and is accessible", async ({ page }) => {
 });
 
 test("a new menu is seen by visitors at once, and gone at once when hidden", async ({ page }) => {
-  const name = unique("menu");
+  const [name, category, dish] = [unique("menu"), unique("kind"), unique("dish")];
   await openAdmin(page, "/admin/menus");
-  const form = page.getByRole("form", { name: "New menu" });
-  await form.getByLabel("New menu").fill(name);
-  await form.getByLabel("Rupees per person").fill("123.50");
+  await page.getByRole("link", { name: "Add menu" }).last().click();
+  const form = page.getByRole("form", { name: "Add menu" });
+  await form.getByLabel("Name", { exact: true }).fill(name);
+  await form.getByLabel("Category", { exact: true }).selectOption("Add a new category…");
+  await form.getByLabel("New category").fill(category);
+  await form.getByLabel("Price per person, in rupees").fill("123.50");
   await form.getByLabel("Fewest guests").fill("15");
-  await form.getByRole("button", { name: "Add hidden menu" }).click();
+  await form.getByRole("button", { name: "Add menu to the website" }).click();
+  await expect(form.getByText("Please choose at least one dish.")).toBeVisible();
+  await form.getByLabel("White Rice", { exact: true }).check();
+  await form.getByLabel("Tomato Pappu", { exact: true }).check();
+  // A dish the kitchen did not have yet, without leaving the page.
+  await form.getByLabel("New dish").fill(dish);
+  await form.getByLabel("Kind of dish").selectOption("Sweets");
+  await form.getByRole("button", { name: "Add dish" }).click();
+  await expect(form.getByLabel(dish, { exact: true })).toBeChecked();
+  await expect(form.getByRole("heading", { name: "2. Dishes, 3 chosen" })).toBeVisible();
+  await expectAccessible(page);
+  await form.getByRole("button", { name: "Add menu to the website" }).click();
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Show menu" })).toBeDisabled();
-  await page.getByLabel("White Rice", { exact: true }).check();
-  await page.getByLabel("Tomato Pappu", { exact: true }).check();
-  await page.getByRole("button", { name: "Save dishes" }).click();
-  await page.getByRole("button", { name: "Show menu" }).click();
+  // Each category names what is in it.
+  await page.goto("/admin/categories");
+  const inCategory = (title: string) => page.getByRole("listitem").filter({ has: page.getByRole("button", { name: `Change ${title}`, exact: true }) });
+  await expect(inCategory("Rice")).toContainText("White Rice");
+  await expect(inCategory("Rice")).toContainText("Pulihara");
+  await expect(inCategory("Sweets")).toContainText(dish);
+  await expect(inCategory(category)).toContainText(name);
+  await expectAccessible(page);
+  await page.goto("/admin/menus");
+  await expect(page.getByRole("heading", { name: category, level: 2 })).toBeVisible();
+  await page.getByRole("link", { name }).click();
   await page.getByRole("link", { name: "See it on the site" }).click();
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
   await expect(page.getByRole("main").getByText("₹123.50").first()).toBeVisible();
@@ -79,6 +99,29 @@ test("a new menu is seen by visitors at once, and gone at once when hidden", asy
   await page.goto(address);
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
   await expect(page.getByRole("contentinfo")).toBeVisible();
+  // Out of use again, so that it does not pile up in the lists.
+  await page.goto("/admin/dishes");
+  await page.getByRole("button", { name: `Change ${dish}` }).click();
+  await page.getByLabel(/^In use/).uncheck();
+  await page.getByRole("button", { name: "Save dish" }).click();
+  await expect(page.getByRole("button", { name: `Change ${dish}` })).toBeVisible();
+});
+
+test("a review is shown to visitors, and gone when deleted", async ({ page }) => {
+  const words = unique("review");
+  await openAdmin(page, "/admin/reviews");
+  const form = page.getByRole("form", { name: "Add a review" });
+  await form.getByLabel("Customer’s name").fill("Sample guest");
+  await form.getByLabel(/^Rating/).selectOption("5");
+  await form.getByLabel("What they said").fill(words);
+  await form.getByLabel(/^A customer said this/).check();
+  await form.getByRole("button", { name: "Add review" }).click();
+  const review = page.getByRole("listitem").filter({ hasText: words });
+  await expect(review).toBeVisible();
+  for (const path of ["/", "/catering", "/snacks"]) await expect(async () => expect(await (await page.request.get(path)).text()).toContain(words)).toPass({ timeout: 8000 });
+  await review.getByRole("button", { name: /^Delete/ }).click();
+  await expect(review).toHaveCount(0);
+  await expect(async () => expect(await (await page.request.get("/")).text()).not.toContain(words)).toPass({ timeout: 8000 });
 });
 
 test("only staff can clear what the website has stored", async ({ page, request }) => {
@@ -103,7 +146,7 @@ test("a dish is added with a photograph that goes straight to Cloudinary", async
   await openAdmin(page, "/admin/dishes");
   await page.getByRole("button", { name: "New dish" }).click();
   await page.getByLabel("Name", { exact: true }).fill(name);
-  await page.getByLabel("Course").selectOption("Sweets");
+  await page.getByLabel("Category").selectOption("Sweets");
   await page.getByLabel("Choose a photograph").setInputFiles({ name: "notes.pdf", mimeType: "application/pdf", buffer: Buffer.from("x") });
   await expect(page.getByText("Choose a JPG, PNG or WebP photograph.")).toBeVisible();
   await page.getByLabel("Choose a photograph").setInputFiles({ name: "dish.jpg", mimeType: "image/jpeg", buffer: Buffer.from("photo bytes") });
@@ -129,7 +172,7 @@ test("the owner's photo replaces the drawing of a category, and goes again", asy
   );
   await page.route("https://api.cloudinary.com/**", (route) => route.fulfill({ json: { secure_url: url }, headers: { "Access-Control-Allow-Origin": "*" } }));
   await page.route("**/_next/image?*", (route) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }));
-  await openAdmin(page, "/admin/categories");
+  await openAdmin(page, "/admin/categories/photos");
   for (const [name, link] of [["Weddings", "See menus for weddings"], ["Chutneys", "Chutneys"]] as const) {
     const card = page.getByRole("form", { name: `Photo for ${name}` });
     await card.getByLabel("Choose a photograph").setInputFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer: Buffer.from("photo bytes") });
@@ -248,7 +291,15 @@ test("a super admin adds staff, who see less and choose their own password", asy
   await expect(staff.getByRole("heading", { name: "Dashboard" })).toBeVisible();
   await expect(staff.getByText("Pending bookings")).toBeVisible();
   await expect(staff.getByText("Total revenue")).toHaveCount(0);
-  await expect(staff.locator("#admin-nav").getByText("Settings")).toHaveCount(0);
+  // Only what they work with: the orders of both kinds, the stock and the customers.
+  await expect(staff.locator("#admin-nav a")).toHaveText([/^Dashboard/, /^Catering/, /^Snacks/, /^Customers/]);
+  for (const [path, heading] of [["bookings", "Bookings"], ["orders", "Snack orders"], ["products", "Products"], ["daily-menu", "Daily menu"]] as const) {
+    await staff.goto(`/admin/${path}`);
+    await expect(staff.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
+    await isLoaded(staff);
+    await expect(staff.getByRole("main").getByRole("alert")).toHaveCount(0);
+    await expect(staff.getByRole("main").getByRole("link", { name: /^Add/ })).toHaveCount(0);
+  }
   await staff.goto("/admin/reports");
   await expect(staff.getByRole("main").getByRole("alert")).toBeVisible();
 

@@ -40,7 +40,7 @@ test("every page in the sitemap can be found and shared", async ({ request }) =>
 });
 
 test("private pages stay out of search results", async ({ request }) => {
-  for (const path of ["/catering/book", "/catering/bagara-special/customise", "/cart", "/checkout", "/login", "/profile", "/my-orders", "/my-bookings", "/admin/login", "/admin/dashboard"]) {
+  for (const path of ["/catering/book", "/cart", "/checkout", "/login", "/profile", "/my-orders", "/my-bookings", "/admin/login", "/admin/dashboard"]) {
     expect(meta(await (await request.get(path)).text(), "robots"), path).toContain("noindex");
   }
 });

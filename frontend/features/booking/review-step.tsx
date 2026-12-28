@@ -23,7 +23,6 @@ interface ReviewProps {
   menu: BookableMenu;
   price: Quote;
   menuRequest: MenuRequestBody | null;
-  canAskForChanges: boolean;
   policy: string | null;
   busy: boolean;
   onEditEvent: () => void;
@@ -33,7 +32,7 @@ interface ReviewProps {
 }
 
 /** Everything once more before it is sent. */
-export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price, menuRequest, canAskForChanges, policy, busy, onEditEvent, onEditMenu, onConfirm, children }: ReviewProps) {
+export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price, menuRequest, policy, busy, onEditEvent, onEditMenu, onConfirm, children }: ReviewProps) {
   const session = useSession();
   const payment = usePaymentStatus();
   const [isAccepted, setIsAccepted] = useState(false);
@@ -76,26 +75,26 @@ export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price,
         <div className="border-t border-line pt-6">
           <h3 className="text-xl text-green">{menu.name}</h3>
           {menu.description && <p className="mt-1 text-muted">{menu.description}</p>}
-          <h4 className="mt-3 font-semibold">{isOwn ? "Dishes you chose" : menuRequest ? "Original package" : "Dishes included"}</h4>
+          <h4 className="mt-3 font-semibold">{isOwn ? "Dishes you chose" : "Dishes included"}</h4>
           <ul className="mt-1 mb-5 list-disc pl-5 marker:text-terracotta sm:columns-2">
             {price.dishes.map((dish) => (
               <li key={dish}>{dish}</li>
             ))}
           </ul>
           {menuRequest && (
-            <div role="group" aria-label={isOwn ? "Your requirements" : "Your requested changes"} className="mb-5 space-y-2 rounded-lg border border-spice p-4">
-              <h4 className="font-semibold">{isOwn ? "Your requirements" : "Your requested changes"}</h4>
+            <div role="group" aria-label="Your requirements" className="mb-5 space-y-2 rounded-lg border border-spice p-4">
+              <h4 className="font-semibold">Your requirements</h4>
               <WishList {...menuRequest} />
-              <p className="text-muted">Not approved yet. We check them after you book.{!isOwn && " The price below is for the original package."}</p>
+              <p className="text-muted">Not approved yet. We check them after you book.</p>
             </div>
           )}
           <div className="flex flex-wrap gap-3">
             <Button variant="secondary" onClick={onEditMenu}>
               Change menu
             </Button>
-            {(isOwn || canAskForChanges) && (
-              <ButtonLink href={isOwn ? `/catering/${OWN_MENU}` : `/catering/${menu.slug}/customise`} variant="secondary">
-                {isOwn ? "Change my dishes" : menuRequest ? "Edit my changes" : "Customise menu"}
+            {isOwn && (
+              <ButtonLink href={`/catering/${OWN_MENU}`} variant="secondary">
+                Change my dishes
               </ButtonLink>
             )}
           </div>
@@ -121,8 +120,6 @@ export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price,
           <p className="mt-2">
             {isOwn
               ? "We check your dishes and set the price first. You then see the final menu and price, and pay only after that."
-              : menuRequest
-              ? "We check your menu changes first. You then see the final menu and price, and pay only after that."
               : isDeliveryUnknown
               ? "We work out the delivery charge first and add it to your booking. You pay only after that."
               : paysNext

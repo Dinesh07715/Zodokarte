@@ -49,10 +49,12 @@ const nextConfig: NextConfig = {
   },
   // One address for everyone: sign-in with Google starts and ends on the same one. A site at www.x also answers at x.
   redirects() {
+    // Set menus are fixed now. Links to where they could be changed lead to the menu.
+    const old = { source: "/catering/:slug/customise", destination: "/catering/:slug", permanent: false };
     const site = new URL(env.NEXT_PUBLIC_SITE_URL);
-    if (!site.hostname.startsWith("www.")) return [];
+    if (!site.hostname.startsWith("www.")) return [old];
     const bare = site.hostname.slice(4).replaceAll(".", "\\.");
-    return [{ source: "/:path*", has: [{ type: "host", value: bare }], destination: `${site.origin}/:path*`, permanent: false }];
+    return [old, { source: "/:path*", has: [{ type: "host", value: bare }], destination: `${site.origin}/:path*`, permanent: false }];
   },
   // Browsers reach the API through this site's own origin, so session cookies are
   // first-party on every deployment, previews included.

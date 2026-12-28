@@ -12,9 +12,9 @@ export interface Filter {
   search: string;
   page: string;
 }
-export const toQuery = (filter: Filter) => new URLSearchParams(Object.entries(filter).filter(([, value]) => value)).toString();
+export const toQuery = (filter: Filter & { menu?: string }) => new URLSearchParams(Object.entries(filter).filter(([, value]) => value)).toString();
 
-export function ListFilter({ filter, statuses, searchLabel = "Number, name or phone", onChange }: { filter: Filter; statuses: Record<string, string>; searchLabel?: string; onChange: (filter: Filter) => void }) {
+export function ListFilter<F extends Filter>({ filter, statuses, searchLabel = "Number, name or phone", onChange }: { filter: F; /** Without them nothing is asked. */ statuses?: Record<string, string>; searchLabel?: string; onChange: (filter: F) => void }) {
   const [search, setSearch] = useState(filter.search);
   return (
     <form
@@ -24,14 +24,16 @@ export function ListFilter({ filter, statuses, searchLabel = "Number, name or ph
         onChange({ ...filter, search: search.trim(), page: "1" });
       }}
     >
-      <Select label="Status" value={filter.status} onChange={(e) => onChange({ ...filter, status: e.target.value, page: "1" })}>
-        <option value="">All</option>
-        {Object.entries(statuses).map(([value, name]) => (
-          <option key={value} value={value}>
-            {name}
-          </option>
-        ))}
-      </Select>
+      {statuses && (
+        <Select label="Status" value={filter.status} onChange={(e) => onChange({ ...filter, status: e.target.value, page: "1" })}>
+          <option value="">All</option>
+          {Object.entries(statuses).map(([value, name]) => (
+            <option key={value} value={value}>
+              {name}
+            </option>
+          ))}
+        </Select>
+      )}
       <TextField label={searchLabel} type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
       <Button type="submit" variant="secondary">
         Search
