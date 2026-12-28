@@ -8,6 +8,7 @@ import { TextLink } from "@/components/section";
 import { type Booking, deliveredText, STATUS_NAMES, SLOT_NAMES, type BookingStatus } from "@/features/booking/api";
 import { PaymentState } from "@/features/payments/payment-state";
 import { BookingDetails } from "@/features/booking/booking-details";
+import { FoodInstructions } from "@/features/booking/food-instructions";
 import { request } from "@/lib/browser-api";
 import { longDate, mapLink, phoneNumber, rupees } from "@/lib/format";
 import { AdminTitle } from "./admin-shell";
@@ -92,6 +93,9 @@ export function AdminBookingPage({ params }: { params: Promise<{ number: string 
       <AdminTitle title={booking.bookingNumber}>
         <p>{STATUS_NAMES[booking.status]}</p>
       </AdminTitle>
+      <div className="mb-8 empty:hidden">
+        <FoodInstructions needs={booking.needs} audience="kitchen" />
+      </div>
       <StatusChange statuses={booking.nextStatuses} actions={ACTIONS} busy={status.isPending} error={status.error} onChange={(body, done) => status.mutate({ method: "PATCH", path: `${path}/status`, body }, { onSuccess: done })}>
         {booking.status === "PENDING" && !booking.isMenuWaiting && "Ask for payment, and the booking is confirmed as soon as it is paid. Or confirm without it. Confirming checks the date and the price again."}
         {booking.status === "AWAITING_PAYMENT" && "The payment confirms this booking by itself. If it is paid and still waiting, the date was closed meanwhile."}

@@ -263,6 +263,19 @@ test("delivery is charged by itself, and follows the address", async ({ page, is
   await page.getByRole("button", { name: "Yes, cancel it" }).click();
 });
 
+/** What was chosen and nothing else, high on the page and nowhere a second time. */
+async function expectInstructions(page: Page, line: string, chosen: string[]) {
+  const section = page.getByRole("region", { name: "Important food instructions" });
+  await expect(section.getByText(line)).toBeVisible();
+  await expect(section.getByRole("listitem")).toHaveText(chosen);
+  for (const name of chosen) await expect(page.getByRole("listitem").filter({ hasText: new RegExp(`^${name}$`), visible: true })).toHaveCount(1);
+  const { y, x, width } = (await section.boundingBox())!;
+  const below = (await page.getByRole("heading", { name: "Event", exact: true }).boundingBox())!;
+  expect(y).toBeLessThan(page.viewportSize()!.height / 2);
+  expect(y).toBeLessThan(below.y);
+  expect(x + width).toBeLessThanOrEqual(page.viewportSize()!.width);
+}
+
 test("an onion preference is optional, one at a time, and reaches the kitchen", async ({ page, browser, isMobile }) => {
   test.setTimeout(60_000);
   await page.goto("/catering/book?menu=festive-veg-spread");
@@ -312,15 +325,17 @@ test("an onion preference is optional, one at a time, and reaches the kitchen", 
   await page.getByLabel("I accept the cancellation policy").check();
   await page.getByRole("button", { name: "Confirm booking" }).click();
   await expect(page.getByRole("heading", { name: "We have your request" })).toBeVisible();
-  await expect(page.getByRole("listitem").filter({ hasText: /^Without onions$/, visible: true })).toBeVisible();
+  await expectInstructions(page, "Your special food requirements", ["Less spice", "Without onions"]);
+  await expectAccessible(page);
   const number = new URL(page.url()).pathname.split("/").pop()!;
   expect(number).toMatch(/^1\d{8}$/);
 
-  const staffContext = await browser.newContext();
+  const staffContext = await browser.newContext({ viewport: page.viewportSize() });
   const staff = await staffContext.newPage();
   await staff.goto(`/admin/bookings/${number}`);
   await staffSignIn(staff);
-  await expect(staff.getByRole("listitem").filter({ hasText: /^Without onions$/ })).toBeVisible();
+  await expectInstructions(staff, "Kitchen: please follow these instructions", ["Less spice", "Without onions"]);
+  await expectAccessible(staff);
   await staffContext.close();
   await page.getByRole("button", { name: "Cancel request" }).click();
   await page.getByRole("button", { name: "Yes, cancel it" }).click();
@@ -386,6 +401,8 @@ test("a customer asks for menu changes, staff approve them, and the final price 
 
   await expect(page.getByRole("heading", { name: "We have your request" })).toBeVisible();
   const mine = page.getByRole("region", { name: "We are checking your menu changes" });
+  // No preference was chosen, so there is nothing to point at.
+  await expect(page.getByText("Important food instructions")).toHaveCount(0);
   await expectAsked(mine);
   await expect(mine.getByRole("heading", { name: "Original package" })).toBeVisible();
   await expect(mine.getByRole("heading", { name: "Final approved menu" })).toHaveCount(0);
