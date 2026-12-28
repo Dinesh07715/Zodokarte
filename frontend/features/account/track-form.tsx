@@ -40,13 +40,13 @@ export function TrackForm() {
       onSubmit={(event) => {
         event.preventDefault();
         const found = readReference(text);
-        setError(found ? undefined : "Enter the number as shown on your order, such as ZS- or ZB- and 8 letters or digits.");
+        setError(found ? undefined : "Enter the number as shown on your order. It has 9 digits.");
         if (!found) return;
         if (session.data.user?.role === "CUSTOMER") router.push(detailsPath(found));
         else setReference(found);
       }}
     >
-      <TextField label="Order or booking number" hint="It starts with ZS- for snacks or ZB- for catering." autoCapitalize="characters" autoComplete="off" maxLength={20} error={error} value={text} onChange={(e) => setText(e.target.value)} />
+      <TextField label="Order or booking number" hint="9 digits. Older numbers that start with ZS- or ZB- work too." autoCapitalize="characters" autoComplete="off" maxLength={20} error={error} value={text} onChange={(e) => setText(e.target.value)} />
       <Button type="submit">Track</Button>
     </form>
   );

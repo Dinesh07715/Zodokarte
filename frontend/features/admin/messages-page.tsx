@@ -9,6 +9,7 @@ import { TextLink } from "@/components/section";
 import { useSession } from "@/features/auth/api";
 import { request } from "@/lib/browser-api";
 import { dateTime } from "@/lib/format";
+import { adminPath } from "@/lib/navigation";
 import { AdminTitle } from "./admin-shell";
 import { useChange } from "./api";
 import { ListFilter, Pager, toQuery } from "./list-parts";
@@ -61,7 +62,7 @@ export function MessagesPage() {
             <div>
               <p className="text-lg font-semibold">{n.title}</p>
               {n.reference && (
-                <Link href={n.reference.startsWith("ZB") ? `/admin/bookings/${n.reference}` : `/admin/orders/${n.reference}`} className="text-green hover:underline">
+                <Link href={adminPath(n.reference)} className="text-green hover:underline">
                   {n.reference}
                 </Link>
               )}

@@ -5,7 +5,7 @@ import { addDays, businessDay } from '../common/business-time.js';
 import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
 import { geoOf } from '../common/point.js';
-import { newReference } from '../common/reference.js';
+import { newNumber } from '../common/reference.js';
 import { money } from '../common/response.js';
 import { DeliveryService, type Destination } from '../delivery/delivery.service.js';
 import { RoadDistanceService } from '../delivery/road-distance.service.js';
@@ -199,7 +199,7 @@ export class BookingsService {
       const agreed = toDelivery(quote);
       const created = await tx.booking.create({
         data: {
-          bookingNumber: newReference('ZB'),
+          bookingNumber: newNumber('booking'),
           customerId,
           status,
           holdExpiresAt: paysNow ? minutesFromNow(settings['payments.holdMinutes']) : null,

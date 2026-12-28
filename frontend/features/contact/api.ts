@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isBookingNumber } from "@/lib/navigation";
 
 export const REASONS = ["CATERING", "SNACKS", "EXISTING_ORDER", "OTHER"] as const;
 export type Reason = (typeof REASONS)[number];
@@ -19,4 +20,4 @@ const GREETINGS: Record<Reason, string> = {
   EXISTING_ORDER: "Hi! I have a question about my order.",
   OTHER: "Hi Zodokarte! I have a question.",
 };
-export const greeting = ({ reason, reference }: Topic) => (reference ? `Hi! I have a question about my ${reference.startsWith("ZB") ? "booking" : "order"} ${reference}.` : GREETINGS[reason]);
+export const greeting = ({ reason, reference }: Topic) => (reference ? `Hi! I have a question about my ${isBookingNumber(reference) ? "booking" : "order"} ${reference}.` : GREETINGS[reason]);

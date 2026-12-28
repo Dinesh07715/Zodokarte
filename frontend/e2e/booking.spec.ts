@@ -314,6 +314,7 @@ test("an onion preference is optional, one at a time, and reaches the kitchen", 
   await expect(page.getByRole("heading", { name: "We have your request" })).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: /^Without onions$/, visible: true })).toBeVisible();
   const number = new URL(page.url()).pathname.split("/").pop()!;
+  expect(number).toMatch(/^1\d{8}$/);
 
   const staffContext = await browser.newContext();
   const staff = await staffContext.newPage();

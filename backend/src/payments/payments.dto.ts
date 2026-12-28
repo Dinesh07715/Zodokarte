@@ -2,7 +2,8 @@ import { ApiProperty } from '@nestjs/swagger';
 import { IsIn, IsString, Matches, MaxLength } from 'class-validator';
 import { SHOWN_PURPOSES, type ShownPurpose } from './payment-rules.js';
 
-const IsReference = () => Matches(/^Z[BS]-?[\w-]{4,30}$/, { message: 'This is not a booking or order number.' });
+/** Nine digits, or ZB- or ZS- on older ones; see newNumber. */
+const IsReference = () => Matches(/^(?:[12]\d{8}|Z[BS]-?[\w-]{4,30})$/, { message: 'This is not a booking or order number.' });
 
 export class ReferenceDto {
   @ApiProperty({ description: 'Booking or order number' }) @IsReference() reference!: string;

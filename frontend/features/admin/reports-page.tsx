@@ -7,6 +7,7 @@ import { z } from "zod";
 import { Button, ErrorNotice, Loading, TextField } from "@/components/form";
 import { request } from "@/lib/browser-api";
 import { kitchenDay, longDate, monthName, phoneNumber, rupees, shiftMonth, shortDate } from "@/lib/format";
+import { adminPath } from "@/lib/navigation";
 import { AdminTitle } from "./admin-shell";
 import { MoneyChart } from "./chart";
 
@@ -88,7 +89,7 @@ export function ReportsPage() {
                     {data.outstanding.map((o) => (
                       <tr key={o.reference} className="border-t border-line">
                         <th scope="row" className="py-2.5 font-semibold text-green">
-                          <Link href={`/admin/${o.reference.startsWith("ZB") ? "bookings" : "orders"}/${o.reference}`} className="hover:underline">{o.reference}</Link>
+                          <Link href={adminPath(o.reference)} className="hover:underline">{o.reference}</Link>
                         </th>
                         <td>{o.name}, {phoneNumber(o.phone)}</td>
                         <td>{shortDate(o.date)}</td>

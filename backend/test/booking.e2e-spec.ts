@@ -70,7 +70,7 @@ describe('the complete journey', () => {
     const delivery = { start: `${DATE}T06:30:00.000Z`, end: `${DATE}T07:00:00.000Z` };
     expect(booking.deliverySlot).toEqual(delivery);
     expect(booking).not.toHaveProperty('eventType');
-    expect(booking.bookingNumber).toMatch(/^ZB-[2-9A-HJ-NP-Z]{8}$/);
+    expect(booking.bookingNumber).toMatch(/^1\d{8}$/);
     const dishes = booking.courses.flatMap((c) => c.dishes);
     expect(dishes).toContain('Guthuvankaya Curry');
     expect(dishes).toContain('Sample live counter');
@@ -256,6 +256,16 @@ describe('rules checked on the server', () => {
       await customer.post(`/api/v1/bookings/${bookingNumber}/cancel`).expect(200);
     }
     for (const onionPreference of ['BOTH', ['WITH_ONIONS', 'WITHOUT_ONIONS'], true]) await book({ needs: { ...needs, onionPreference } }, 400);
+  });
+
+  it('still finds, pays and shows bookings with an older number', async () => {
+    const { bookingNumber } = await book();
+    const older = 'ZB-7KQ2M9XA';
+    await t.prisma.booking.update({ where: { bookingNumber }, data: { bookingNumber: older } });
+    expect((await customer.get(`/api/v1/bookings/${older}`).expect(200)).body).toMatchObject({ bookingNumber: older });
+    await customer.get(`/api/v1/payments/due?reference=${older}`).expect(200);
+    await customer.get(`/api/v1/payments/due?reference=${(await book()).bookingNumber}`).expect(200);
+    await customer.get('/api/v1/payments/due?reference=312345678').expect(400);
   });
 
   it('no longer needs an event type, and ignores one from an older page', async () => {

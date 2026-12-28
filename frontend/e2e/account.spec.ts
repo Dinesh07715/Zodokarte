@@ -85,6 +85,7 @@ test("an order is tracked by its own customer only, and ordered again", async ({
   await expect(page.getByRole("heading", { name: "We have your order" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Order again" })).toBeHidden();
   const number = new URL(page.url()).pathname.split("/").pop()!;
+  expect(number).toMatch(/^2\d{8}$/);
 
   // Someone else with the number learns nothing about it.
   const strangerContext = await browser.newContext();
@@ -94,7 +95,7 @@ test("an order is tracked by its own customer only, and ordered again", async ({
   await stranger.getByRole("button", { name: "Track", exact: true }).click();
   await expect(stranger.getByText("Enter the number as shown on your order")).toBeVisible();
   await expectAccessible(stranger);
-  await stranger.getByLabel("Order or booking number").fill(number.toLowerCase().replace("-", " "));
+  await stranger.getByLabel("Order or booking number").fill(number.replace(/(\d{3})(?=\d)/g, "$1 "));
   await stranger.getByRole("button", { name: "Track", exact: true }).click();
   await enterCode(stranger, newPhone());
   await expect(stranger).toHaveURL(new RegExp(`/my-orders/${number}$`));
@@ -102,6 +103,13 @@ test("an order is tracked by its own customer only, and ordered again", async ({
   await expect(stranger.getByText("If you ordered with another mobile number")).toBeVisible();
   await expect(stranger.getByText("1 Test Street")).toHaveCount(0);
   await expectAccessible(stranger);
+  // Numbers given before they were digits alone.
+  for (const [typed, path] of [["zb 7kq2m9xa", "/my-bookings/ZB-7KQ2M9XA"], ["ZS-7KQ2M9XA", "/my-orders/ZS-7KQ2M9XA"], ["123456789", "/my-bookings/123456789"]]) {
+    await stranger.goto("/track");
+    await stranger.getByLabel("Order or booking number").fill(typed);
+    await stranger.getByRole("button", { name: "Track", exact: true }).click();
+    await expect(stranger).toHaveURL(new RegExp(`${path}$`));
+  }
   await strangerContext.close();
 
   await page.goto("/track");
