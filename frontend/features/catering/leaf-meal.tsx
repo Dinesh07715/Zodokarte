@@ -201,3 +201,36 @@ export function LeafMeal({ dishes, label, className }: { dishes: Dish[]; label: 
     </svg>
   );
 }
+
+const DISCS = [mix("terracotta", 38, "white"), mix("spice", 55, "white"), mix("green", 32, "white"), mix("spice", 34, "cream")];
+const SPOTS = [[-17, -15], [18, -14], [0, 18]] as const;
+
+/** A round picture of up to three dishes, for a category. `isNew` stands for a menu that is still to be made. */
+export function PlateIcon({ dishes, tone, isNew }: { dishes: Dish[]; tone: number; isNew?: boolean }) {
+  const drawn = dishes.map(toPortion).filter((p) => p !== null);
+  const portions = [...new Map(drawn.map((p) => [p.shape + p.fill, p])).values()].slice(0, 3);
+  // Something to look at where a dish is of a kind that has no drawing of its own.
+  if (portions.length === 0) portions.push(portion("mound", mix("terracotta", 60, "spice"), mix("spice", 70, "white")));
+  return (
+    <svg viewBox="0 0 160 160" aria-hidden className="size-full">
+      <ellipse cx={80} cy={150} rx={48} ry={5} fill="var(--color-charcoal)" opacity={0.12} />
+      <circle cx={80} cy={74} r={70} fill={DISCS[tone % DISCS.length]} />
+      <circle cx={80} cy={76} r={52} fill="var(--color-charcoal)" opacity={0.1} />
+      <circle cx={80} cy={73} r={52} fill="var(--color-white)" />
+      <circle cx={80} cy={73} r={45} fill="none" stroke="var(--color-line)" strokeWidth={1.5} />
+      {isNew ? (
+        <path d="M80 52v42M59 73h42" stroke="var(--color-terracotta)" strokeWidth={9} strokeLinecap="round" />
+      ) : portions.length === 1 ? (
+        <g transform={`translate(80 73) scale(${Math.round(3800 / RADIUS[portions[0]!.shape]) / 100})`}>
+          <Food {...portions[0]!} seed={tone + 1} />
+        </g>
+      ) : (
+        portions.map((p, i) => (
+          <g key={i} transform={`translate(${80 + SPOTS[i]![0]} ${73 + SPOTS[i]![1]}) scale(${Math.round(1750 / RADIUS[p.shape]) / 100})`}>
+            <Food {...p} seed={tone + i + 1} />
+          </g>
+        ))
+      )}
+    </svg>
+  );
+}

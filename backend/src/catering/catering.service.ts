@@ -29,7 +29,8 @@ export class CateringService {
     const [menus, maxGuests] = await Promise.all([
       this.prisma.cateringMenu.findMany({
         where: { isActive: true, deletedAt: null, isFeatured: featured },
-        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+        // As the owner ordered the categories. Menus without one come last.
+        orderBy: [{ category: { sortOrder: 'asc' } }, { sortOrder: 'asc' }, { name: 'asc' }],
         include: { items: dishLines, category: true },
       }),
       this.settings.get('catering.maxGuests'),

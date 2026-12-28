@@ -14,8 +14,8 @@ import { SignOutButton } from "@/features/auth/login-page";
 import { ContactButtons } from "@/features/contact/contact-buttons";
 import { PaymentState } from "@/features/payments/payment-state";
 import { request, RequestError } from "@/lib/browser-api";
-import { longDate, rupees } from "@/lib/format";
-import { booking, bookingSummary, deliveredText, type Booking, SLOT_NAMES, STATUS_NAMES, type BookingStatus } from "./api";
+import { longDate } from "@/lib/format";
+import { booking, bookingSummary, deliveredText, type Booking, SLOT_NAMES, STATUS_NAMES, totalText, type BookingStatus } from "./api";
 import { BookingDetails } from "./booking-details";
 import { FoodInstructions } from "./food-instructions";
 import { MenuRequestDetails } from "./menu-request";
@@ -67,9 +67,9 @@ function BookingList() {
             </Link>
           </h2>
           <p className="mt-2">
-            {SLOT_NAMES[b.slot]}{b.deliverySlot && `, ${deliveredText(b.deliverySlot)}`}, {b.menuName}, {b.guestCount} guests, {rupees(b.totalAmount)}
+            {SLOT_NAMES[b.slot]}{b.deliverySlot && `, ${deliveredText(b.deliverySlot)}`}, {b.menuName}, {b.guestCount} guests, {totalText(b)}
           </p>
-          {b.isMenuWaiting && <p className="font-medium">We are checking your menu changes</p>}
+          {b.isMenuWaiting && <p className="font-medium">{b.isPriceOpen ? "We are checking your menu and its price" : "We are checking your menu changes"}</p>}
           <PaymentState {...b} isCancelled={b.status === "CANCELLED"} />
           <p className="text-muted">{b.bookingNumber}</p>
         </li>
@@ -92,6 +92,10 @@ const MENU_REQUESTS: Record<NonNullable<Booking["menuRequest"]>["state"], { titl
   PENDING: { title: "We are checking your menu changes", text: "You will see the final menu and price here before you pay anything." },
   APPROVED: { title: "Your final menu", text: "Please check the final menu and price before you pay." },
   REJECTED: { title: "We could not make your menu changes", text: "Your booking has the original package, at its original price." },
+};
+
+const OWN_MENU_REQUESTS: Partial<typeof MENU_REQUESTS> = {
+  PENDING: { title: "We are checking your menu", text: "You will see the final menu and its price here before you pay anything." },
 };
 
 /** Also shown while the number in the address is not known yet. */
@@ -142,6 +146,7 @@ function BookingView({ number }: { number: string }) {
   }
   const { title, text } = HEADLINES[query.data.status];
   const { menuRequest } = query.data;
+  const about = menuRequest && ((menuRequest.isOwn && OWN_MENU_REQUESTS[menuRequest.state]) || MENU_REQUESTS[menuRequest.state]);
   return (
     <>
       <PageHeader title={title}>
@@ -152,9 +157,9 @@ function BookingView({ number }: { number: string }) {
       </PageHeader>
       <div className="container-page space-y-10 pb-20">
         <FoodInstructions needs={query.data.needs} audience="customer" />
-        {menuRequest && (
-          <MenuRequestDetails booking={query.data} title={MENU_REQUESTS[menuRequest.state].title}>
-            {query.data.canCancel && <p className="text-lg">{MENU_REQUESTS[menuRequest.state].text}</p>}
+        {about && (
+          <MenuRequestDetails booking={query.data} title={about.title}>
+            {query.data.canCancel && <p className="text-lg">{about.text}</p>}
           </MenuRequestDetails>
         )}
         <BookingPayment booking={query.data} queryKey={queryKey} />

@@ -18,16 +18,21 @@ interface DecisionProps {
 
 const TITLES = { PENDING: "Menu changes to approve", APPROVED: "Menu changes: approved", REJECTED: "Menu changes: rejected" };
 
+const OWN_TITLES: Partial<typeof TITLES> = { PENDING: "Own menu: set the price", APPROVED: "Own menu: approved" };
+/** Staff only have to enter the amount. */
+const OWN_PRICE: Charge = { name: "Your menu", chargeType: "PER_PERSON", price: "" };
+
 /** The changes a customer asked for, with the decision while it can still be taken. */
 export function MenuDecision({ booking, ...props }: DecisionProps) {
   const [isEditing, setIsEditing] = useState(false);
   const request = booking.menuRequest;
   if (!request) return null;
+  const { isOwn } = request;
   const isOpen = booking.status === "PENDING";
   return (
     <div className="mb-10 space-y-6">
-      <MenuRequestDetails booking={booking} title={TITLES[request.state]}>
-        {isOpen && request.state === "PENDING" && <p>Decide on this first. After that you can ask for payment or confirm the booking.</p>}
+      <MenuRequestDetails booking={booking} title={(isOwn && OWN_TITLES[request.state]) || TITLES[request.state]}>
+        {isOpen && request.state === "PENDING" && <p>{isOwn ? "The customer chose these dishes one by one. Set the price first." : "Decide on this first."} After that you can ask for payment or confirm the booking.</p>}
       </MenuRequestDetails>
       {isOpen && (request.state === "PENDING" || isEditing) && <DecisionForm key={request.decidedAt} booking={booking} request={request} {...props} onDecide={(body) => props.onDecide(body, () => setIsEditing(false))} />}
       {isOpen && request.state !== "PENDING" && !isEditing && (
@@ -46,7 +51,7 @@ function DecisionForm({ booking, request, busy, error, onDecide }: Omit<Decision
     const { changes, requirements } = request.agreed ?? request.asked;
     return { changes: toChanges(changes), requirements: requirements ?? "" };
   });
-  const [charges, setCharges] = useState<Charge[]>(request.charges);
+  const [charges, setCharges] = useState<Charge[]>(request.isOwn && request.charges.length === 0 ? [OWN_PRICE] : request.charges);
   const [note, setNote] = useState(request.note ?? "");
   const [problem, setProblem] = useState<string | null>(null);
   const cost = (list: Charge[]) => list.reduce((sum, { price, chargeType }) => sum + (isAmount(price) ? Number(price) * (chargeType === "FLAT" ? 1 : booking.guestCount) : 0), 0);
@@ -57,6 +62,7 @@ function DecisionForm({ booking, request, busy, error, onDecide }: Omit<Decision
     const missing = unfinished(wishes)[0];
     if (missing) return setProblem(`Write what is served instead of ${missing}.`);
     if (charges.some(({ name, price }) => !name.trim() || !isAmount(price))) return setProblem("Give every charge a name and an amount in rupees, such as 15 or 15.50.");
+    if (request.isOwn && cost(charges) === 0) return setProblem("Set the price of this menu.");
     setProblem(null);
     onDecide({ decision: "APPROVED", ...(toMenuRequest(wishes) ?? { changes: [] }), charges: charges.map((charge) => ({ ...charge, price: charge.price.trim() })), note });
   };
@@ -84,8 +90,8 @@ function DecisionForm({ booking, request, busy, error, onDecide }: Omit<Decision
       <DishChoices courses={request.package} changes={wishes.changes} onChange={(changes) => setWishes({ ...wishes, changes })} isChecked={problem !== null} />
       <TextArea label="Special requirements you agree to" rows={3} maxLength={1000} value={wishes.requirements} onChange={(e) => setWishes({ ...wishes, requirements: e.target.value })} />
       <fieldset className="space-y-4">
-        <legend className="font-semibold">Additional charges</legend>
-        <p className="text-muted">Removing a dish does not lower the price.</p>
+        <legend className="font-semibold">{request.isOwn ? "Price of this menu" : "Additional charges"}</legend>
+        <p className="text-muted">{request.isOwn ? "The customer sees this price before paying." : "Removing a dish does not lower the price."}</p>
         {charges.map((charge, i) => (
           <div key={i} role="group" aria-label={`Charge ${i + 1}`} className="grid items-start gap-3 border-t border-line pt-4 sm:grid-cols-[1.5fr_1fr_1fr_auto]">
             <TextField label="What for" maxLength={100} value={charge.name} onChange={(e) => setCharge(i, { name: e.target.value })} />
@@ -108,7 +114,7 @@ function DecisionForm({ booking, request, busy, error, onDecide }: Omit<Decision
           </Button>
         )}
       </fieldset>
-      <TextArea label="Message to the customer" hint="Needed when you reject." rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+      <TextArea label="Message to the customer" hint={request.isOwn ? "If you cannot cook this, cancel the booking above." : "Needed when you reject."} rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
       <p className="text-lg" aria-live="polite">
         New total for {booking.guestCount} guests: <strong className="font-semibold text-terracotta">{rupees(total)}</strong>
       </p>
@@ -116,7 +122,7 @@ function DecisionForm({ booking, request, busy, error, onDecide }: Omit<Decision
       <ErrorNotice error={error} />
       <div className="flex flex-wrap gap-3">
         <Button type="submit" busy={busy}>Approve menu</Button>
-        <Button variant="danger" busy={busy} onClick={reject}>Reject changes</Button>
+        {!request.isOwn && <Button variant="danger" busy={busy} onClick={reject}>Reject changes</Button>}
       </div>
     </form>
   );

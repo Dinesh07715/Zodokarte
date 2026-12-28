@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
 
-const PAGES = ["/", "/catering", "/catering/bagara-special", "/catering/bagara-special/customise", "/catering/book?menu=bagara-special", "/snacks", "/snacks?search=sample&sort=price-low", "/cart", "/checkout", "/today-menu", "/track", "/about", "/contact", "/terms", "/login", "/admin/login"];
+const PAGES = ["/", "/catering", "/categories/sweets", "/catering/make-your-own", "/catering/bagara-special", "/catering/bagara-special/customise", "/catering/book?menu=bagara-special", "/snacks", "/snacks?search=sample&sort=price-low", "/cart", "/checkout", "/today-menu", "/track", "/about", "/contact", "/terms", "/login", "/admin/login"];
 
 for (const path of PAGES) {
   test(`${path} is accessible and fits the screen`, async ({ page }) => {
@@ -15,6 +15,19 @@ for (const path of PAGES) {
     expect(problems).toEqual([]);
   });
 }
+
+test("a category leads to its menus, and to nothing else", async ({ page }) => {
+  await page.goto("/");
+  const categories = page.getByRole("navigation", { name: "Categories" });
+  await categories.getByRole("link", { name: "Breads", exact: true }).click();
+  await expect(page).toHaveURL(/\/categories\/breads$/);
+  await expect(page.getByRole("heading", { name: "Breads", level: 1 })).toBeVisible();
+  await expect(page.getByRole("article").filter({ hasText: "Festive Veg Spread" })).toBeVisible();
+  // It has no bread.
+  await expect(page.getByRole("article").filter({ hasText: "Everyday Veg Meal" })).toHaveCount(0);
+  await categories.getByRole("link", { name: "Make your own menu" }).click();
+  await expect(page.getByRole("heading", { name: "Make your own menu", level: 1 })).toBeVisible();
+});
 
 test("every internal link leads somewhere", async ({ request }) => {
   const queue = ["/"];
@@ -42,7 +55,7 @@ test("while online booking is closed, the chosen menu goes into an enquiry or a 
 
 test("unknown addresses say so and stay out of search results", async ({ page }) => {
   expect((await page.goto("/nope"))?.status()).toBe(404);
-  for (const path of ["/catering/nope", "/snacks/nope"]) {
+  for (const path of ["/catering/nope", "/categories/nope", "/snacks/nope"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
     await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached();

@@ -1,15 +1,15 @@
 import { rupees } from "@/lib/format";
 import { hasAdvance, type Price } from "./api";
 
-export function PriceSummary({ price, guestCount }: { price: Price; guestCount: number }) {
+export function PriceSummary({ price, guestCount, isPriceOpen }: { price: Price; guestCount: number; isPriceOpen?: boolean }) {
   const { delivery } = price;
   const hasPerPersonExtras = price.pricePerPerson !== price.basePricePerPerson;
   return (
     <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-2">
       <dt>
-        Menu, {rupees(price.basePricePerPerson)} × {guestCount} guests
+        {isPriceOpen || Number(price.basePricePerPerson) === 0 ? "Your own menu" : `Menu, ${rupees(price.basePricePerPerson)} × ${guestCount} guests`}
       </dt>
-      <dd className="text-right">{rupees(Number(price.basePricePerPerson) * guestCount)}</dd>
+      <dd className="text-right">{isPriceOpen ? "Not set yet" : Number(price.basePricePerPerson) === 0 ? "" : rupees(Number(price.basePricePerPerson) * guestCount)}</dd>
       {price.lines.map((line, i) => (
         <div key={i} className="contents">
           <dt>
@@ -19,7 +19,7 @@ export function PriceSummary({ price, guestCount }: { price: Price; guestCount: 
           <dd className="text-right">{Number(line.totalPrice) > 0 ? rupees(line.totalPrice) : "No extra charge"}</dd>
         </div>
       ))}
-      {hasPerPersonExtras && (
+      {hasPerPersonExtras && Number(price.basePricePerPerson) > 0 && (
         <>
           <dt className="text-muted">Price per person with your changes</dt>
           <dd className="text-right text-muted">{rupees(price.pricePerPerson)}</dd>
@@ -34,7 +34,7 @@ export function PriceSummary({ price, guestCount }: { price: Price; guestCount: 
         </>
       )}
       <dt className="border-t border-line pt-3 text-xl font-semibold">{delivery?.charge === null ? "Total without delivery" : "Total"}</dt>
-      <dd className="border-t border-line pt-3 text-right text-xl font-semibold text-terracotta">{rupees(price.totalAmount)}</dd>
+      <dd className="border-t border-line pt-3 text-right text-xl font-semibold text-terracotta">{isPriceOpen ? "Not set yet" : rupees(price.totalAmount)}</dd>
       {hasAdvance(price) && (
         <>
           <dt>Advance</dt>

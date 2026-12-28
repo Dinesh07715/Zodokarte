@@ -1,7 +1,7 @@
 import { money } from '../common/response.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { BookedCourseResponse, BookingResponse, BookingSummaryResponse, DeliveryPriceResponse, DeliverySlotResponse, MenuRequestResponse, PriceResponse, ScheduleResponse } from './bookings.dto.js';
-import { isWaiting, menuRequestOf, type MenuRequest } from './menu-request.js';
+import { isPriceOpen, isWaiting, menuRequestOf, type MenuRequest } from './menu-request.js';
 import type { Quote } from './pricing.js';
 
 export const bookingInclude = {
@@ -70,6 +70,7 @@ export const toSummary = (booking: Omit<BookingRow, keyof typeof bookingInclude>
   advanceAmount: money(booking.advanceAmount),
   amountPaid: money(booking.amountPaid),
   isMenuWaiting: booking.status === 'PENDING' && isWaiting(booking),
+  isPriceOpen: isPriceOpen(booking),
 });
 
 const toSchedule = ({ functionStartsAt, deliveryAt, servingAt, setupAt }: BookingRow): ScheduleResponse | null =>
@@ -85,7 +86,7 @@ function toMenuRequest(booking: BookingRow): MenuRequestResponse | null {
   if (!request) return null;
   const { state, asked, agreed, note, decidedAt, chargeIds } = request;
   const charges = chargeIds.flatMap((id) => booking.customizations.filter((line) => line.id === id));
-  return { state, package: toCourses(request.package), asked, agreed, charges: charges.map(({ name, chargeType, unitPrice }) => ({ name, chargeType, price: money(unitPrice) })), note, decidedAt };
+  return { state, isOwn: !!request.isOwn, package: toCourses(request.package), asked, agreed, charges: charges.map(({ name, chargeType, unitPrice }) => ({ name, chargeType, price: money(unitPrice) })), note, decidedAt };
 }
 
 export function toBooking(booking: BookingRow): BookingResponse {

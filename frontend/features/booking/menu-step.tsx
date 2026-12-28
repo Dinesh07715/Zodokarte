@@ -3,23 +3,27 @@
 import Image from "next/image";
 import { useId, type ReactNode } from "react";
 import { Button } from "@/components/form";
+import { TextLink } from "@/components/section";
 import { rupees } from "@/lib/format";
 import type { BookableMenu } from "./booking-wizard";
+import { OWN_MENU } from "./menu-wishes";
 
 export const fitsMenu = (menu: BookableMenu, guests: number) => guests >= menu.minGuests && guests <= menu.maxGuests;
 /** Before changes and extras. What is charged comes from the API. */
 const menuTotal = (menu: BookableMenu, guests: number) => rupees(Number(menu.pricePerPerson) * guests);
+const PRICE_LATER = "We set the price after we check your dishes";
 
 interface MenuChoiceProps {
   menus: BookableMenu[];
   guests: number;
   chosen: string | null;
   onChoose: (slug: string) => void;
+  canMakeOwn?: boolean;
 }
 
-export function MenuChoice({ menus, guests, chosen, onChoose }: MenuChoiceProps) {
+export function MenuChoice({ menus, guests, chosen, onChoose, canMakeOwn }: MenuChoiceProps) {
   const id = useId();
-  const comparable = menus.filter((menu) => fitsMenu(menu, guests));
+  const comparable = menus.filter((menu) => menu.pricePerPerson !== null && fitsMenu(menu, guests));
   return (
     <fieldset className="min-w-0">
       <legend className="mb-3 text-lg">Your date is free. Menus for {guests} guests:</legend>
@@ -37,8 +41,8 @@ export function MenuChoice({ menus, guests, chosen, onChoose }: MenuChoiceProps)
                 </label>
                 <div id={`${id}-${menu.slug}-about`}>
                   <p>
-                    <strong className="font-semibold text-terracotta">{rupees(menu.pricePerPerson)}</strong> per plate
-                    {fits && `, ${menuTotal(menu, guests)} for ${guests} guests`}
+                    {menu.pricePerPerson === null ? PRICE_LATER : <><strong className="font-semibold text-terracotta">{rupees(menu.pricePerPerson)}</strong> per plate</>}
+                    {menu.pricePerPerson !== null && fits && `, ${menuTotal(menu, guests)} for ${guests} guests`}
                   </p>
                   {menu.description && <p>{menu.description}</p>}
                   <p className="text-muted">
@@ -58,6 +62,7 @@ export function MenuChoice({ menus, guests, chosen, onChoose }: MenuChoiceProps)
           );
         })}
       </div>
+      {canMakeOwn && <p className="mt-5"><TextLink href={`/catering/${OWN_MENU}`}>{menus.some((menu) => menu.slug === OWN_MENU) ? "Change the dishes of your own menu" : "Or make your own menu"}</TextLink></p>}
     </fieldset>
   );
 }
@@ -70,8 +75,8 @@ export function ChosenMenu({ menu, guests, change }: { menu: BookableMenu; guest
         <p className="text-muted">Your menu</p>
         <h3 id="chosen-menu" className="text-xl text-green">{menu.name}</h3>
         <p className="mt-1">
-          <strong className="font-semibold text-terracotta">{rupees(menu.pricePerPerson)}</strong> per plate
-          {guests !== null && `, ${menuTotal(menu, guests)} for ${guests} guests`}
+          {menu.pricePerPerson === null ? PRICE_LATER : <><strong className="font-semibold text-terracotta">{rupees(menu.pricePerPerson)}</strong> per plate</>}
+          {menu.pricePerPerson !== null && guests !== null && `, ${menuTotal(menu, guests)} for ${guests} guests`}
         </p>
         <p className="mt-1 text-muted">{menu.courses.flatMap((course) => course.dishes).join(", ")}</p>
         <div className="mt-3">{change}</div>
@@ -110,7 +115,7 @@ function CompareMenus({ menus, guests, chosen, onChoose }: MenuChoiceProps) {
             </tr>
           </thead>
           <tbody>
-            {row("Per plate", (menu) => rupees(menu.pricePerPerson))}
+            {row("Per plate", (menu) => rupees(menu.pricePerPerson!))}
             {row(`${guests} guests`, (menu) => menuTotal(menu, guests))}
             {courses.map((name) => row(name, (menu) => menu.courses.find((course) => course.name === name)?.dishes.join(", ") ?? <span className="text-muted">None</span>))}
             {row("Choose", (menu) =>

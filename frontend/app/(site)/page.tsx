@@ -4,6 +4,7 @@ import { ButtonLink } from "@/components/button-link";
 import { JsonLd } from "@/components/json-ld";
 import { Section, TextLink } from "@/components/section";
 import { getMenus, getPopularDishes, type Menu } from "@/features/catering/api";
+import { CategoryRow } from "@/features/catering/category-row";
 import { LeafMeal } from "@/features/catering/leaf-meal";
 import { MenuGrid } from "@/features/catering/menu-card";
 import { TodaysMenu } from "@/features/catering/todays-menu";
@@ -41,6 +42,10 @@ export default async function HomePage() {
       <JsonLd data={businessData(settings)} />
       <JsonLd data={websiteData(settings)} />
       <Hero settings={settings} menu={menus.at(-1)} />
+
+      <Section title="Shop by categories" intro="Tap a category to see its menus." tone="sand">
+        <CategoryRow />
+      </Section>
 
       {menus.length > 0 && (
         <Section

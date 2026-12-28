@@ -48,15 +48,19 @@ export function MenuRequestDetails({ booking, title, children }: { booking: Book
       <h2 id="menu-request" className="text-2xl text-green">{title}</h2>
       {children}
       <div className={`grid items-start gap-4 md:grid-cols-2 ${agreed ? "lg:grid-cols-3" : ""}`}>
-        <Column title="Original package" className="border-line bg-white">
-          <p className="mb-2">
-            {booking.menuName}, {rupees(price.basePricePerPerson)} per person
-          </p>
+        <Column title={request.isOwn ? "Dishes chosen" : "Original package"} className="border-line bg-white">
+          {!request.isOwn && (
+            <p className="mb-2">
+              {booking.menuName}, {rupees(price.basePricePerPerson)} per person
+            </p>
+          )}
           <Dishes courses={request.package} />
         </Column>
-        <Column title="Requested changes" className="border-spice bg-white">
-          <WishList {...asked} />
-        </Column>
+        {(asked.changes.length > 0 || asked.requirements) && (
+          <Column title={request.isOwn ? "Special requirements" : "Requested changes"} className="border-spice bg-white">
+            {request.isOwn ? <p className="whitespace-pre-line [overflow-wrap:anywhere]">{asked.requirements}</p> : <WishList {...asked} />}
+          </Column>
+        )}
         {agreed && (
           <Column title="Final approved menu" className="border-2 border-green bg-white md:col-span-2 lg:col-span-1">
             <Dishes courses={courses} />
@@ -66,7 +70,7 @@ export function MenuRequestDetails({ booking, title, children }: { booking: Book
                 <WishList {...agreed} />
               </div>
             ) : (
-              <p className="mt-3">The dishes stay as they are in the package.</p>
+              <p className="mt-3">{request.isOwn ? "All dishes as chosen." : "The dishes stay as they are in the package."}</p>
             )}
             <dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 border-t border-line pt-3">
               {request.charges.map((charge, i) => (

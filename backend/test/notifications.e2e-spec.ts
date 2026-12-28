@@ -107,6 +107,17 @@ describe('sending', () => {
     expect(approved!.body.text).toContain(`https://shop.example.com/my-bookings/${number}`);
   });
 
+  it('names the dishes of an own menu, and no price before there is one', async () => {
+    await book(201, { menuSlug: undefined, ownMenu: { dishes: ['White Rice'], others: ['Gongura Pappu'] }, expectedTotal: '0.00' });
+    await send();
+    expect(sent).toHaveLength(2);
+    for (const { body } of sent) {
+      expect(body.text).toContain('White Rice, Gongura Pappu');
+      expect(body.text).toContain('not set yet');
+      expect(body.text).not.toContain('otal is ₹0');
+    }
+  });
+
   it('sends nothing about a change that did not happen', async () => {
     await book(409);
     expect(await t.prisma.notification.count()).toBe(0);

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { use, useState } from "react";
 import { Button, ErrorNotice, TextField } from "@/components/form";
 import { TextLink } from "@/components/section";
-import { type Booking, deliveredText, STATUS_NAMES, SLOT_NAMES, type BookingStatus } from "@/features/booking/api";
+import { type Booking, deliveredText, STATUS_NAMES, SLOT_NAMES, totalText, type BookingStatus } from "@/features/booking/api";
 import { PaymentState } from "@/features/payments/payment-state";
 import { BookingDetails } from "@/features/booking/booking-details";
 import { FoodInstructions } from "@/features/booking/food-instructions";
@@ -43,7 +43,7 @@ export function BookingsPage() {
             </div>
             <div>
               <p>
-                {b.menuName}, {rupees(b.totalAmount)}
+                {b.menuName}, {totalText(b)}
               </p>
               <p className="text-muted">
                 {b.contactName}, {phoneNumber(b.contactPhone)}
@@ -51,7 +51,7 @@ export function BookingsPage() {
             </div>
             <div>
               <p className="font-semibold text-terracotta">{STATUS_NAMES[b.status]}</p>
-              {b.isMenuWaiting && <p className="font-semibold">Menu changes to approve</p>}
+              {b.isMenuWaiting && <p className="font-semibold">{b.isPriceOpen ? "Set the price of this menu" : "Menu changes to approve"}</p>}
               <PaymentState {...b} isCancelled={b.status === "CANCELLED"} />
               <p className="text-muted">{b.bookingNumber}</p>
             </div>
@@ -145,7 +145,7 @@ export function AdminBookingPage({ params }: { params: Promise<{ number: string 
       <MenuDecision booking={booking} busy={menu.isPending} error={menu.error} onDecide={(body, done) => menu.mutate({ method: "POST", path: `${path}/menu-request`, body }, { onSuccess: done })} />
       <BookingDetails booking={booking} />
       <p className="mt-8">{typeof booking.distanceKm === "number" ? `${booking.distanceKm} km by road from your kitchen.` : "The road distance is not known."} {deliveryNote(booking.price.delivery)}</p>
-      <PaymentsFor reference={booking.bookingNumber} balance={booking.status === "CANCELLED" ? "0" : booking.balanceAmount} queryKey={queryKey} />
+      <PaymentsFor reference={booking.bookingNumber} balance={booking.status === "CANCELLED" || booking.isPriceOpen ? "0" : booking.balanceAmount} queryKey={queryKey} />
       <p className="mt-8"><TextLink href={mapLink(booking.venue)}>Open the address in Google Maps</TextLink></p>
       <NoteList notes={booking.notes} busy={addNote.isPending} error={addNote.error} onAdd={(body, done) => addNote.mutate({ method: "POST", path: `${path}/notes`, body: { body } }, { onSuccess: done })} />
     </>

@@ -32,6 +32,8 @@ export class AdminMenuRequestsService {
       if (!request) throw new ConflictException({ code: 'NO_MENU_REQUEST', message: 'The customer asked for no changes to this menu.' });
       if (booking.status !== 'PENDING') throw new ConflictException({ code: 'MENU_REQUEST_CLOSED', message: 'The menu can only be changed until you ask for payment or confirm the booking.' });
 
+      if (request.isOwn && !isApproved) throw new ConflictException({ code: 'NO_PACKAGE', message: 'The customer chose these dishes, so there is no package to go back to. Change the dishes, or cancel the booking.' });
+
       const changes = isApproved ? dto.changes.map(({ dish, replacement }) => ({ dish, replacement: replacement ?? null })) : [];
       const stray = strayChange(request.package, changes);
       if (stray) throw new UnprocessableEntityException({ code: 'MENU_REQUEST_INVALID', message: `${stray.dish} is not a dish of this package, or is changed twice.` });
@@ -43,6 +45,7 @@ export class AdminMenuRequestsService {
         const unitPrice = new Prisma.Decimal(price);
         return { bookingId: booking.id, type: 'ADDON' as const, name, chargeType, unitPrice, totalPrice: chargeType === 'FLAT' ? unitPrice : unitPrice.mul(booking.guestCount) };
       });
+      if (request.isOwn && charges.every((charge) => charge.unitPrice.isZero())) throw new UnprocessableEntityException({ code: 'PRICE_REQUIRED', message: 'Set the price of this menu: the dishes have none of their own.' });
       const sum = (lines: { chargeType: string; unitPrice: Prisma.Decimal }[], type: string) => lines.reduce((total, line) => (line.chargeType === type ? total.add(line.unitPrice) : total), ZERO);
       const pricePerPerson = booking.pricePerPerson.sub(sum(before, 'PER_PERSON')).add(sum(charges, 'PER_PERSON'));
       const additionalCharges = booking.additionalCharges.sub(sum(before, 'FLAT')).add(sum(charges, 'FLAT'));

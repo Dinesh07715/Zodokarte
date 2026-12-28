@@ -7,7 +7,7 @@ import { Button, ErrorNotice } from "@/components/form";
 import { TextLink } from "@/components/section";
 import { DetailBlock } from "@/components/details";
 import { useSession } from "@/features/auth/api";
-import { SLOT_NAMES, STATUS_NAMES } from "@/features/booking/api";
+import { SLOT_NAMES, STATUS_NAMES, totalText } from "@/features/booking/api";
 import { ORDER_STATUS_NAMES } from "@/features/orders/api";
 import { request } from "@/lib/browser-api";
 import { dateTime, longDate, phoneNumber, rupees } from "@/lib/format";
@@ -110,7 +110,7 @@ export function CustomerPage({ params }: { params: Promise<{ id: string }> }) {
                   {longDate(b.eventDate)}, {SLOT_NAMES[b.slot].toLowerCase()}
                 </Link>
                 <span className="block">
-                  {b.menuName}, {b.guestCount} guests, {rupees(b.totalAmount)}. {STATUS_NAMES[b.status]}
+                  {b.menuName}, {b.guestCount} guests, {totalText(b)}. {STATUS_NAMES[b.status]}
                 </span>
               </li>
             ))}
