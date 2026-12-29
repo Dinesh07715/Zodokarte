@@ -8,6 +8,7 @@ import { AdminTitle } from "./admin-shell";
 import { adminProduct, requestChange, type AdminProduct } from "./api";
 import { CategoryField, useProductCategoryChoice } from "./category-field";
 import { FreshForm, useFreshAfter } from "./fresh-form";
+import { addPacks, hasPack, PackSizes, SIZES, type Packs } from "./pack-sizes";
 import { PhotoField } from "./photo-field";
 import { PackagingField } from "./product-page";
 
@@ -17,13 +18,13 @@ export const NewProductPage = () => <FreshForm form={NewProduct} />;
 function NewProduct({ onLeave }: { onLeave: () => void }) {
   const router = useRouter();
   const category = useProductCategoryChoice();
-  const [draft, setDraft] = useState({ name: "", category: "", description: "", label: "", price: "", stock: "", imageUrl: "", packaging: [] as AdminProduct["packaging"] });
+  const [draft, setDraft] = useState({ name: "", category: "", description: "", packs: {} as Packs, imageUrl: "", packaging: [] as AdminProduct["packaging"] });
   const [isAsked, setIsAsked] = useState(false);
   /** Made, though a later step may have failed. What it has by then is not sent twice. */
   const [made, setMade] = useState<AdminProduct | null>(null);
   const create = useMutation({
     mutationFn: async (isShown: boolean) => {
-      const { name, description, packaging, label, price } = draft;
+      const { name, description, packaging, packs } = draft;
       let product = made;
       const send = async (...args: ["POST" | "PATCH", `/${string}`, object]) => {
         product = await requestChange(adminProduct, ...args);
@@ -32,9 +33,7 @@ function NewProduct({ onLeave }: { onLeave: () => void }) {
       };
       product ??= await send("POST", "/admin/products", { name, description, packaging, categoryId: await category.save(draft.category), isFeatured: false, sortOrder: 0 });
       const path = `/admin/products/${product.id}` as const;
-      if (product.variants.length === 0) product = await send("POST", `${path}/variants`, { label, price, isActive: true });
-      const pack = product.variants[0]!;
-      if (pack.quantity === 0 && Number(draft.stock) > 0) product = await send("POST", `${path}/variants/${pack.id}/stock`, { change: Number(draft.stock) });
+      product = await addPacks(product, packs, send);
       if (draft.imageUrl && product.images.length === 0) product = await send("POST", `${path}/images`, { url: draft.imageUrl, alt: name });
       if (isShown) product = await send("PATCH", `${path}/status`, { status: "ACTIVE" });
       return product.id;
@@ -52,7 +51,7 @@ function NewProduct({ onLeave }: { onLeave: () => void }) {
           event.preventDefault();
           setIsAsked(true);
           const { value } = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement;
-          if (draft.packaging.length > 0) create.mutate(value !== "hidden");
+          if (draft.packaging.length > 0 && hasPack(draft.packs)) create.mutate(value !== "hidden");
         }}
       >
         <fieldset disabled={!!made} className="grid items-start gap-5 sm:grid-cols-2">
@@ -62,11 +61,10 @@ function NewProduct({ onLeave }: { onLeave: () => void }) {
           <TextArea className="sm:col-span-2" label="Description (optional)" rows={2} maxLength={2000} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
           <PackagingField value={draft.packaging} onChange={(packaging) => setDraft({ ...draft, packaging })} />
         </fieldset>
-        <fieldset className="grid items-start gap-5 sm:grid-cols-3">
-          <legend className="mb-4 font-display text-2xl text-green">2. Price and stock</legend>
-          <TextField label="Pack" hint="Such as 250 g" required maxLength={50} value={draft.label} onChange={(e) => setDraft({ ...draft, label: e.target.value })} />
-          <TextField label="Price in rupees" hint="For one pack" inputMode="decimal" required value={draft.price} onChange={(e) => setDraft({ ...draft, price: e.target.value })} />
-          <TextField label="Packs to sell" hint="How many you have ready" inputMode="numeric" pattern="[0-9]+" required value={draft.stock} onChange={(e) => setDraft({ ...draft, stock: e.target.value })} />
+        <fieldset>
+          <legend className="mb-1 font-display text-2xl text-green">2. Sizes, prices and stock</legend>
+          <p className="text-muted">Customers see every size that has a price. Leave a size empty if you do not sell it.</p>
+          <PackSizes sizes={SIZES} value={draft.packs} onChange={(packs) => setDraft({ ...draft, packs })} />
         </fieldset>
         <section>
           <h2 className="mb-4 text-2xl text-green">3. Photograph</h2>
@@ -76,6 +74,11 @@ function NewProduct({ onLeave }: { onLeave: () => void }) {
           {isAsked && draft.packaging.length === 0 && (
             <p role="alert" className="font-medium text-terracotta">
               Please choose how it can be packed.
+            </p>
+          )}
+          {isAsked && !hasPack(draft.packs) && (
+            <p role="alert" className="font-medium text-terracotta">
+              Please enter the price of at least one size.
             </p>
           )}
           <div className="flex flex-wrap gap-3">

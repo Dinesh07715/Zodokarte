@@ -165,87 +165,92 @@ test("a dish is added with a photograph that goes straight to Cloudinary", async
   await expect(page.getByText("Hidden. On no menu")).toBeVisible();
 });
 
-test("the owner's photo replaces the drawing of a category, and goes again", async ({ page, isMobile }) => {
-  test.skip(isMobile, "All photos are saved together, so two runs at once would undo each other");
-  const url = "https://res.cloudinary.com/demo/image/upload/sample.jpg";
-  await page.route("**/api/v1/admin/uploads", (route) =>
-    route.fulfill({ json: route.request().method() === "GET" ? { isConnected: true } : { url: "https://api.cloudinary.com/v1_1/demo/image/upload", fields: { folder: "zodokarte/site", signature: "signed" } } }),
-  );
-  await page.route("https://api.cloudinary.com/**", (route) => route.fulfill({ json: { secure_url: url }, headers: { "Access-Control-Allow-Origin": "*" } }));
-  await page.route("**/_next/image?*", (route) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }));
-  await openAdmin(page, "/admin/categories/photos");
-  for (const [name, link] of [["Weddings", "See menus for weddings"], ["Make your own menu", "Choose your dishes"]] as const) {
-    const card = page.getByRole("form", { name: `Photo for ${name}` });
-    await card.getByLabel("Choose a photograph").setInputFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer: Buffer.from("photo bytes") });
-    await expect(card.getByAltText("The chosen photograph")).toBeVisible();
-    const refreshed = page.waitForResponse("**/refresh-content");
-    await card.getByRole("button", { name: `Save the photo for ${name}` }).click();
-    await refreshed;
-    await expect(card.getByRole("button", { name: /^Save/ })).toHaveCount(0);
+test.describe("photos of categories", () => {
+  // They are saved together, so one after the other.
+  test.describe.configure({ mode: "default" });
+
+  test("the owner's photo replaces the drawing of a category, and goes again", async ({ page, isMobile }) => {
+    test.skip(isMobile, "All photos are saved together, so two runs at once would undo each other");
+    const url = "https://res.cloudinary.com/demo/image/upload/sample.jpg";
+    await page.route("**/api/v1/admin/uploads", (route) =>
+      route.fulfill({ json: route.request().method() === "GET" ? { isConnected: true } : { url: "https://api.cloudinary.com/v1_1/demo/image/upload", fields: { folder: "zodokarte/site", signature: "signed" } } }),
+    );
+    await page.route("https://api.cloudinary.com/**", (route) => route.fulfill({ json: { secure_url: url }, headers: { "Access-Control-Allow-Origin": "*" } }));
+    await page.route("**/_next/image?*", (route) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }));
+    await openAdmin(page, "/admin/categories/photos");
+    for (const [name, link] of [["Weddings", "See menus for weddings"], ["Make your own menu", "Choose your dishes"]] as const) {
+      const card = page.getByRole("form", { name: `Photo for ${name}` });
+      await card.getByLabel("Choose a photograph").setInputFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer: Buffer.from("photo bytes") });
+      await expect(card.getByAltText("The chosen photograph")).toBeVisible();
+      const refreshed = page.waitForResponse("**/refresh-content");
+      await card.getByRole("button", { name: `Save the photo for ${name}` }).click();
+      await refreshed;
+      await expect(card.getByRole("button", { name: /^Save/ })).toHaveCount(0);
+      await expectAccessible(page);
+
+      const visitor = await page.context().newPage();
+      const picture = visitor.getByRole("listitem").filter({ has: visitor.getByRole("link", { name: link, exact: true }) }).locator(`img[src*="res.cloudinary.com"]`);
+      await expect(async () => {
+        await visitor.goto("/");
+        await expect(picture).toHaveCount(1, { timeout: 1000 });
+      }).toPass();
+      await card.getByRole("button", { name: "Remove photograph" }).click();
+      await card.getByRole("button", { name: `Save the photo for ${name}` }).click();
+      await expect(async () => {
+        await visitor.goto("/");
+        await expect(picture).toHaveCount(0, { timeout: 1000 });
+      }).toPass();
+      await visitor.close();
+    }
+  });
+
+  test("a new snack category with a photo is seen by customers at once", async ({ page, isMobile }) => {
+    test.skip(isMobile, "All photos are saved together, so two runs at once would undo each other");
+    const name = unique("snack kind");
+    const url = "https://res.cloudinary.com/demo/image/upload/sample.jpg";
+    await page.route("**/api/v1/admin/uploads", (route) =>
+      route.fulfill({ json: route.request().method() === "GET" ? { isConnected: true } : { url: "https://api.cloudinary.com/v1_1/demo/image/upload", fields: { folder: "zodokarte/site", signature: "signed" } } }),
+    );
+    await page.route("https://api.cloudinary.com/**", (route) => route.fulfill({ json: { secure_url: url }, headers: { "Access-Control-Allow-Origin": "*" } }));
+    await page.context().route("**/_next/image?*", (route) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }));
+    await openAdmin(page, "/admin/snack-categories");
+    await page.getByLabel("New category").fill(name);
+    await page.getByLabel("Choose a photograph").first().setInputFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer: Buffer.from("photo bytes") });
+    await expect(page.getByAltText("The chosen photograph")).toBeVisible();
     await expectAccessible(page);
+    await page.getByRole("button", { name: "Add category" }).click();
+    await expect(page.getByRole("button", { name: `Change ${name}` })).toBeVisible();
+    await expect(page.getByAltText("The chosen photograph")).toHaveCount(0);
 
     const visitor = await page.context().newPage();
-    const picture = visitor.getByRole("listitem").filter({ has: visitor.getByRole("link", { name: link, exact: true }) }).locator(`img[src*="res.cloudinary.com"]`);
+    const link = visitor.getByRole("link", { name, exact: true });
+    for (const path of ["/", "/snacks"]) {
+      await expect(async () => {
+        await visitor.goto(path);
+        await expect(link.locator(`img[src*="res.cloudinary.com"]`)).toHaveCount(1, { timeout: 1000 });
+      }).toPass();
+    }
+    await link.click();
+    await expect(visitor.getByText("No snacks here yet. Please check back soon.")).toBeVisible();
+
+    await page.getByRole("button", { name: `Change ${name}` }).click();
+    const form = page.getByRole("form", { name: `Change ${name}` });
+    await form.getByRole("button", { name: "Remove photograph" }).click();
+    await form.getByRole("button", { name: "Save" }).click();
+    // Without its photo it stays, until it is hidden.
     await expect(async () => {
       await visitor.goto("/");
-      await expect(picture).toHaveCount(1, { timeout: 1000 });
+      await expect(link).toHaveCount(1, { timeout: 1000 });
+      await expect(link.locator(`img[src*="res.cloudinary.com"]`)).toHaveCount(0, { timeout: 1000 });
     }).toPass();
-    await card.getByRole("button", { name: "Remove photograph" }).click();
-    await card.getByRole("button", { name: `Save the photo for ${name}` }).click();
+    await page.getByRole("button", { name: `Change ${name}` }).click();
+    await form.getByLabel("Shown on the website").uncheck();
+    await form.getByRole("button", { name: "Save" }).click();
     await expect(async () => {
       await visitor.goto("/");
-      await expect(picture).toHaveCount(0, { timeout: 1000 });
+      await expect(link).toHaveCount(0, { timeout: 1000 });
     }).toPass();
-    await visitor.close();
-  }
-});
-
-test("a new snack category with a photo is seen by customers at once", async ({ page, isMobile }) => {
-  test.skip(isMobile, "All photos are saved together, so two runs at once would undo each other");
-  const name = unique("snack kind");
-  const url = "https://res.cloudinary.com/demo/image/upload/sample.jpg";
-  await page.route("**/api/v1/admin/uploads", (route) =>
-    route.fulfill({ json: route.request().method() === "GET" ? { isConnected: true } : { url: "https://api.cloudinary.com/v1_1/demo/image/upload", fields: { folder: "zodokarte/site", signature: "signed" } } }),
-  );
-  await page.route("https://api.cloudinary.com/**", (route) => route.fulfill({ json: { secure_url: url }, headers: { "Access-Control-Allow-Origin": "*" } }));
-  await page.context().route("**/_next/image?*", (route) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }));
-  await openAdmin(page, "/admin/snack-categories");
-  await page.getByLabel("New category").fill(name);
-  await page.getByLabel("Choose a photograph").first().setInputFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer: Buffer.from("photo bytes") });
-  await expect(page.getByAltText("The chosen photograph")).toBeVisible();
-  await expectAccessible(page);
-  await page.getByRole("button", { name: "Add category" }).click();
-  await expect(page.getByRole("button", { name: `Change ${name}` })).toBeVisible();
-  await expect(page.getByAltText("The chosen photograph")).toHaveCount(0);
-
-  const visitor = await page.context().newPage();
-  const link = visitor.getByRole("link", { name, exact: true });
-  for (const path of ["/", "/snacks"]) {
-    await expect(async () => {
-      await visitor.goto(path);
-      await expect(link.locator(`img[src*="res.cloudinary.com"]`)).toHaveCount(1, { timeout: 1000 });
-    }).toPass();
-  }
-  await link.click();
-  await expect(visitor.getByText("No snacks here yet. Please check back soon.")).toBeVisible();
-
-  await page.getByRole("button", { name: `Change ${name}` }).click();
-  const form = page.getByRole("form", { name: `Change ${name}` });
-  await form.getByRole("button", { name: "Remove photograph" }).click();
-  await form.getByRole("button", { name: "Save" }).click();
-  // Without its photo it stays, until it is hidden.
-  await expect(async () => {
-    await visitor.goto("/");
-    await expect(link).toHaveCount(1, { timeout: 1000 });
-    await expect(link.locator(`img[src*="res.cloudinary.com"]`)).toHaveCount(0, { timeout: 1000 });
-  }).toPass();
-  await page.getByRole("button", { name: `Change ${name}` }).click();
-  await form.getByLabel("Shown on the website").uncheck();
-  await form.getByRole("button", { name: "Save" }).click();
-  await expect(async () => {
-    await visitor.goto("/");
-    await expect(link).toHaveCount(0, { timeout: 1000 });
-  }).toPass();
+  });
 });
 
 test("a daily menu is planned, published, marked sold out and deleted", async ({ page, isMobile }) => {

@@ -11,6 +11,7 @@ import { request } from "@/lib/browser-api";
 import { rupees } from "@/lib/format";
 import { AdminTitle, PendingBadge } from "./admin-shell";
 import { adminProduct, useChange, type AdminProduct } from "./api";
+import { AddMissingSizes } from "./pack-sizes";
 import { PhotoField } from "./photo-field";
 import { CategoryField, useProductCategoryChoice } from "./category-field";
 import { PRODUCT_STATUS_NAMES } from "./products-page";
@@ -97,9 +98,10 @@ export function ProductPage({ params }: { params: Promise<{ id: string }> }) {
             </li>
           ))}
         </ul>
+        {isOwner && <AddMissingSizes product={product} queryKey={queryKey} />}
         {isOwner && (
           <div className="mt-4 rounded-lg bg-sand p-6">
-            <h3 className="mb-3 text-xl text-green">Add a pack</h3>
+            <h3 className="mb-3 text-xl text-green">Add another pack</h3>
             <VariantForm key={product.variants.length} busy={change.isPending} onSave={(body) => change.mutate({ method: "POST", path: `${path}/variants`, body })} />
           </div>
         )}
@@ -193,7 +195,7 @@ function VariantForm({ variant, busy, onSave }: { variant?: AdminProduct["varian
         onSave(draft);
       }}
     >
-      <TextField label="Pack, such as 250 g" required maxLength={50} value={draft.label} onChange={(e) => setDraft({ ...draft, label: e.target.value })} />
+      <TextField label="Pack, such as 10 pieces" required maxLength={50} value={draft.label} onChange={(e) => setDraft({ ...draft, label: e.target.value })} />
       <TextField label="Price in rupees" inputMode="decimal" required value={draft.price} onChange={(e) => setDraft({ ...draft, price: e.target.value })} />
       <Checkbox label="On sale" checked={draft.isActive} onChange={(e) => setDraft({ ...draft, isActive: e.target.checked })} />
       {isChanged && (
