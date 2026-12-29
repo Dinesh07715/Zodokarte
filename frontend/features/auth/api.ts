@@ -61,6 +61,16 @@ export function useRefreshSession() {
   };
 }
 
+/** What became of a code that was right. Older answers of the API are empty. */
+const signedIn = z.object({ isNew: z.boolean().optional(), account: z.enum(["SAME", "JOINED", "OTHER"]).optional() }).catch({});
+export function signedInText(answer: unknown): string | null {
+  const { isNew, account } = signedIn.parse(answer);
+  if (isNew !== undefined) return isNew ? "Your account is ready, and you are signed in." : "Welcome back! You already have an account, so you are signed in to it.";
+  if (account === "JOINED") return "This number already has an account, so you are signed in to it. Google opens the same account from now on.";
+  if (account === "OTHER") return "This number already has an account, so you are signed in to it. For what you ordered with your Google account, sign in with Google again.";
+  return null;
+}
+
 export const otpSent = z.object({ channel: z.enum(["WHATSAPP", "SMS", "DEVELOPMENT_LOG"]), expiresInSeconds: z.number(), resendAfterSeconds: z.number() });
 
 /** Where to go after signing in. Only ever a page of this site. */

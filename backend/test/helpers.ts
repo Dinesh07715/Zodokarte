@@ -41,7 +41,7 @@ export async function startApp(env: Record<string, string> = {}) {
     async signInCustomer(phone: string) {
       const customer = agent();
       await customer.post('/api/v1/auth/otp/request').send({ phone }).expect(200);
-      await customer.post('/api/v1/auth/otp/verify').send({ phone, code: codes.get(normalizeIndianMobile(phone)) }).expect(204);
+      await customer.post('/api/v1/auth/otp/verify').send({ phone, code: codes.get(normalizeIndianMobile(phone)) }).expect(200);
       return customer;
     },
     async signInStaff(role: UserRole) {

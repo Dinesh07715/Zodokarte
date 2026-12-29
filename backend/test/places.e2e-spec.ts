@@ -64,7 +64,7 @@ it('prices delivery to the chosen place, and orders only to that place', async (
 
   // Signing in keeps the place along with the cart.
   await guest.post(`${V1}/auth/otp/request`).send({ phone: '9000000052' }).expect(200);
-  await guest.post(`${V1}/auth/otp/verify`).send({ phone: '9000000052', code: t.codes.get('+919000000052') }).expect(204);
+  await guest.post(`${V1}/auth/otp/verify`).send({ phone: '9000000052', code: t.codes.get('+919000000052') }).expect(200);
   const cart = (await guest.get(`${V1}/cart`).expect(200)).body as CartResponse;
   expect(cart.delivery).toMatchObject({ placeId: 'near' });
 

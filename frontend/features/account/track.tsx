@@ -44,7 +44,7 @@ export function Track() {
     return (
       <div className="space-y-5">
         <p className="text-lg">Sign in with the mobile number or Google account you ordered with. All your orders and bookings then appear here.</p>
-        <CustomerSignIn next="/track" />
+        <CustomerSignIn onlySignIn next="/track" />
       </div>
     );
   }

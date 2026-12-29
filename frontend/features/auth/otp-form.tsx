@@ -4,7 +4,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Button, ErrorNotice, TextField } from "@/components/form";
 import { request, send } from "@/lib/browser-api";
-import { otpSent, useRefreshSession, useSignInMethods } from "./api";
+import { otpSent, signedInText, useRefreshSession, useSignInMethods } from "./api";
+import { saySignedIn } from "./sign-in-note";
 
 interface OtpFormProps {
   onSignedIn?: () => void;
@@ -34,8 +35,9 @@ export function OtpForm({ onSignedIn, initialPhone = "", connect, onBack }: OtpF
   });
   const verify = useMutation({
     mutationFn: () => send("POST", connect ? "/auth/otp/connect" : "/auth/otp/verify", { phone, code }),
-    onSuccess: async () => {
+    onSuccess: async (answer) => {
       await refreshSession();
+      saySignedIn(signedInText(answer));
       // The number may have opened an earlier account, with its own addresses, bookings and orders.
       if (connect) void queryClient.invalidateQueries();
       onSignedIn?.();
@@ -58,7 +60,7 @@ export function OtpForm({ onSignedIn, initialPhone = "", connect, onBack }: OtpF
           ask.mutate();
         }}
       >
-        {connect && <p className="text-muted">If this number already has an account with us, you continue in that one and your Google account is connected to it.</p>}
+        {connect && <p className="text-muted">If this number already has an account with us, we sign you in to it.</p>}
         {cannotSend && <p className="rounded-md border border-line bg-white p-4">We cannot send codes at the moment. Please continue with Google for now.</p>}
         <TextField autoFocus={!!onBack} label="Mobile number" hint={`10 digits. We send a 6-digit code to this number ${methods?.whatsapp ? "on WhatsApp" : "by SMS"}.`} type="tel" autoComplete="tel-national" inputMode="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} />
         <ErrorNotice error={ask.error} />
