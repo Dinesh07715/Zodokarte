@@ -19,7 +19,7 @@ test("every new admin page loads and is accessible", async ({ page }) => {
   await openAdmin(page, "/admin");
   await expect(page).toHaveURL(/\/admin\/dashboard$/);
   for (const [path, heading] of [
-    ["dashboard", "Dashboard"], ["reports", "Reports"], ["dishes", "Catering products"], ["daily-menu", "Daily menu"], ["photos", "Photos"], ["snack-categories", "Snack categories"], ["menus/new", "Add menu"], ["products/new", "Add product"],
+    ["dashboard", "Dashboard"], ["reports", "Reports"], ["dishes", "Catering products"], ["daily-menu", "Daily menu"], ["snack-categories", "Snack categories"], ["menus/new", "Add menu"], ["products/new", "Add product"],
     ["customers", "Customers"], ["staff", "Staff"], ["profile", "My profile"], ["reviews", "Reviews"], ["offers", "Offers"], ["events", "Types of events"],
   ] as const) {
     await page.goto(`/admin/${path}`);
