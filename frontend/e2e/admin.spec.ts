@@ -112,7 +112,8 @@ test("a new menu is seen by visitors at once, and gone at once when hidden", asy
     await page.getByRole("button", { name: `Delete ${what}`, exact: true }).click();
     await expectAccessible(page);
     await page.getByRole("button", { name: "Yes, delete it" }).click();
-    await expect(page.getByRole("button", { name: `Delete ${what}`, exact: true })).toHaveCount(0);
+    // Neither the button nor the question that takes its place.
+    await expect(page.getByLabel(`Delete ${what}`, { exact: true })).toHaveCount(0);
   };
   await page.goto("/admin/menus");
   await page.getByRole("button", { name: "Delete Rice", exact: true }).click();
