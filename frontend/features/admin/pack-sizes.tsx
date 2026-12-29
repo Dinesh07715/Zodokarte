@@ -36,19 +36,19 @@ export async function addPacks(product: AdminProduct, packs: Packs, send: Send):
 }
 
 export const PackSizes = ({ sizes, value, onChange }: { sizes: string[]; value: Packs; onChange: (value: Packs) => void }) => (
-  <ul className="divide-y divide-line">
+  <div className="divide-y divide-line">
     {sizes.map((size) => {
       const { price, stock } = value[size] ?? EMPTY;
       const set = (change: Partial<typeof EMPTY>) => onChange({ ...value, [size]: { price, stock, ...change } });
       return (
-        <li key={size} role="group" aria-label={size} className="grid grid-cols-2 items-end gap-x-4 gap-y-2 py-4 sm:grid-cols-[6rem_1fr_1fr]">
+        <div key={size} role="group" aria-label={size} className="grid grid-cols-2 items-end gap-x-4 gap-y-2 py-4 sm:grid-cols-[6rem_1fr_1fr]">
           <p className="text-xl font-semibold text-green max-sm:col-span-2 sm:pb-3">{size}</p>
           <TextField label="Price in rupees" inputMode="decimal" required={!!stock} value={price} onChange={(e) => set({ price: e.target.value })} />
           <TextField label="Packs to sell" inputMode="numeric" pattern="[0-9]+" required={!!price} value={stock} onChange={(e) => set({ stock: e.target.value })} />
-        </li>
+        </div>
       );
     })}
-  </ul>
+  </div>
 );
 
 /** The usual sizes that a product does not have yet. */
