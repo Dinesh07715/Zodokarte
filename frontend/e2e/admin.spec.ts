@@ -88,13 +88,13 @@ test("a new menu is seen by visitors at once, and gone at once when hidden", asy
   await page.getByLabel("Lunch", { exact: true }).uncheck();
   await page.getByLabel("Dinner", { exact: true }).uncheck();
   await page.getByRole("button", { name: "Save details" }).click();
-  await expect(async () => expect(await (await page.request.get("/catering")).text()).toContain("For breakfast (tiffin) and evening tiffin")).toPass({ timeout: 8000 });
+  await expect(async () => expect(await (await page.request.get("/catering")).text()).toContain("For breakfast and evening tiffin")).toPass({ timeout: 8000 });
   const meals = page.getByRole("group", { name: "Meal", exact: true });
   await expect(async () => {
     await page.goto(address.replace("/catering/", "/catering/book?menu="));
     await expect(meals.getByRole("radio")).toHaveCount(2, { timeout: 2000 });
   }).toPass();
-  await expect(meals.getByRole("radio", { name: "Breakfast (tiffin) 7:00 am to 10:00 am" })).toBeChecked();
+  await expect(meals.getByRole("radio", { name: "Breakfast 7:00 am to 10:00 am" })).toBeChecked();
   for (const time of ["7:00 am to 8:00 am", "8:00 am to 9:00 am", "9:00 am to 10:00 am"]) await expect(page.getByRole("radio", { name: time })).toBeVisible();
   await meals.getByRole("radio", { name: "Evening tiffin 4:00 pm to 6:00 pm" }).check();
   for (const time of ["4:00 pm to 5:00 pm", "5:00 pm to 6:00 pm"]) await expect(page.getByRole("radio", { name: time })).toBeVisible();
@@ -143,14 +143,14 @@ test("a breakfast menu is made on one page and has its own place on the website"
   await page.getByRole("link", { name: "Add breakfast menu" }).click();
   await expect(page.getByRole("heading", { name: "Add breakfast menu", level: 1 })).toBeVisible();
   const form = page.getByRole("form", { name: "Add menu" });
-  await expect(form.getByLabel("Breakfast (tiffin)", { exact: true })).toBeChecked();
+  await expect(form.getByLabel("Breakfast", { exact: true })).toBeChecked();
   await expect(form.getByLabel("Lunch", { exact: true })).not.toBeChecked();
   await form.getByLabel("Name", { exact: true }).fill(name);
   await form.getByLabel("Price per person, in rupees").fill("60");
   await form.getByLabel("Fewest guests").fill("10");
-  const tiffin = form.getByRole("group", { name: "Tiffin dishes" });
+  const breakfast = form.getByRole("group", { name: "Breakfast dishes" });
   for (const dish of ["Idli", "Vada"]) {
-    await tiffin.getByRole("button", { name: dish, exact: true }).click();
+    await breakfast.getByRole("button", { name: dish, exact: true }).click();
     await expect(form.getByLabel(dish, { exact: true })).toBeChecked();
   }
   await expectAccessible(page);
@@ -159,7 +159,7 @@ test("a breakfast menu is made on one page and has its own place on the website"
   const visitor = await page.context().newPage();
   await expect(async () => {
     await visitor.goto("/catering");
-    await expect(visitor.locator("section", { has: visitor.getByRole("heading", { name: "Breakfast and tiffin menus" }) }).getByRole("heading", { name })).toBeVisible({ timeout: 1000 });
+    await expect(visitor.locator("section", { has: visitor.getByRole("heading", { name: /^Breakfast (.+ )?menus$/ }) }).getByRole("heading", { name })).toBeVisible({ timeout: 1000 });
   }).toPass();
   await expectAccessible(visitor);
   // Everything goes again, so that the next run finds the same.
@@ -173,7 +173,7 @@ test("a breakfast menu is made on one page and has its own place on the website"
   await page.goto("/admin/dishes");
   for (const dish of ["Idli", "Vada"]) await remove(dish);
   await page.goto("/admin/menus");
-  await remove("Tiffin");
+  await remove("Breakfast");
 });
 
 test("a review is shown to visitors, and gone when deleted", async ({ page }) => {
@@ -377,7 +377,7 @@ test("many days are closed at once and shown in the calendar", async ({ page, is
   await expect(form.getByLabel("Meals").getByRole("option")).toHaveText(["All meals", ...halves.map((meal) => `Only ${meal.toLowerCase()}`)]);
   await page.goto("/admin/settings");
   await expect(page.getByLabel("Lunch delivery time", { exact: true })).toBeVisible();
-  for (const meal of ["Breakfast (tiffin)", "Evening tiffin"]) await expect(page.getByLabel(`${meal} delivery time`, { exact: true })).toBeVisible();
+  for (const meal of ["Breakfast", "Evening tiffin"]) await expect(page.getByLabel(`${meal} delivery time`, { exact: true })).toBeVisible();
 });
 
 test("a customer is found, suspended and let in again", async ({ page, browser }) => {

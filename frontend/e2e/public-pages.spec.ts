@@ -155,7 +155,7 @@ test("every customer page carries the kitchen's name and its logo, undistorted",
 test("the catering page says when each meal is delivered", async ({ page }) => {
   await page.goto("/catering");
   const times = page.locator("section", { has: page.getByRole("heading", { name: "Delivery times" }) });
-  for (const text of ["Breakfast (tiffin)", "7:00 am to 10:00 am", "Lunch", "Evening tiffin", "4:00 pm to 6:00 pm", "Dinner"]) await expect(times.getByText(text, { exact: true })).toBeVisible();
+  for (const text of ["Breakfast", "7:00 am to 10:00 am", "Lunch", "Evening tiffin", "4:00 pm to 6:00 pm", "Dinner"]) await expect(times.getByText(text, { exact: true })).toBeVisible();
 });
 
 test("the header fits a small laptop", async ({ page, isMobile }) => {

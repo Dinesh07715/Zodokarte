@@ -4,7 +4,7 @@ import { clockTime, rupees } from "@/lib/format";
 
 export const SLOTS = ["BREAKFAST", "LUNCH", "EVENING", "DINNER"] as const;
 export type Slot = (typeof SLOTS)[number];
-export const SLOT_NAMES: Record<Slot, string> = { BREAKFAST: "Breakfast (tiffin)", LUNCH: "Lunch", EVENING: "Evening tiffin", DINNER: "Dinner" };
+export const SLOT_NAMES: Record<Slot, string> = { BREAKFAST: "Breakfast", LUNCH: "Lunch", EVENING: "Evening tiffin", DINNER: "Dinner" };
 
 /** A delivery slot as the API names it: "12:00-12:30", on the kitchen's clock. */
 export const slotText = (deliverySlot: string) => deliverySlot.split("-").map(plainTime).join(" to ");

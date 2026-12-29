@@ -51,7 +51,7 @@ function toPortion({ name, course }: Dish): Portion | null {
       return portion("fritters", mix("spice", 78, "terracotta"), "var(--color-terracotta)");
     case "breads":
       return portion("disc", mix("spice", 38, "cream"), mix("terracotta", 60, "spice"));
-    case "tiffin":
+    case "breakfast":
       if (is(/dosa|pesarattu|uttapam|poori|puri|chapati/i)) return portion("disc", mix("spice", 45, "cream"), mix("terracotta", 60, "spice"));
       if (is(/upma|pongal|poha/i)) return portion("rice", mix("spice", 30, "white"), "var(--color-green)", true);
       if (is(/idli/i)) return portion("disc", white, mix("charcoal", 12, "white"), true);

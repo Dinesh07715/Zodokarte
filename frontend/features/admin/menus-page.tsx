@@ -9,7 +9,6 @@ import { ButtonLink } from "@/components/button-link";
 import { Button, Checkbox, ErrorNotice, Select, TextArea, TextField } from "@/components/form";
 import { TextLink } from "@/components/section";
 import { SLOT_NAMES, SLOTS } from "@/features/booking/api";
-import { isTiffinOnly } from "@/features/catering/meals";
 import { request } from "@/lib/browser-api";
 import { rupees } from "@/lib/format";
 import { AdminTitle } from "./admin-shell";
@@ -169,7 +168,7 @@ function NewMenu({ onLeave }: { onLeave: () => void }) {
         </fieldset>
         <section>
           <h2 className="mb-4 text-2xl text-green">2. Dishes, {chosen.length} chosen</h2>
-          <MenuDishes chosen={chosen} onChange={setChosen} isTiffin={isTiffinOnly(meals)} />
+          <MenuDishes chosen={chosen} onChange={setChosen} />
         </section>
         <div className="space-y-4 rounded-lg bg-sand p-6">
           {isAsked && chosen.length === 0 && (
@@ -193,7 +192,7 @@ function NewMenu({ onLeave }: { onLeave: () => void }) {
 }
 
 /** The dishes to tick. One that is missing can be added without leaving the page. */
-function MenuDishes({ chosen, onChange, others = [], isTiffin }: { chosen: string[]; onChange: (chosen: string[]) => void; others?: PickableDish[]; isTiffin: boolean }) {
+function MenuDishes({ chosen, onChange, others = [] }: { chosen: string[]; onChange: (chosen: string[]) => void; others?: PickableDish[] }) {
   const query = useDishes();
   const courses = useGroups("courses");
   const add = useChange(adminDishes, DISHES_KEY);
@@ -215,8 +214,8 @@ function MenuDishes({ chosen, onChange, others = [], isTiffin }: { chosen: strin
       <LoadState query={query} label="dishes">
         <SimpleRowsSkeleton count={3} />
       </LoadState>
+      {query.data && courses.data && <BreakfastDishes known={query.data} chosen={chosen} onChange={onChange} />}
       {query.data && <DishPicker dishes={[...query.data.filter((dish) => dish.isActive), ...others]} chosen={chosen} onChange={onChange} />}
-      {isTiffin && query.data && courses.data && <TiffinDishes known={query.data} chosen={chosen} onChange={onChange} />}
       <div role="group" aria-label="A dish that is not listed" className="mt-6 rounded-lg border border-line bg-white p-5">
         <p className="mb-3 font-medium">Is a dish missing? Add it here.</p>
         <div className="grid items-end gap-4 sm:grid-cols-[1.4fr_1fr_auto]">
@@ -251,17 +250,17 @@ function MenuDishes({ chosen, onChange, others = [], isTiffin }: { chosen: strin
 }
 
 /** Names the owner can add with one press, in a dish category of their own. */
-const TIFFIN_DISHES = ["Idli", "Vada", "Plain Dosa", "Masala Dosa", "Pesarattu", "Upma", "Pongal", "Poori", "Uttapam", "Mysore Bajji"];
-const TIFFIN = "Tiffin";
+const BREAKFAST_DISHES = ["Idli", "Vada", "Plain Dosa", "Masala Dosa", "Pesarattu", "Upma", "Pongal", "Poori", "Uttapam", "Mysore Bajji"];
+const BREAKFAST = "Breakfast";
 const isSame = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-function TiffinDishes({ known, chosen, onChange }: { known: AdminDish[]; chosen: string[]; onChange: (chosen: string[]) => void }) {
+function BreakfastDishes({ known, chosen, onChange }: { known: AdminDish[]; chosen: string[]; onChange: (chosen: string[]) => void }) {
   const client = useQueryClient();
   const courses = useGroups("courses");
   const add = useMutation({
     mutationFn: async (name: string) => {
-      const find = (list: z.output<typeof groups> = []) => list.find((course) => isSame(course.name, TIFFIN))?.id;
-      const categoryId = find(courses.data) ?? find(await requestChange(groups, "POST", "/admin/courses", { name: TIFFIN, sortOrder: 0 }));
+      const find = (list: z.output<typeof groups> = []) => list.find((course) => isSame(course.name, BREAKFAST))?.id;
+      const categoryId = find(courses.data) ?? find(await requestChange(groups, "POST", "/admin/courses", { name: BREAKFAST, sortOrder: 0 }));
       return requestChange(adminDishes, "POST", "/admin/dishes", { name, categoryId, isPremium: false, isFeatured: false, rotatesDaily: false, isActive: true, imageUrl: null });
     },
     onSuccess: (dishes, name) => {
@@ -270,11 +269,11 @@ function TiffinDishes({ known, chosen, onChange }: { known: AdminDish[]; chosen:
     },
     onSettled: () => client.invalidateQueries({ queryKey: ["admin", "courses"] }),
   });
-  const missing = TIFFIN_DISHES.filter((name) => !known.some((dish) => isSame(dish.name, name)));
+  const missing = BREAKFAST_DISHES.filter((name) => !known.some((dish) => isSame(dish.name, name)));
   if (missing.length === 0) return null;
   return (
-    <div role="group" aria-label="Tiffin dishes" className="mt-6 rounded-lg border border-line bg-white p-5">
-      <p className="mb-3 font-medium">Tiffin dishes. Press the ones you cook, and they are added to this menu.</p>
+    <div role="group" aria-label="Breakfast dishes" className="mb-6 rounded-lg border border-line bg-white p-5">
+      <p className="mb-3 font-medium">Breakfast dishes. Press the ones you cook, and they are added to this menu.</p>
       <div className="flex flex-wrap gap-3">
         {missing.map((name) => (
           <Button key={name} variant="secondary" disabled={add.isPending} onClick={() => add.mutate(name)}>
@@ -427,7 +426,7 @@ function DishesForm({ menu, busy, onSave }: { menu: AdminMenu; busy: boolean; on
     >
       {notice}
       <h2 className="mb-4 text-2xl text-green">Dishes, {chosen.length} chosen</h2>
-      <MenuDishes chosen={chosen} onChange={setChosen} others={hidden} isTiffin={!!menu.meals && isTiffinOnly(menu.meals)} />
+      <MenuDishes chosen={chosen} onChange={setChosen} others={hidden} />
       <Button type="submit" className="mt-5" disabled={chosen.join() === saved.join()} busy={busy}>
         Save dishes
       </Button>

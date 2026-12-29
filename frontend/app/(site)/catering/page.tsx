@@ -48,7 +48,7 @@ export default async function CateringPage() {
         )}
         {tiffin.length > 0 && (
           <section className="mb-12">
-            <h2 className="mb-5 text-2xl text-green">Breakfast and tiffin menus</h2>
+            <h2 className="mb-5 text-2xl text-green">{tiffin.every((menu) => menu.meals.includes("BREAKFAST")) ? "Breakfast menus" : "Breakfast and evening tiffin menus"}</h2>
             <MenuGrid menus={tiffin} />
           </section>
         )}
