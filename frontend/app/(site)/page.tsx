@@ -31,11 +31,12 @@ export const metadata = {
 };
 
 export default async function HomePage() {
-  const [settings, menus, zones, products] = await Promise.all([
+  const [settings, menus, zones, products, allProducts] = await Promise.all([
     getSettings(),
     getMenus({ featured: true }),
     getDeliveryZones(),
     getProducts({ featured: true }),
+    getProducts(),
   ]);
   return (
     <>
@@ -66,7 +67,7 @@ export default async function HomePage() {
 
       <Section
         title="Snacks, sent as far as they stay good"
-        intro={products.length > 0 ? "What we can send depends on how far you are from our kitchen." : "What we can send depends on how far you are from our kitchen. Our online snacks list is on its way."}
+        intro={allProducts.length > 0 ? "What we can send depends on how far you are from our kitchen." : "What we can send depends on how far you are from our kitchen. Our online snacks list is on its way."}
         tone="green"
       >
         {products.length > 0 && <div className="mb-14"><ProductGrid products={products} zones={zones} /></div>}
@@ -138,7 +139,7 @@ function Hero({ settings, menu }: { settings: Settings; menu?: Menu }) {
 
 function HowItWorks({ settings: { noticeHours } }: { settings: Settings }) {
   const steps = [
-    ["Select Event Date", `Choose the meal and the day, at least ${noticeHours} hours ahead. We take only a few events a day.`],
+    ["Select Event Date", `Choose the meal and the day, at least ${noticeHours} hours ahead.`],
     ["Choose Your Menu", "Pick a set menu, or make your own and we tell you the price."],
     ["Confirm and Pay", "Check your order, choose when it is delivered, and pay the full amount."],
   ];
