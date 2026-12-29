@@ -59,7 +59,7 @@ test("the admin pages keep their navigation while they load", async ({ page }) =
   await hold(page, /\/api\/v1\/admin\//);
   for (const [path, label] of [
     ["dashboard", "the dashboard"], ["bookings", "bookings"], ["bookings/123456789", "booking details"], ["orders", "snack orders"], ["orders/123456789", "order details"], ["menus", "menus"], ["products", "products"],
-    ["customers", "customers"], ["delivery", "delivery settings"], ["payments", "payments"], ["availability", "bookings of this month"], ["dishes", "dishes"], ["settings", "settings"],
+    ["customers", "customers"], ["delivery", "delivery settings"], ["payments", "payments"], ["availability", "bookings of this month"], ["dishes", "products"], ["settings", "settings"],
   ] as const) {
     if (size) await page.setViewportSize(size);
     await page.goto(`/admin/${path}`);

@@ -23,27 +23,26 @@ export function DishesPage() {
   const found = query.data?.filter((dish) => `${dish.name} ${dish.course}`.toLowerCase().includes(search.trim().toLowerCase()));
   return (
     <div className="max-w-4xl">
-      <TextLink href="/admin/menus">All menus</TextLink>
-      <AdminTitle title="Dishes">
-        <p>Everything the kitchen can serve. Choose from these for menus and the daily menu.</p>
-      </AdminTitle>
+      <div className="flex flex-wrap items-start justify-between gap-x-4 max-sm:mb-8">
+        <AdminTitle title="Catering products">
+          <p>Everything you cook for catering, such as White Rice. You choose from these for your menus and the daily menu. Snacks are apart, under Snacks.</p>
+        </AdminTitle>
+        {open !== "new" && <Button onClick={() => setOpen("new")}>Add product</Button>}
+      </div>
       <div className="mb-8 rounded-lg bg-sand p-6">
         {open === "new" ? (
           <>
-            <h2 className="mb-4 text-2xl text-green">New dish</h2>
+            <h2 className="mb-4 text-2xl text-green">New catering product</h2>
             <DishForm onClose={() => setOpen(null)} />
           </>
         ) : (
-          <div className="flex flex-wrap items-end gap-4">
-            <TextField className="grow" label="Find a dish" type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
-            <Button onClick={() => setOpen("new")}>New dish</Button>
-          </div>
+          <TextField label="Find a product" type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
         )}
       </div>
-      <LoadState query={query} label="dishes">
+      <LoadState query={query} label="products">
         <SimpleRowsSkeleton withButton />
       </LoadState>
-      {found?.length === 0 && <p className="text-lg">No dishes match.</p>}
+      {found?.length === 0 && <p className="text-lg">No products match.</p>}
       {[...Map.groupBy(found ?? [], (dish) => dish.course)].map(([course, dishes]) => (
         <section key={course} className="mb-10">
           <h2 className="mb-1 text-2xl text-green">{course}</h2>
@@ -89,7 +88,7 @@ function DishForm({ dish, onClose }: { dish?: AdminDish; onClose: () => void }) 
   });
   return (
     <form
-      aria-label={dish ? `Change ${dish.name}` : "New dish"}
+      aria-label={dish ? `Change ${dish.name}` : "New catering product"}
       className="grid gap-4 sm:grid-cols-2"
       onSubmit={(event) => {
         event.preventDefault();
@@ -108,7 +107,7 @@ function DishForm({ dish, onClose }: { dish?: AdminDish; onClose: () => void }) 
       </Select>
       <TextField className="sm:col-span-2" label="Description (optional)" maxLength={500} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
       <div className="sm:col-span-2">
-        <Checkbox label="Premium dish (a note for staff)" checked={draft.isPremium} onChange={(e) => setDraft({ ...draft, isPremium: e.target.checked })} />
+        <Checkbox label="Premium (a note for staff)" checked={draft.isPremium} onChange={(e) => setDraft({ ...draft, isPremium: e.target.checked })} />
         <Checkbox label="Show under popular dishes on the home page" checked={draft.isFeatured} onChange={(e) => setDraft({ ...draft, isFeatured: e.target.checked })} />
         <Checkbox label="Stands for whatever is cooked that day, such as “Curry of the day”" checked={draft.rotatesDaily} onChange={(e) => setDraft({ ...draft, rotatesDaily: e.target.checked })} />
         <Checkbox label="In use (otherwise it disappears from every menu)" checked={draft.isActive} onChange={(e) => setDraft({ ...draft, isActive: e.target.checked })} />
@@ -118,7 +117,7 @@ function DishForm({ dish, onClose }: { dish?: AdminDish; onClose: () => void }) 
       </div>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
         <Button type="submit" busy={change.isPending}>
-          {dish ? "Save dish" : "Add dish"}
+          {dish ? "Save product" : "Add product"}
         </Button>
         <Button variant="secondary" onClick={onClose}>
           Close
