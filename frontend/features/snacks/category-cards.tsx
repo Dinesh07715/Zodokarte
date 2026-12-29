@@ -1,15 +1,11 @@
 import { Cookie } from "lucide-react";
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
-import { Section, TextLink } from "@/components/section";
+import { TextLink } from "@/components/section";
 import { getSettings } from "@/features/settings/api";
 import { getProducts, getSnackCategories } from "./api";
 import { ALL_SNACKS_PHOTO, examplePhoto } from "./example-photos";
-
-/** The owner's photos are kept with those of the catering categories, which can have the same names. */
-export const photoKey = (slug: string) => `snacks-${slug}`;
-/** The picture for all snacks. No category has this slug, as it has a capital letter. */
-export const ALL_SNACKS = { key: photoKey("All"), name: "Shop All" };
+import { ALL_SNACKS, photoKey } from "./photo-keys";
 
 interface Circle {
   key: string;
@@ -19,10 +15,10 @@ interface Circle {
   example?: StaticImageData;
 }
 
-/** A round picture for each snack category that has something in it, after one for all snacks. */
+/** A round picture for each snack category, after one for all snacks. A category without snacks is there once the owner gave it a photo. */
 export async function SnackCategories({ tone }: { tone?: "sand" }) {
   const [products, categories, { categoryPhotos }] = await Promise.all([getProducts(), getSnackCategories(), getSettings()]);
-  const filled = categories.map((category) => ({ ...category, products: products.filter((product) => product.category === category.name) })).filter((category) => category.products.length > 0);
+  const filled = categories.map((category) => ({ ...category, products: products.filter((product) => product.category === category.name) })).filter((category) => category.products.length > 0 || categoryPhotos[photoKey(category.slug)]);
   if (filled.length === 0) return null;
   const circles: Circle[] = [
     { ...ALL_SNACKS, href: "/snacks#snacks-list", own: categoryPhotos[ALL_SNACKS.key], example: ALL_SNACKS_PHOTO },
@@ -35,10 +31,12 @@ export async function SnackCategories({ tone }: { tone?: "sand" }) {
     })),
   ];
   return (
-    <Section title="Snack categories" tone={tone}>
-      <ul className="grid grid-cols-3 gap-x-4 gap-y-8 sm:grid-cols-4 sm:gap-x-8 lg:grid-cols-6">
+    <section className={`py-10 text-center sm:py-14 ${tone === "sand" ? "bg-sand" : ""}`}>
+      <div className="container-page">
+      <h2 className="mb-7 text-3xl text-green sm:text-4xl">Snack categories</h2>
+      <ul className="flex flex-wrap justify-center gap-y-8">
         {circles.map((circle) => (
-          <li key={circle.key}>
+          <li key={circle.key} className="w-1/3 px-2 sm:w-1/4 sm:px-4 lg:w-1/6">
             <Link href={circle.href} className="group flex flex-col items-center gap-3 rounded-lg text-center text-lg leading-snug font-semibold text-green hover:underline">
               <span className="relative block aspect-square w-full max-w-40 overflow-hidden rounded-full border border-line bg-white">
                 <Picture {...circle} />
@@ -49,11 +47,12 @@ export async function SnackCategories({ tone }: { tone?: "sand" }) {
         ))}
       </ul>
       {circles.some(({ own, example }) => !own && example) && (
-        <p className="mt-10 text-muted">
+        <p className="mt-8 text-muted">
           Some photos are examples, not our own food. <TextLink href="/photo-credits">Photo credits</TextLink>
         </p>
       )}
-    </Section>
+      </div>
+    </section>
   );
 }
 

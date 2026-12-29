@@ -30,3 +30,13 @@ const EXAMPLES: [RegExp, StaticImageData][] = [
 
 /** An example, for as long as the owner has no photo of their own. */
 export const examplePhoto = (name: string) => (NOT_VEGETARIAN.test(name) ? undefined : EXAMPLES.find(([pattern]) => pattern.test(name))?.[1]);
+
+const PRODUCT_EXAMPLES: [RegExp, StaticImageData][] = [
+  [/samosa/i, all],
+  [/pakod|pakor/i, fried],
+  [/jalebi/i, sweets],
+  [/masala vada|paruppu/i, traditional],
+];
+
+/** Only a photo of that same food. A picture of another would mislead. */
+export const exampleProductPhoto = (name: string) => (NOT_VEGETARIAN.test(name) ? undefined : PRODUCT_EXAMPLES.find(([pattern]) => pattern.test(name))?.[1]);

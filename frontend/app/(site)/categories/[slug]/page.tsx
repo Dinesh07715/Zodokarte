@@ -6,7 +6,6 @@ import { PageHeader, Section } from "@/components/section";
 import { getCategories } from "@/features/catering/categories";
 import { CategoryCards } from "@/features/catering/category-cards";
 import { eventPhoto } from "@/features/catering/events";
-import { getDeliveryZones } from "@/features/snacks/api";
 import { ProductGrid } from "@/features/snacks/product-grid";
 import { getSettings } from "@/features/settings/api";
 import { MenuGrid } from "@/features/catering/menu-card";
@@ -54,7 +53,7 @@ export default async function CategoryPage({ params }: PageProps<"/categories/[s
         {products.length > 0 && (
           <>
             <h2 className="mt-14 mb-6 text-2xl text-green">Order by the pack</h2>
-            <ProductGrid products={products} zones={await getDeliveryZones()} />
+            <ProductGrid products={products} />
           </>
         )}
       </div>

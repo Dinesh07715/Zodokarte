@@ -2,6 +2,8 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { image, money } from '../common/response.js';
 import type { Inventory, Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { snackPhotoKey } from '../settings/settings.registry.js';
+import { SettingsService } from '../settings/settings.service.js';
 import type { ProductsQuery } from './snacks.controller.js';
 import type { ProductResponse, ProductSummaryResponse, SnackCategoryResponse } from './snacks.responses.js';
 
@@ -37,6 +39,7 @@ function toSummary(product: Row): ProductSummaryResponse {
     packs: product.variants.map((variant) => variant.label),
     inStock: product.variants.some((variant) => inStock(variant.inventory) > 0),
     packaging: product.packagingOptions,
+    variants: product.variants.map((v) => ({ id: v.id, label: v.label, price: money(v.price), inStock: inStock(v.inventory) > 0 })),
   };
 }
 
@@ -44,7 +47,10 @@ const cheapest = (product: Row) => product.variants[0]!.price;
 
 @Injectable()
 export class SnacksService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings: SettingsService,
+  ) {}
 
   async list({ featured, search, category, packaging, inStock: onlyInStock, sort }: ProductsQuery): Promise<ProductSummaryResponse[]> {
     // Every word must appear somewhere, in any order.
@@ -75,16 +81,19 @@ export class SnacksService {
       ...toSummary(product),
       ingredients: product.ingredients,
       images: product.images.map((i) => ({ url: i.url, alt: i.alt ?? product.name })),
-      variants: product.variants.map((v) => ({ id: v.id, label: v.label, price: money(v.price), inStock: inStock(v.inventory) > 0 })),
     };
   }
 
-  /** Only categories with something to show. */
-  listCategories(): Promise<SnackCategoryResponse[]> {
-    return this.prisma.productCategory.findMany({
-      where: { isActive: true, products: { some: publicProduct } },
-      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-      select: { slug: true, name: true },
-    });
+  /** Categories with something on sale, and new ones that the owner gave a photo. */
+  async listCategories(): Promise<SnackCategoryResponse[]> {
+    const [rows, photos] = await Promise.all([
+      this.prisma.productCategory.findMany({
+        where: { isActive: true },
+        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+        select: { slug: true, name: true, products: { where: publicProduct, select: { id: true }, take: 1 } },
+      }),
+      this.settings.get('website.categoryPhotos'),
+    ]);
+    return rows.filter(({ slug, products }) => products.length > 0 || photos[snackPhotoKey(slug)]).map(({ slug, name }) => ({ slug, name }));
   }
 }

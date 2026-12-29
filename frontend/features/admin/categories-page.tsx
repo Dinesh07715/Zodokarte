@@ -1,17 +1,20 @@
 "use client";
 
-import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import Image from "next/image";
 import { useState } from "react";
 import { Button, Checkbox, ErrorNotice, TextField } from "@/components/form";
 import { LoadState } from "@/components/loading";
 import { SimpleRowsSkeleton } from "@/components/skeletons";
 import { TextLink } from "@/components/section";
+import { ALL_SNACKS } from "@/features/snacks/photo-keys";
 import { request } from "@/lib/browser-api";
 import { AdminTitle } from "./admin-shell";
 import { adminCategories, groups, menuList, useChange } from "./api";
 import { useCategories, useGroups } from "./category-field";
 import { CategoryPhotos, type Picture } from "./category-photos";
 import { useDishes } from "./dishes-page";
+import { PhotoField } from "./photo-field";
 
 type Path = "courses" | "menu-categories" | "product-categories";
 interface Row {
@@ -23,8 +26,16 @@ interface Row {
   contents?: string[];
   /** Only snack categories can be hidden. */
   isActive?: boolean;
+  /** Only snack categories have it here. */
+  photo?: string | null;
 }
-const useRowChange = (path: Path) => useChange(path === "product-categories" ? adminCategories : groups, ["admin", path]);
+function useRowChange(path: Path) {
+  const client = useQueryClient();
+  const change = useChange(path === "product-categories" ? adminCategories : groups, ["admin", path]);
+  // The photos are a setting, which the photo cards save as a whole.
+  const refresh = () => void client.invalidateQueries({ queryKey: ["admin", "settings"] });
+  return { ...change, mutate: (request: Parameters<typeof change.mutate>[0], { onSuccess }: { onSuccess: () => void }) => change.mutate(request, { onSuccess: () => { refresh(); onSuccess(); } }) };
+}
 
 export function CategoriesPage() {
   const menus = useGroups("menu-categories");
@@ -52,27 +63,32 @@ export function SnackCategoriesPage() {
     <div className="max-w-3xl space-y-14">
       <AdminTitle title="Snack categories">
         <p>You choose one when you add a product. Hiding a category also hides its products.</p>
-        <TextLink href="/admin/snack-categories/photos">Change their photos</TextLink>
       </AdminTitle>
       <CategoryList path="product-categories" query={query} rows={query.data?.map(({ productCount, ...row }) => ({ ...row, count: productCount }))} title="Your categories" one="category" noun={["product", "products"]} />
+      <section>
+        <h2 className="mb-2 text-2xl text-green">Photo for Shop All</h2>
+        <CategoryPhotos pictures={[ALL_SNACKS]} help="The first round picture under “Snack categories”. It leads to all your snacks." />
+      </section>
     </div>
   );
 }
 
-export function CategoryPhotosPage({ pictures, isForSnacks }: { pictures: Picture[]; isForSnacks?: boolean }) {
+export function CategoryPhotosPage({ pictures }: { pictures: Picture[] }) {
   return (
     <div className="max-w-4xl">
-      <TextLink href={isForSnacks ? "/admin/snack-categories" : "/admin/categories"}>Categories</TextLink>
-      <AdminTitle title={isForSnacks ? "Snack category photos" : "Category photos"}>
-        <p>{isForSnacks ? "Shown on your home page and your Snacks page. A category without products is not shown." : "The pictures of the categories on your home page."}</p>
+      <TextLink href="/admin/categories">Categories</TextLink>
+      <AdminTitle title="Category photos">
+        <p>The pictures of the categories on your home page.</p>
       </AdminTitle>
       <CategoryPhotos
         pictures={pictures}
-        help={isForSnacks ? "Without your photo, a category shows the photo of one of its products, an example photo or an icon." : "Shown under “Shop by categories”. Without your photo, an event shows an example photo and the others a drawing."}
+        help="Shown under “Shop by categories”. Without your photo, an event shows an example photo and the others a drawing."
       />
     </div>
   );
 }
+
+const SHOWN_WHEN = "With a photo, customers see the category as soon as you add it. Without one, they see it once it has a product.";
 
 interface ListProps {
   path: Path;
@@ -88,6 +104,8 @@ interface ListProps {
 function CategoryList({ path, query, rows, title, one, noun, help }: ListProps) {
   const add = useRowChange(path);
   const [name, setName] = useState("");
+  const [photo, setPhoto] = useState("");
+  const hasPhotos = path === "product-categories";
   const [open, setOpen] = useState<string | null>(null);
   return (
     <section>
@@ -98,10 +116,16 @@ function CategoryList({ path, query, rows, title, one, noun, help }: ListProps) 
         onSubmit={(event) => {
           event.preventDefault();
           const last = Math.max(0, ...(rows ?? []).map((row) => row.sortOrder));
-          add.mutate({ method: "POST", path: `/admin/${path}`, body: { name, sortOrder: last + 1, ...(path === "product-categories" && { isActive: true }) } }, { onSuccess: () => setName("") });
+          add.mutate({ method: "POST", path: `/admin/${path}`, body: { name, sortOrder: last + 1, ...(hasPhotos && { isActive: true }), ...(photo && { photo }) } }, { onSuccess: () => { setName(""); setPhoto(""); } });
         }}
       >
         <TextField className="grow" label={`New ${one}`} required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
+        {hasPhotos && (
+          <div className="basis-full space-y-2">
+            <PhotoField label="Its photo" folder="site" value={photo} onChange={setPhoto} />
+            <p className="text-muted">{SHOWN_WHEN}</p>
+          </div>
+        )}
         <Button type="submit" busy={add.isPending}>
           Add {one}
         </Button>
@@ -118,12 +142,13 @@ function CategoryList({ path, query, rows, title, one, noun, help }: ListProps) 
               <RowForm path={path} row={row} onClose={() => setOpen(null)} />
             ) : (
               <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+                {row.photo && <Image src={row.photo} alt="" width={64} height={64} className="size-16 rounded-full object-cover" />}
                 <div className="min-w-0 flex-1 basis-60">
                   <p className="text-lg font-medium">{row.name}</p>
                   {!!row.contents?.length && <p>{row.contents.join(", ")}</p>}
                   <p className="text-muted">
                     {row.count} {row.count === 1 ? noun[0] : noun[1]}
-                    {row.isActive === false && ". Hidden"}
+                    {row.isActive === false ? ". Hidden" : hasPhotos && row.count === 0 && !row.photo && ". Not on the website yet: add a photo or a product"}
                   </p>
                 </div>
                 <Button variant="secondary" aria-label={`Change ${row.name}`} onClick={() => setOpen(row.id)}>
@@ -140,6 +165,7 @@ function CategoryList({ path, query, rows, title, one, noun, help }: ListProps) 
 
 function RowForm({ path, row, onClose }: { path: Path; row: Row; onClose: () => void }) {
   const [draft, setDraft] = useState({ name: row.name, sortOrder: String(row.sortOrder), ...(row.isActive !== undefined && { isActive: row.isActive }) });
+  const [photo, setPhoto] = useState(row.photo ?? "");
   const change = useRowChange(path);
   return (
     <form
@@ -147,13 +173,14 @@ function RowForm({ path, row, onClose }: { path: Path; row: Row; onClose: () => 
       className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault();
-        change.mutate({ method: "PUT", path: `/admin/${path}/${row.id}`, body: { ...draft, sortOrder: Number(draft.sortOrder) } }, { onSuccess: onClose });
+        change.mutate({ method: "PUT", path: `/admin/${path}/${row.id}`, body: { ...draft, sortOrder: Number(draft.sortOrder), ...(photo !== (row.photo ?? "") && { photo: photo || null }) } }, { onSuccess: onClose });
       }}
     >
       <div className="grid items-start gap-4 sm:grid-cols-[1fr_10rem]">
         <TextField label="Name" required maxLength={100} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
         <TextField label="Position" hint="Lowest first" inputMode="numeric" pattern="[0-9]+" required value={draft.sortOrder} onChange={(e) => setDraft({ ...draft, sortOrder: e.target.value })} />
       </div>
+      {path === "product-categories" && <PhotoField label="Its photo" folder="site" value={photo} onChange={setPhoto} />}
       {draft.isActive !== undefined && <Checkbox label="Shown on the website" checked={draft.isActive} onChange={(e) => setDraft({ ...draft, isActive: e.target.checked })} />}
       <div className="flex flex-wrap gap-3">
         <Button type="submit" busy={change.isPending}>

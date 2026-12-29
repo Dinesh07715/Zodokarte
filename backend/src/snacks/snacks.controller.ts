@@ -55,7 +55,7 @@ export class SnacksController {
   }
 
   @Get('categories')
-  @ApiOperation({ summary: 'Categories that have something on sale' })
+  @ApiOperation({ summary: 'Categories that have something on sale or a photo' })
   @ApiOkResponse({ type: [SnackCategoryResponse] })
   categories(): Promise<SnackCategoryResponse[]> {
     return this.snacks.listCategories();

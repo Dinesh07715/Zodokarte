@@ -37,13 +37,11 @@ test("each snack category leads to its own snacks, and Shop All to all of them",
     await expect(section.getByRole("link").first()).toHaveText("Shop All");
     await section.getByRole("link", { name: "Traditional Andhra Snacks" }).click();
     await expect(page).toHaveURL(/\/snacks\?category=traditional-andhra-snacks#snacks-list$/);
-    const chosen = page.getByLabel("Category", { exact: true }).filter({ visible: true }).locator("option:checked");
-    await expect(chosen).toHaveText("Traditional Andhra Snacks");
+    await expect(page.locator("#snacks-list").getByRole("heading", { name: "Traditional Andhra Snacks", level: 2 })).toBeInViewport();
     await expect(page.getByRole("link", { name: "Sample dry mixture" }).filter({ visible: true })).toBeVisible();
-    await expect(page.getByLabel("Search snacks").filter({ visible: true })).toBeInViewport();
     await page.getByRole("link", { name: "Shop All" }).filter({ visible: true }).click();
     await expect(page).toHaveURL(/\/snacks#snacks-list$/);
-    await expect(chosen).toHaveText("All");
+    await expect(page.getByRole("heading", { name: "All snacks" })).toBeVisible();
   }
 });
 

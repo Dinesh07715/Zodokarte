@@ -38,6 +38,9 @@ const tariff = z
   .object({ minCharge: charge, maxCharge: charge, perKmCharge: rupees })
   .refine((t) => Number(t.minCharge) <= Number(t.maxCharge), { path: ['maxCharge'], error: 'The maximum delivery charge must not be below the minimum' });
 
+/** Where the photo of a snack category is kept in `website.categoryPhotos`. A catering category can have the same slug. */
+export const snackPhotoKey = (slug: string) => `snacks-${slug}`;
+
 /**
  * Every business setting: its type, its default and whether visitors may see it.
  * The database stores only what the owner has changed.

@@ -157,11 +157,11 @@ export const CustomiseSkeleton = () => (
 );
 
 export const ProductsSkeleton = () => (
-  <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+  <div className="grid grid-cols-2 gap-3 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
     {times(4, (i) => (
-      <div key={i} className="overflow-hidden rounded-lg border border-line bg-white">
-        <Bar className="aspect-[4/3] h-auto rounded-none" />
-        <div className="space-y-3 p-5">
+      <div key={i} className="rounded-lg border border-line bg-white p-2.5 sm:p-4">
+        <Bar className="aspect-square h-auto" />
+        <div className="space-y-3 pt-3">
           <Bar className="h-6 w-3/4" />
           <Bar className="w-1/2" />
           <Bar className="w-5/6" />

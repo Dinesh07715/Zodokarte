@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { ButtonLink } from "@/components/button-link";
 import { BreadcrumbData } from "@/components/json-ld";
-import { PageHeader, Section } from "@/components/section";
+import { Section } from "@/components/section";
 import { ContactButtons } from "@/features/contact/contact-buttons";
 import { Reviews } from "@/features/home/reviews";
 import { getSettings } from "@/features/settings/api";
@@ -20,13 +20,14 @@ export default async function SnacksPage() {
   return (
     <>
       <BreadcrumbData trail={[["Snacks", "/snacks"]]} />
-      <PageHeader title="South Indian snacks">
-        <p>{products.length > 0 ? "What we can send depends on the distance by road from our kitchen." : "Our online snacks list is on its way. Until then, ask us what is ready."}</p>
-      </PageHeader>
+      <header className="container-page py-8 text-center sm:py-10">
+        <h1 className="text-4xl text-green sm:text-5xl">South Indian snacks</h1>
+        <p className="mt-3 text-lg text-muted">{products.length > 0 ? "What we can send depends on the distance by road from our kitchen." : "Our online snacks list is on its way. Until then, ask us what is ready."}</p>
+      </header>
       <SnackCategories tone="sand" />
-      <div id="snacks-list" className="container-page scroll-mt-20 py-16">
+      <div id="snacks-list" className="container-page scroll-mt-20 py-10 sm:py-14">
         {products.length > 0 ? (
-          <Suspense fallback={<><h2 className="mb-6 text-2xl text-green">Our snacks</h2><ProductGrid products={products} zones={zones} /></>}>
+          <Suspense fallback={<><h2 className="mb-6 text-3xl text-green">All snacks</h2><ProductGrid products={products} /></>}>
             <Catalogue products={products} categories={categories} zones={zones} />
           </Suspense>
         ) : (

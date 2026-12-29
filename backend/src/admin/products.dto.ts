@@ -7,6 +7,10 @@ export class SaveCategoryDto {
   @ApiProperty() @Text() @IsNotEmpty() @MaxLength(100) name!: string;
   @ApiProperty() @IsBoolean() isActive!: boolean;
   @ApiProperty() @IsInt() @Min(0) @Max(10_000) sortOrder!: number;
+  @ApiPropertyOptional({ type: String, nullable: true, description: 'Left out: as it was. null: none' })
+  @ValidateIf((o: SaveCategoryDto) => o.photo !== undefined && o.photo !== null)
+  @IsPhotoUrl()
+  photo?: string | null;
 }
 export class SaveProductDto {
   @ApiProperty() @Text() @IsNotEmpty() @MaxLength(150) name!: string;
