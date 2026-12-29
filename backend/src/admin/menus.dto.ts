@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, ArrayNotEmpty, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { MEALS, type Meal } from '../common/meals.js';
 import { IsPhotoUrl, IsPrice, OptionalText, Text } from '../common/validators.js';
 
 export class SaveMenuDto {
@@ -13,6 +14,7 @@ export class SaveMenuDto {
   @ApiProperty() @IsInt() @Min(0) @Max(10_000) sortOrder!: number;
   @ApiProperty({ type: String, nullable: true }) @ValidateIf((o: SaveMenuDto) => o.imageUrl !== null) @IsPhotoUrl() imageUrl!: string | null;
   @ApiPropertyOptional({ description: 'What the photograph shows' }) @OptionalText() @IsOptional() @IsString() @MaxLength(200) imageAlt?: string;
+  @ApiPropertyOptional({ enum: MEALS, isArray: true, description: 'What it can be booked for. Left out: as before, which is every meal for a new menu' }) @IsOptional() @IsArray() @ArrayNotEmpty({ message: 'Choose at least one meal for this menu.' }) @ArrayUnique() @IsIn(MEALS, { each: true }) meals?: Meal[];
 }
 export class SetMenuActiveDto {
   @ApiProperty() @IsBoolean() isActive!: boolean;

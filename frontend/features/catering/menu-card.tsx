@@ -3,8 +3,11 @@ import Link from "next/link";
 import { ButtonLink } from "@/components/button-link";
 import { rupees } from "@/lib/format";
 import { bookPath } from "@/lib/navigation";
+import { SLOT_NAMES, SLOTS } from "@/features/booking/api";
 import type { Menu } from "./api";
 import { LeafMeal } from "./leaf-meal";
+
+const inWords = (words: string[]) => new Intl.ListFormat("en").format(words);
 
 export function MenuPicture({ menu, sizes, preload }: { menu: Menu; sizes: string; preload?: boolean }) {
   if (menu.image) {
@@ -30,7 +33,7 @@ export function MenuCard({ menu, heading: Heading = "h3", event }: { menu: Menu;
         <p className="mt-1">
           <strong className="text-xl font-semibold text-terracotta">{rupees(menu.pricePerPerson)}</strong> per person, minimum {menu.minGuests} guests
         </p>
-        {menu.meals.includes("BREAKFAST") && <p className="mt-1 font-medium">{menu.meals.length > 1 ? "Also for breakfast" : "For breakfast"}</p>}
+        {menu.meals.length < SLOTS.length && <p className="mt-1 font-medium">{`For ${inWords(menu.meals.map((meal) => SLOT_NAMES[meal].toLowerCase()))}`}</p>}
         {menu.category && <p className="mt-1 text-muted">{menu.category}</p>}
         {menu.description && <p className="mt-3 text-muted">{menu.description}</p>}
         <div className="mt-auto grid grid-cols-2 gap-3 pt-6">

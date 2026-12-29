@@ -2,12 +2,14 @@ import { z } from "zod";
 import { plainTime } from "@/features/contact/hours";
 import { clockTime, rupees } from "@/lib/format";
 
-export const SLOTS = ["BREAKFAST", "LUNCH", "DINNER"] as const;
+export const SLOTS = ["BREAKFAST", "LUNCH", "EVENING", "DINNER"] as const;
 export type Slot = (typeof SLOTS)[number];
-export const SLOT_NAMES: Record<Slot, string> = { BREAKFAST: "Breakfast", LUNCH: "Lunch", DINNER: "Dinner" };
+export const SLOT_NAMES: Record<Slot, string> = { BREAKFAST: "Breakfast (tiffin)", LUNCH: "Lunch", EVENING: "Evening tiffin", DINNER: "Dinner" };
 
 /** A delivery slot as the API names it: "12:00-12:30", on the kitchen's clock. */
 export const slotText = (deliverySlot: string) => deliverySlot.split("-").map(plainTime).join(" to ");
+/** From the first of a meal's slots to the last. */
+export const mealTimes = (slots: string[]) => (slots.length > 0 ? slotText(`${slots[0]!.split("-")[0]}-${slots.at(-1)!.split("-")[1]}`) : "");
 /** The slot of a booking that has been made. */
 export const deliveredText = ({ start, end }: { start: string; end: string }) => `${clockTime(start)} to ${clockTime(end)}`;
 
@@ -32,7 +34,7 @@ const slotNames = z.array(z.string());
 export const bookingWindow = z.object({
   isOpen: z.boolean(),
   today: z.iso.date(),
-  deliverySlots: z.object({ BREAKFAST: slotNames.default([]), LUNCH: slotNames, DINNER: slotNames }).default({ BREAKFAST: [], LUNCH: [], DINNER: [] }),
+  deliverySlots: z.object({ BREAKFAST: slotNames.default([]), LUNCH: slotNames, EVENING: slotNames.default([]), DINNER: slotNames }).default({ BREAKFAST: [], LUNCH: [], EVENING: [], DINNER: [] }),
   /** An API that charges delivery by itself, and so takes the address with the menu. */
   chargesDelivery: z.boolean().default(false),
   /** An older API refuses a booking that names an onion preference. */

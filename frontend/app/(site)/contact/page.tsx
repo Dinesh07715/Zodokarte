@@ -3,9 +3,10 @@ import { ContactButtons } from "@/features/contact/contact-buttons";
 import { describeHours } from "@/features/contact/hours";
 import { getSettings } from "@/features/settings/api";
 import { phoneNumber } from "@/lib/format";
+import { SITE_NAME } from "@/lib/brand";
 import { pageMetadata } from "@/lib/metadata";
 
-export const metadata = pageMetadata("/contact", "Contact our kitchen in Hyderabad", "How to reach Zodokarte in Hyderabad to plan vegetarian catering for an event or to ask about South Indian snacks.");
+export const metadata = pageMetadata("/contact", "Contact our kitchen in Hyderabad", `How to reach ${SITE_NAME} in Hyderabad to plan vegetarian catering for an event or to ask about South Indian snacks.`);
 
 export default async function ContactPage() {
   const { phone, email, instagramUrl, address, hours } = await getSettings();

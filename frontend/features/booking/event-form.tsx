@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
-import { Button, Checkbox, ErrorNotice, Select, TextArea, TextField } from "@/components/form";
+import { Button, Checkbox, ErrorNotice, TextArea, TextField } from "@/components/form";
 import { hasFailed, LoadingArea } from "@/components/loading";
 import { TextLink } from "@/components/section";
 import { EventFormSkeleton } from "@/components/site-skeletons";
@@ -18,7 +18,7 @@ import { request } from "@/lib/browser-api";
 import { contactFields, optionalText, pincodeText } from "@/lib/fields";
 import { draftStore } from "@/lib/draft";
 import { longDate } from "@/lib/format";
-import { eventCheck, ONION_NAMES, reach, SLOT_NAMES, SLOTS, slotText, type DeliverySlots } from "./api";
+import { eventCheck, mealTimes, ONION_NAMES, reach, SLOT_NAMES, SLOTS, slotText, type DeliverySlots } from "./api";
 import type { BookableMenu, BookingRules } from "./booking-wizard";
 import { Calendar } from "./calendar";
 import { ChosenMenu } from "./menu-step";
@@ -111,7 +111,6 @@ export function EventForm(props: EventFormProps) {
 function Fields({ rules, deliverySlots, takesOnionPreference, menu, today, event, onAvailable, user, addresses }: EventFormProps & { user: { name: string | null; phone: string | null; email: string | null } | null; addresses: Address[] }) {
   const queryClient = useQueryClient();
   const offered = SLOTS.filter((s) => deliverySlots[s].length > 0 && (!menu || menu.meals.includes(s)));
-  const hours = rules.breakfastNoticeHours;
   const { minGuests, maxGuests } = menu ?? rules;
   const [draft] = useState(drafts.read);
   // Starts at the fewest the menu or event is cooked for, also when fewer were typed for another one.
@@ -209,24 +208,31 @@ function Fields({ rules, deliverySlots, takesOnionPreference, menu, today, event
             error={guestText && !guestsAreValid ? `Enter a number from ${minGuests} to ${maxGuests}.` : errors.guests?.message}
             {...register("guests", { onChange: () => setValue("date", "") })}
           />
-          <Select
-            label="Meal"
-            {...register("slot", {
-              onChange: () => {
-                setValue("date", "");
-                // The other meal is delivered at other times.
-                setValue("deliverySlot", null);
-              },
-            })}
-          >
-            {offered.map((s) => (
-              <option key={s} value={s}>
-                {SLOT_NAMES[s]}
-              </option>
-            ))}
-          </Select>
         </div>
-        {slot === "BREAKFAST" && <p>Please book breakfast at least {hours} hours ahead.</p>}
+        <fieldset>
+          <legend className="mb-1 font-medium">Meal</legend>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {offered.map((s) => (
+              <label key={s} className="flex min-h-14 items-center gap-3 rounded-md border border-muted bg-white px-4 py-2 has-checked:border-green has-checked:outline-1 has-checked:outline-green">
+                <input
+                  type="radio"
+                  value={s}
+                  className="size-5 shrink-0 accent-green"
+                  {...register("slot", {
+                    onChange: () => {
+                      setValue("date", "");
+                      // The other meal is delivered at other times.
+                      setValue("deliverySlot", null);
+                    },
+                  })}
+                />
+                <span>
+                  <span className="block font-medium">{SLOT_NAMES[s]}</span> <span className="block text-muted">{mealTimes(deliverySlots[s])}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         {offered.length === 0 && <p className="font-medium text-terracotta">This menu cannot be booked online at the moment. Please choose another, or contact us.</p>}
         {guestsAreValid ? (
           <Calendar

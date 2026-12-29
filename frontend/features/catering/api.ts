@@ -1,7 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { z } from "zod";
 import { ApiError, apiGet } from "@/lib/api";
-import { SLOTS } from "@/features/booking/api";
+import { bookingWindow, SLOTS, type DeliverySlots } from "@/features/booking/api";
 import { imageSchema } from "@/lib/image";
 
 const dish = z.object({
@@ -22,6 +22,7 @@ const menu = z.object({
   pricePerPerson: z.string(),
   minGuests: z.number(),
   maxGuests: z.number(),
+  /** An API that does not say so offers no tiffin. */
   meals: z.array(z.enum(SLOTS)).default(["LUNCH", "DINNER"]),
   image: imageSchema.nullable(),
   dishes: z.array(dish),
@@ -77,12 +78,12 @@ export async function getTodaysMenu() {
   return apiGet("/catering/daily-menu/today", dailyMenu);
 }
 
-export const hasBreakfast = (menus: Menu[]) => menus.some((m) => m.meals.includes("BREAKFAST"));
-/** The notice of the meals on sale: one, or both where they differ. */
-export function noticeText(menus: Menu[], { noticeHours, breakfastNoticeHours }: { noticeHours: number; breakfastNoticeHours: number }): string {
-  if (!hasBreakfast(menus) || breakfastNoticeHours === noticeHours) return `${noticeHours} hours ahead`;
-  const onlyBreakfast = menus.every((m) => m.meals.every((meal) => meal === "BREAKFAST"));
-  return onlyBreakfast ? `${breakfastNoticeHours} hours ahead` : `${noticeHours} hours ahead, breakfast ${breakfastNoticeHours} hours`;
+/** The delivery slots of each meal, as the owner has set them. */
+export async function getDeliverySlots(): Promise<DeliverySlots> {
+  "use cache";
+  cacheLife("content");
+  cacheTag("settings");
+  return (await apiGet("/bookings/window", bookingWindow)).deliverySlots;
 }
 
 /** Groups dishes that arrive in course order. */

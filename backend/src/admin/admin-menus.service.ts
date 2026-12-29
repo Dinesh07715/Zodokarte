@@ -1,18 +1,22 @@
 import { Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import type { AuthUser } from '../auth/access.js';
 import { retired, slugOf } from '../common/reference.js';
+import { mealsOf, type Meal } from '../common/meals.js';
 import type { CateringMenu, Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { SettingsService } from '../settings/settings.service.js';
 import { AuditService } from './audit.service.js';
 import type { SaveMenuDto } from './menus.dto.js';
 
 type Tx = Prisma.TransactionClient;
+const MEALS_KEY = 'catering.menuMeals';
 
 @Injectable()
 export class AdminMenusService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly settings: SettingsService,
   ) {}
 
   /** New menus start hidden: they have no dishes yet. */
@@ -22,6 +26,7 @@ export class AdminMenusService {
     await this.prisma.$transaction(async (tx) => {
       const row = await tx.cateringMenu.create({ data: { ...toData(dto), slug, isActive: false } });
       await this.audit.record(tx, actor, { action: 'menu.added', entityType: 'menu', entityId: slug, after: row });
+      await this.saveMeals(tx, actor, row.id, dto.meals);
     });
     return slug;
   }
@@ -31,7 +36,20 @@ export class AdminMenusService {
     checkGuests(dto);
     return this.change(actor, slug, 'menu.changed', async (tx, { id }) => {
       await tx.cateringMenu.update({ where: { id }, data: toData(dto) });
+      await this.saveMeals(tx, actor, id, dto.meals);
     });
+  }
+
+  /** The meals of all menus are one setting, so the others in it are kept. */
+  private async saveMeals(tx: Tx, actor: AuthUser, id: string, meals: Meal[] | undefined): Promise<void> {
+    if (!meals) return;
+    // One change at a time, or two menus saved at once would undo each other.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${MEALS_KEY}))`;
+    const before = (await this.settings.getAll(tx))[MEALS_KEY];
+    if (mealsOf(before, id).join() === meals.join()) return;
+    const value = { ...before, [id]: meals };
+    await tx.businessSetting.upsert({ where: { key: MEALS_KEY }, create: { key: MEALS_KEY, value }, update: { value } });
+    await this.audit.record(tx, actor, { action: 'setting.changed', entityType: 'setting', entityId: MEALS_KEY, before, after: value });
   }
 
   setActive(actor: AuthUser, slug: string, isActive: boolean): Promise<void> {
@@ -76,7 +94,7 @@ export class AdminMenusService {
   }
 }
 
-const toData = ({ imageUrl, imageAlt, description, ...rest }: SaveMenuDto) => ({
+const toData = ({ imageUrl, imageAlt, description, meals: _meals, ...rest }: SaveMenuDto) => ({
   ...rest,
   description: description ?? null,
   coverImageUrl: imageUrl,

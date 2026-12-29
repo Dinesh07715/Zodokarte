@@ -84,7 +84,7 @@ export default async function HomePage() {
       </Section>
 
       <PopularDishes />
-      <WhyZodokarte settings={settings} />
+      <WhyUs settings={settings} />
       <Section title="Already ordered?" intro="Sign in, and see how far your orders and bookings have come. No order number needed." tone="sand" link={{ href: "/track", label: "Track your order" }} />
       <TalkToUs settings={settings} />
     </>
@@ -189,7 +189,7 @@ async function PopularDishes() {
   );
 }
 
-function WhyZodokarte({ settings }: { settings: Settings }) {
+function WhyUs({ settings }: { settings: Settings }) {
   const reasons = [
     ["Only vegetarian", "Every dish we cook, from the everyday meal to the wedding spread."],
     ["Cooked that morning", "Your food is made on the day of your event, not the night before."],
@@ -197,7 +197,7 @@ function WhyZodokarte({ settings }: { settings: Settings }) {
     ["One clear price", "Each menu has one price per person, with taxes included."],
   ];
   return (
-    <Section title="Why choose Zodokarte?">
+    <Section title={`Why choose ${KITCHEN}?`}>
       <dl className="grid gap-x-12 sm:grid-cols-2">
         {reasons.map(([title, text]) => (
           <div key={title} className="border-t border-line py-5">

@@ -385,6 +385,9 @@ describe('admin', () => {
     await admin.post(`${path}/images`).send({ url: 'https://evil.example/x.jpg', alt: 'x' }).expect(400);
     const withImage = (await admin.post(`${path}/images`).send({ url: 'https://res.cloudinary.com/demo/x.jpg', alt: 'A photo' }).expect(201)).body as AdminProductResponse;
     expect((await t.agent().get(`${V1}/snacks/products/sample-test-product`).expect(200)).body).toMatchObject({ fromPrice: '75.50', inStock: true, image: { alt: 'A photo' } });
+    const second = 'https://res.cloudinary.com/demo/y.jpg';
+    const { id: replaces } = withImage.images[0]!;
+    expect((await admin.post(`${path}/images`).send({ url: second, alt: 'Another photo', replaces }).expect(201)).body).toMatchObject({ images: [{ id: replaces, url: second, alt: 'Another photo' }] });
     await admin.delete(`${path}/images/${withImage.images[0]!.id}`).expect(200);
 
     // While it is on sale it must stay sellable, and its address must not move.

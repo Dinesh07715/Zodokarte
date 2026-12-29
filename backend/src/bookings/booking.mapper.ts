@@ -1,3 +1,4 @@
+import { mealOf, type Meal } from '../common/meals.js';
 import { money } from '../common/response.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { BookedCourseResponse, BookingResponse, BookingSummaryResponse, DeliveryPriceResponse, DeliverySlotResponse, MenuRequestResponse, PriceResponse, ScheduleResponse } from './bookings.dto.js';
@@ -21,6 +22,8 @@ export interface PolicySnapshot extends Prisma.JsonObject {
   delivery?: { charge: string | null; distanceKm: number | null };
   /** Part of what was agreed. Absent: the customer did not say. */
   onionPreference?: OnionPreference;
+  /** Absent on bookings made before tiffin was offered. */
+  meal?: Meal;
   /** Absent: the package as it is on the menu. */
   menuRequest?: MenuRequest;
 }
@@ -62,7 +65,7 @@ export const toSummary = (booking: Omit<BookingRow, keyof typeof bookingInclude>
   bookingNumber: booking.bookingNumber,
   status: booking.status,
   eventDate: booking.eventDate.toISOString().slice(0, 10),
-  slot: booking.slot,
+  slot: mealOf(booking),
   deliverySlot: toDeliverySlot(booking),
   guestCount: booking.guestCount,
   menuName: booking.menuName,

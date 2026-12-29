@@ -1,4 +1,4 @@
-# Running Zodokarte day to day
+# Running Three Womens Kitchen day to day
 
 For the owner and staff. Everything here is done at **your-website/admin**, on a computer or a phone.
 
@@ -24,6 +24,8 @@ People with the role **Staff** can look and print, and change nothing. To accept
 |---|---|
 | Change a price, a dish list or a photograph of a menu | Menus |
 | Add a dish, or show it on the homepage | Dishes |
+| Change any picture of the website | Photos |
+| Set the times for tiffin, lunch and dinner | Settings |
 | Close a day, or a whole holiday week | Dates |
 | Tell customers about an offer | Offers. It is an announcement: change the prices under Menus or Products |
 | Add a type of event, or set its fewest guests | Catering, Events |

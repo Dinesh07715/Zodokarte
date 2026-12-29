@@ -4,12 +4,13 @@ import { SignInMethods } from '../auth/sign-in-methods.service.js';
 import { addDays, businessDay } from '../common/business-time.js';
 import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
+import { HALF_OF, MEAL_WORDS, MEALS, mealsOf } from '../common/meals.js';
 import { geoOf } from '../common/point.js';
 import { newNumber } from '../common/reference.js';
 import { money } from '../common/response.js';
 import { DeliveryService, type EventDelivery } from '../delivery/delivery.service.js';
 import { RoadDistanceService } from '../delivery/road-distance.service.js';
-import { Prisma, type BookingStatus, type MealSlot } from '../generated/prisma/client.js';
+import { Prisma, type BookingStatus } from '../generated/prisma/client.js';
 import type { NotificationEvent } from '../notifications/events.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { canPayOnline, minutesFromNow } from '../payments/payment-rules.js';
@@ -38,7 +39,6 @@ const MESSAGES: Partial<Record<BookingStatus, NotificationEvent>> = {
   CANCELLED: 'booking.cancelled',
 };
 const OWN_MENU_SLUG = '_own';
-const SLOTS: MealSlot[] = ['LUNCH', 'DINNER'];
 /** Unconfirmed requests hold real capacity, so one customer may not pile them up. */
 const MAX_PENDING_PER_CUSTOMER = 3;
 
@@ -53,7 +53,7 @@ const unavailable = (status: Exclude<SlotStatus, 'AVAILABLE'>) => new ConflictEx
 
 function timesOf(settings: BookingSettings, { eventDate, slot, deliverySlot }: Pick<CreateBookingDto, 'eventDate' | 'slot' | 'deliverySlot'>) {
   const times = deliveryTimes(settings, eventDate, slot, deliverySlot);
-  if (!times) throw new UnprocessableEntityException({ code: 'DELIVERY_SLOT_INVALID', message: `Please choose one of the delivery slots offered for ${slot === 'LUNCH' ? 'lunch' : 'dinner'}.` });
+  if (!times) throw new UnprocessableEntityException({ code: 'DELIVERY_SLOT_INVALID', message: `Please choose one of the delivery slots offered for ${MEAL_WORDS[slot]}.` });
   return times;
 }
 /** What the customer would like changed, checked against the dishes they get. null: nothing. */
@@ -92,7 +92,7 @@ export class BookingsService {
     return {
       isOpen: isBookingOpen(settings, await this.signIn.isPossible()),
       today: businessDay(settings['business.timezone']),
-      deliverySlots: { LUNCH: deliverySlots(settings, 'LUNCH'), DINNER: deliverySlots(settings, 'DINNER') },
+      deliverySlots: { BREAKFAST: deliverySlots(settings, 'BREAKFAST'), LUNCH: deliverySlots(settings, 'LUNCH'), EVENING: deliverySlots(settings, 'EVENING'), DINNER: deliverySlots(settings, 'DINNER') },
       chargesDelivery: true,
       takesOnionPreference: true,
       takesMenuRequests: true,
@@ -109,7 +109,7 @@ export class BookingsService {
     const now = new Date();
     return dates.map((date) => ({
       date,
-      slots: SLOTS.map((slot) => ({ slot, status: slotStatus(settings, date, slot, guests, ledgers.get(`${date} ${slot}`), now) })),
+      slots: MEALS.map((slot) => ({ slot, status: slotStatus(settings, date, slot, guests, ledgers.get(`${date} ${HALF_OF[slot]}`), now) })),
     }));
   }
 
@@ -119,7 +119,7 @@ export class BookingsService {
     const { 'catering.minGuests': min, 'catering.maxGuests': max } = settings;
     if (guestCount < min) throw new UnprocessableEntityException({ code: 'TOO_FEW_GUESTS', message: `We cater for at least ${min} guests.` });
     if (guestCount > max) throw new UnprocessableEntityException({ code: 'TOO_MANY_GUESTS', message: `We cater for up to ${max} guests.` });
-    const ledger = await this.prisma.bookingAvailability.findUnique({ where: { date_slot: { date: new Date(eventDate), slot } } });
+    const ledger = await this.prisma.bookingAvailability.findUnique({ where: { date_slot: { date: new Date(eventDate), slot: HALF_OF[slot] } } });
     const status = slotStatus(settings, eventDate, slot, guestCount, ledger ?? undefined, new Date());
     if (status !== 'AVAILABLE') throw unavailable(status);
     timesOf(settings, { eventDate, slot, deliverySlot });
@@ -207,6 +207,9 @@ export class BookingsService {
       if (money(quote.totalAmount) !== dto.expectedTotal) {
         throw new ConflictException({ code: 'PRICE_CHANGED', message: 'The price has changed since you saw it. Please review the new total.' });
       }
+      if (quote.menu.id && !mealsOf(settings['catering.menuMeals'], quote.menu.id).includes(dto.slot)) {
+        throw new UnprocessableEntityException({ code: 'MENU_NOT_FOR_MEAL', message: `${quote.menu.name} is not offered for ${MEAL_WORDS[dto.slot]}. Please choose another menu or meal.` });
+      }
       const byTime = timeStatus(settings, dto.eventDate, dto.slot, new Date());
       if (byTime !== 'AVAILABLE') throw unavailable(byTime);
       const delivery = timesOf(settings, dto);
@@ -228,7 +231,7 @@ export class BookingsService {
           idempotencyKey: dto.idempotencyKey,
           availabilityId,
           eventDate: new Date(dto.eventDate),
-          slot: dto.slot,
+          slot: HALF_OF[dto.slot],
           eventStartsAt: delivery.startsAt,
           eventEndsAt: delivery.endsAt,
           guestCount: dto.guestCount,
@@ -255,7 +258,7 @@ export class BookingsService {
           totalAmount: quote.totalAmount,
           // Bookings are paid in full: what confirms this one is all of it.
           advanceAmount: quote.advanceAmount,
-          policySnapshot: { cancellationPolicy: settings['payments.cancellationPolicy'], ...(agreed && { delivery: { ...agreed } }), ...(needs.onionPreference && { onionPreference: needs.onionPreference }), ...(menuRequest && { menuRequest }) } satisfies PolicySnapshot,
+          policySnapshot: { cancellationPolicy: settings['payments.cancellationPolicy'], meal: dto.slot, ...(agreed && { delivery: { ...agreed } }), ...(needs.onionPreference && { onionPreference: needs.onionPreference }), ...(menuRequest && { menuRequest }) } satisfies PolicySnapshot,
           items: { create: quote.dishes.map((dish, sortOrder) => ({ ...dish, sortOrder })) },
           customizations: { create: quote.delivery?.charge ? [...quote.lines, deliveryLine(quote.delivery.charge)] : quote.lines },
           statusUpdates: { create: { status } },
@@ -363,18 +366,18 @@ export class BookingsService {
   private async reserve(tx: Tx, { eventDate, slot, guestCount }: CreateBookingDto, settings: BookingSettings): Promise<string> {
     await tx.$executeRaw`
       INSERT INTO booking_availability (id, date, slot, updated_at)
-      VALUES (gen_random_uuid(), ${eventDate}::date, ${slot}::"MealSlot", now())
+      VALUES (gen_random_uuid(), ${eventDate}::date, ${HALF_OF[slot]}::"MealSlot", now())
       ON CONFLICT (date, slot) DO NOTHING`;
     const [reserved] = await tx.$queryRaw<{ id: string }[]>`
       UPDATE booking_availability
       SET booked_count = booked_count + 1, booked_guests = booked_guests + ${guestCount}, updated_at = now()
-      WHERE date = ${eventDate}::date AND slot = ${slot}::"MealSlot"
+      WHERE date = ${eventDate}::date AND slot = ${HALF_OF[slot]}::"MealSlot"
         AND NOT is_blocked AND NOT is_holiday
         AND booked_count < COALESCE(max_bookings, ${settings['catering.maxBookingsPerSlot']}::int)
         AND booked_guests + ${guestCount} <= COALESCE(max_guests, ${settings['catering.maxGuestsPerSlot']}::int)
       RETURNING id`;
     if (reserved) return reserved.id;
-    const row = await tx.bookingAvailability.findUniqueOrThrow({ where: { date_slot: { date: new Date(eventDate), slot } } });
+    const row = await tx.bookingAvailability.findUniqueOrThrow({ where: { date_slot: { date: new Date(eventDate), slot: HALF_OF[slot] } } });
     throw unavailable(row.isBlocked || row.isHoliday ? 'CLOSED' : 'FULL');
   }
 

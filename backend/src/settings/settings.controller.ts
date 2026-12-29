@@ -12,7 +12,7 @@ export class SettingsController {
   @Get('public')
   @ApiOperation({ summary: 'Business details and booking rules shown to visitors' })
   @ApiOkResponse({
-    schema: { type: 'object', additionalProperties: true, example: { 'business.name': 'Zodokarte', 'catering.minGuests': 10 } },
+    schema: { type: 'object', additionalProperties: true, example: { 'business.name': 'Three Womens Kitchen', 'catering.minGuests': 10 } },
   })
   getPublic() {
     return this.settings.getPublic();

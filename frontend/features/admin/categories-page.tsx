@@ -7,12 +7,13 @@ import { Button, Checkbox, ErrorNotice, TextField } from "@/components/form";
 import { LoadState } from "@/components/loading";
 import { SimpleRowsSkeleton } from "@/components/skeletons";
 import { TextLink } from "@/components/section";
+import { ALL_SNACKS_PHOTO } from "@/features/snacks/example-photos";
 import { ALL_SNACKS } from "@/features/snacks/photo-keys";
 import { request } from "@/lib/browser-api";
 import { AdminTitle } from "./admin-shell";
 import { adminCategories, groups, menuList, useChange } from "./api";
 import { useCategories, useGroups } from "./category-field";
-import { CategoryPhotos, type Picture } from "./category-photos";
+import { CategoryPhotos } from "./category-photos";
 import { DeleteButton } from "./delete-button";
 import { useDishes } from "./dishes-page";
 import { PhotoField } from "./photo-field";
@@ -54,7 +55,7 @@ export function MenuCategories() {
       </div>
       <div>
       <CategoryList path="menu-categories" query={menus} rows={menuRows} title="Menu categories" one="menu category" noun={["menu", "menus"]} help="Such as Weddings or Office lunches. You choose one when you add a menu." />
-        <TextLink href="/admin/categories/photos">Change the photos on the home page</TextLink>
+        <TextLink href="/admin/photos">Change the photos on the home page</TextLink>
       </div>
     </div>
   );
@@ -70,23 +71,8 @@ export function SnackCategoriesPage() {
       <CategoryList path="product-categories" query={query} rows={query.data?.map(({ productCount, ...row }) => ({ ...row, count: productCount }))} title="Your categories" one="category" noun={["product", "products"]} />
       <section>
         <h2 className="mb-2 text-2xl text-green">Photo for Shop All</h2>
-        <CategoryPhotos pictures={[ALL_SNACKS]} help="The first round picture under “Snack categories”. It leads to all your snacks." />
+        <CategoryPhotos pictures={[{ ...ALL_SNACKS, example: ALL_SNACKS_PHOTO }]} help="The first round picture under “Snack categories”. It leads to all your snacks." />
       </section>
-    </div>
-  );
-}
-
-export function CategoryPhotosPage({ pictures }: { pictures: Picture[] }) {
-  return (
-    <div className="max-w-4xl">
-      <TextLink href="/admin/menus">Menus</TextLink>
-      <AdminTitle title="Category photos">
-        <p>The pictures of the categories on your home page.</p>
-      </AdminTitle>
-      <CategoryPhotos
-        pictures={pictures}
-        help="Shown under “Shop by categories”. Without your photo, an event shows an example photo and the others a drawing."
-      />
     </div>
   );
 }

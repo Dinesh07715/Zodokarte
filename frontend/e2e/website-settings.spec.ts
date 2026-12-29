@@ -141,8 +141,10 @@ test("today's menu is switched off and on", async ({ page, browser }) => {
     await expect(section).toHaveCount(0, { timeout: 1000 });
     await expect(footer).toHaveCount(0, { timeout: 1000 });
   }).toPass();
-  await visitor.goto("/today-menu");
-  await expect(visitor.getByRole("heading", { level: 1 })).not.toHaveText("Today's kitchen menu");
+  await expect(async () => {
+    await visitor.goto("/today-menu");
+    await expect(visitor.getByRole("heading", { level: 1 })).not.toHaveText("Today's kitchen menu", { timeout: 1000 });
+  }).toPass();
   await page.getByRole("button", { name: "Switch it on" }).click();
   await expect(page.getByRole("button", { name: "Switch it off" })).toBeVisible();
   await expect(async () => {

@@ -8,6 +8,7 @@ import { LoadState } from "@/components/loading";
 import { ButtonBar, Card, Lines, Title } from "@/components/skeletons";
 import { request, RequestError } from "@/lib/browser-api";
 import { dateTime, rupees } from "@/lib/format";
+import { KITCHEN } from "@/lib/brand";
 import { dueKey, paymentRequest, paymentResult, useDue, type Due, type PaymentRequest } from "./api";
 import { openRazorpay } from "./razorpay-window";
 
@@ -38,7 +39,7 @@ export function PaymentPanel({ reference, contact, queryKey, isOwed }: Props) {
         setSimulated(opened);
         return true;
       }
-      const success = await openRazorpay({ ...opened, razorpay: opened.razorpay }, { name: "Zodokarte", description: reference, prefill: { name: contact.name, contact: contact.phone, email: contact.email } });
+      const success = await openRazorpay({ ...opened, razorpay: opened.razorpay }, { name: KITCHEN, description: reference, prefill: { name: contact.name, contact: contact.phone, email: contact.email } });
       // Payment apps do not always bring people back properly, so a closed window is looked into as well.
       if (success) setIsWaiting(true);
       const { isPaid } = await request(paymentResult, "POST", `/payments/${opened.id}/${success ? "confirm" : "check"}`, success ?? undefined);

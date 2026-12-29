@@ -18,7 +18,8 @@ export function PhotoField({ label, folder, value, onChange, required }: { label
   const id = useId();
   const connection = useQuery({ queryKey: ["admin", "uploads"], queryFn: () => request(status, "GET", "/admin/uploads"), staleTime: Infinity });
   const send = useMutation({ mutationFn: (file: File) => uploadPhoto("/admin/uploads", file, { folder }), onSuccess: onChange });
-  const isConnected = connection.data?.isConnected;
+  // Uploading from the device is the way, unless the API has said that it cannot be done.
+  const isConnected = connection.data?.isConnected !== false;
   return (
     <div className="space-y-3">
       {isConnected && <p className="font-medium">{label}</p>}

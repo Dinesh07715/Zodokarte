@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
-import { chooseSlot, continueBooking, hasBreakfast, isLoaded } from "./forms";
+import { chooseMeal, chooseSlot, continueBooking, isLoaded } from "./forms";
 import { canSignIn, enterCode, newPhone, staffSignIn } from "./sign-in";
 
 /**
@@ -77,7 +77,7 @@ test("a customer books a menu, and staff confirm it", async ({ page, browser, is
   await page.getByRole("button", { name: "Continue" }).click();
 
   const summary = page.getByRole("region", { name: "Order summary" });
-  for (const text of [...((await hasBreakfast(page)) ? ["Food packed in boxes"] : []), "Lunch", "11:30 am to 12:00 pm", dayName, "1 Test Street, Hyderabad 500050", "Less spice", "Veg Curry", "₹34,800", "Included in the price"]) await expect(summary.getByText(text, { exact: true }).first()).toBeVisible();
+  for (const text of ["Lunch", "11:30 am to 12:00 pm", dayName, "1 Test Street, Hyderabad 500050", "Less spice", "Veg Curry", "₹34,800", "Included in the price"]) await expect(summary.getByText(text, { exact: true }).first()).toBeVisible();
   await expect(summary.getByText(/Advance|Balance/)).toHaveCount(0);
   // Nobody knows the distance yet, so ₹34,800 is not promised as the final price.
   await expect(page.getByText("We work out the delivery charge first and add it to your booking. You pay only after that.")).toBeVisible();
@@ -202,7 +202,7 @@ test("a menu chosen on the homepage stays chosen, and the slots follow the meal"
   await expect(slots).toHaveCount(3);
   for (const time of ["11:30 am to 12:00 pm", "12:00 pm to 12:30 pm", "12:30 pm to 1:00 pm"]) await expect(page.getByRole("radio", { name: time })).toBeVisible();
   await chooseSlot(page);
-  await page.getByRole("combobox", { name: "Meal" }).selectOption("Dinner");
+  await chooseMeal(page, "Dinner");
   await expect(slots).toHaveCount(2);
   for (const time of ["6:00 pm to 7:00 pm", "7:00 pm to 8:00 pm"]) await expect(page.getByRole("radio", { name: time })).not.toBeChecked();
   for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Next month" }).click();
@@ -408,7 +408,7 @@ test("menu changes asked for earlier are approved by staff, and the final price 
     await expect(where.getByText(/No garlic, please/)).toBeVisible();
   };
   await page.getByLabel("Number of guests").fill("20");
-  await page.getByLabel("Meal").selectOption("Dinner");
+  await chooseMeal(page, "Dinner");
   for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Next month" }).click();
   await chooseDate(page, isMobile);
   await chooseSlot(page, "Dinner");
@@ -507,7 +507,7 @@ test("a customer makes a menu of their own, and sees its price only once staff h
   await page.getByRole("button", { name: "Continue to booking" }).click();
 
   await page.getByLabel("Number of guests").fill("20");
-  await page.getByLabel("Meal").selectOption("Dinner");
+  await chooseMeal(page, "Dinner");
   await page.getByRole("button", { name: "Next month" }).click();
   await chooseDate(page, isMobile);
   await chooseSlot(page, "Dinner");
@@ -644,7 +644,7 @@ test("while online payment is off, the booking says how to pay and offers no pay
   await enterCode(page, newPhone());
   await page.getByRole("main").getByRole("link", { name: "Book an event" }).click();
   await page.getByLabel("Number of guests").fill("10");
-  await page.getByLabel("Meal").selectOption("Dinner");
+  await chooseMeal(page, "Dinner");
   await chooseSlot(page, "Dinner");
   await page.getByRole("button", { name: "Next month" }).click();
   await chooseDate(page, isMobile);
@@ -677,7 +677,7 @@ test("a customer signs in, withdraws a request and signs out", async ({ page, is
 
   await page.getByRole("main").getByRole("link", { name: "Book an event" }).click();
   await page.getByLabel("Number of guests").fill("10");
-  await page.getByLabel("Meal").selectOption("Dinner");
+  await chooseMeal(page, "Dinner");
   await chooseSlot(page, "Dinner");
   await chooseDate(page, isMobile);
   await fillAddress(page);

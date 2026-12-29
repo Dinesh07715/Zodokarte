@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { businessDay } from '../common/business-time.js';
+import { mealsOf, type Meal } from '../common/meals.js';
 import { image, money } from '../common/response.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -26,7 +27,7 @@ export class CateringService {
   ) {}
 
   async listMenus(featured?: boolean): Promise<MenuResponse[]> {
-    const [menus, maxGuests] = await Promise.all([
+    const [menus, maxGuests, meals] = await Promise.all([
       this.prisma.cateringMenu.findMany({
         where: { isActive: true, deletedAt: null, isFeatured: featured },
         // As the owner ordered the categories. Menus without one come last.
@@ -34,17 +35,19 @@ export class CateringService {
         include: { items: dishLines, category: true },
       }),
       this.settings.get('catering.maxGuests'),
+      this.settings.get('catering.menuMeals'),
     ]);
-    return menus.map((menu) => toMenu(menu, maxGuests));
+    return menus.map((menu) => toMenu(menu, maxGuests, meals));
   }
 
   async getMenu(slug: string): Promise<MenuResponse> {
-    const [menu, maxGuests] = await Promise.all([
+    const [menu, maxGuests, meals] = await Promise.all([
       this.prisma.cateringMenu.findFirst({ where: { slug, isActive: true, deletedAt: null }, include: { items: dishLines, category: true } }),
       this.settings.get('catering.maxGuests'),
+      this.settings.get('catering.menuMeals'),
     ]);
     if (!menu) throw new NotFoundException({ code: 'MENU_NOT_FOUND', message: 'This menu is not available.' });
-    return toMenu(menu, maxGuests);
+    return toMenu(menu, maxGuests, meals);
   }
 
   /** What a customer may change on this menu, as far as the owner has configured it. */
@@ -124,7 +127,7 @@ const toDish = (dish: DishRow): DishResponse => ({
   rotatesDaily: dish.rotatesDaily,
 });
 
-const toMenu = (menu: MenuRow, businessMaxGuests: number): MenuResponse => ({
+const toMenu = (menu: MenuRow, businessMaxGuests: number, meals: Record<string, Meal[]>): MenuResponse => ({
   slug: menu.slug,
   name: menu.name,
   category: menu.category?.name ?? null,
@@ -132,6 +135,7 @@ const toMenu = (menu: MenuRow, businessMaxGuests: number): MenuResponse => ({
   pricePerPerson: money(menu.pricePerPerson),
   minGuests: menu.minGuests,
   maxGuests: menu.maxGuests ?? businessMaxGuests,
+  meals: mealsOf(meals, menu.id),
   image: image(menu.coverImageUrl, menu.coverImageAlt ?? menu.name),
   dishes: menu.items.map((item) => toDish(item.dish)),
 });

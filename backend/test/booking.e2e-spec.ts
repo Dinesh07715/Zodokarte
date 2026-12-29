@@ -55,7 +55,7 @@ const setting = (key: string, value: number | boolean) => t.prisma.businessSetti
 describe('the complete journey', () => {
   it('goes from an open date to a delivered event', async () => {
     const days = (await t.agent().get(`/api/v1/bookings/availability?from=${DATE}&days=1&guests=120`).expect(200)).body as DayResponse[];
-    expect(days).toEqual([{ date: DATE, slots: [{ slot: 'LUNCH', status: 'AVAILABLE' }, { slot: 'DINNER', status: 'AVAILABLE' }] }]);
+    expect(days).toEqual([{ date: DATE, slots: ['BREAKFAST', 'LUNCH', 'EVENING', 'DINNER'].map((slot) => ({ slot, status: 'AVAILABLE' })) }]);
 
     // 120 guests × (₹290 + ₹15 swap) + ₹1,500 flat extra = ₹38,100, all of it to be paid.
     const choice = { menuSlug: DEMO_MENU, guestCount: 120, swapOptionIds: [options.swap], addonIds: [options.addon] };
@@ -143,6 +143,35 @@ describe('capacity', () => {
     await book({ slot: 'DINNER', deliverySlot: '18:00-19:00' });
     await admin.put(`/api/v1/admin/availability/${DATE}/LUNCH`).send({ ...limits, isBlocked: false, maxGuests: 40 }).expect(200);
     expect(refused(await book({}, 409))).toBe('SLOT_FULL');
+  });
+
+  it('takes tiffin, which shares its half of the day with the meal beside it', async () => {
+    const tiffin = await book({ slot: 'BREAKFAST', deliverySlot: '08:00-09:00' });
+    expect(tiffin).toMatchObject({ slot: 'BREAKFAST', deliverySlot: { start: expect.stringMatching(/T02:30/) as string } });
+    expect(await ledger()).toMatchObject({ bookedCount: 1, bookedGuests: 50 });
+    const admin = await t.signInStaff('ADMIN');
+    await admin.put(`/api/v1/admin/availability/${DATE}/LUNCH`).send({ isBlocked: true, isHoliday: false, maxBookings: null, maxGuests: null }).expect(200);
+    expect(refused(await book({ slot: 'BREAKFAST', deliverySlot: '08:00-09:00' }, 409))).toBe('SLOT_CLOSED');
+    expect(await book({ slot: 'EVENING', deliverySlot: '17:00-18:00' })).toMatchObject({ slot: 'EVENING' });
+    expect(refused(await book({ slot: 'EVENING', deliverySlot: '18:00-19:00' }, 422))).toBe('DELIVERY_SLOT_INVALID');
+    expect((await customer.get('/api/v1/bookings').expect(200)).body).toHaveLength(2);
+  });
+
+  it('offers a menu only for the meals the owner has chosen', async () => {
+    const admin = await t.signInStaff('ADMIN');
+    const path = '/api/v1/admin/menus/festive-veg-spread';
+    const { name, categoryId, pricePerPerson, minGuests, maxGuests, isFeatured, sortOrder, meals } = (await admin.get(path).expect(200)).body as Record<string, unknown>;
+    expect(meals).toEqual(['BREAKFAST', 'LUNCH', 'EVENING', 'DINNER']);
+    const save = (chosen?: string[]) => admin.put(path).send({ name, categoryId, pricePerPerson, minGuests, maxGuests, isFeatured, sortOrder, imageUrl: null, meals: chosen });
+    await save([]).expect(400);
+    await save(['DINNER']).expect(200);
+    // Saved without them, the meals stay.
+    expect((await save().expect(200)).body).toMatchObject({ meals: ['DINNER'] });
+    expect((await t.agent().get('/api/v1/catering/menus/festive-veg-spread').expect(200)).body).toMatchObject({ meals: ['DINNER'] });
+    expect(refused(await book({}, 422))).toBe('MENU_NOT_FOR_MEAL');
+    await book({ slot: 'DINNER', deliverySlot: '18:00-19:00' });
+    // Settings outlive a test.
+    await save(['BREAKFAST', 'LUNCH', 'EVENING', 'DINNER']).expect(200);
   });
 
   it('limits how many unconfirmed requests one customer can hold', async () => {
