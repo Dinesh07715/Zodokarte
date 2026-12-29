@@ -1,6 +1,4 @@
 import { getDishes, getMenus, type Dish, type Menu } from "./api";
-import { getProducts } from "@/features/snacks/api";
-import type { Product } from "@/features/snacks/schemas";
 import { EVENTS, type CateredEvent } from "./events";
 
 export interface Category {
@@ -9,21 +7,17 @@ export interface Category {
   /** Its own dishes. Empty for a category of menus. */
   dishes: Dish[];
   menus: Menu[];
-  /** Snacks the owner put in the category of the same name. */
-  products: Product[];
   event?: CateredEvent;
 }
 
 const slugOf = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "menus";
-
-const sameName = (a: string, b: string) => slugOf(a) === slugOf(b);
 
 /** Whether it is a kind of event or a menu category of the owner, and not a course. */
 export const isForMenus = ({ dishes }: Category) => dishes.length === 0;
 
 /** Kinds of event, the owner's other menu categories, then the courses. Only those that lead to a menu on sale. */
 export async function getCategories(): Promise<Category[]> {
-  const [menus, dishes, products] = await Promise.all([getMenus(), getDishes(), getProducts()]);
+  const [menus, dishes] = await Promise.all([getMenus(), getDishes()]);
   const courses = [...Map.groupBy(dishes, (dish) => dish.course.slug)].map(([slug, own]) => ({
     slug,
     name: own[0]!.course.name,
@@ -43,7 +37,5 @@ export async function getCategories(): Promise<Category[]> {
     taken.add(slug);
     return { slug, name, dishes: [], menus: own };
   });
-  return [...events, ...others, ...courses]
-    .map((category) => ({ ...category, products: products.filter((product) => product.category && sameName(product.category, category.name)) }))
-    .filter((category) => category.menus.length > 0);
+  return [...events, ...others, ...courses].filter((category) => category.menus.length > 0);
 }

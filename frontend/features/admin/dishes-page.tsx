@@ -123,7 +123,7 @@ function DishForm({ dish, onClose }: { dish?: AdminDish; onClose: () => void }) 
         <Button variant="secondary" onClick={onClose}>
           Close
         </Button>
-        <TextLink href="/admin/categories">Change the categories</TextLink>
+        <TextLink href="/admin/menus#dish-categories">Change the categories</TextLink>
       </div>
       <div className="empty:hidden sm:col-span-2">
         <ErrorNotice error={change.error} />

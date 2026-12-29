@@ -294,9 +294,8 @@ test("the checkout says so when ordering closes meanwhile", async ({ page }) => 
   await expect(page.getByRole("button", { name: "Review your order" })).toBeDisabled();
 });
 
-test("the owner adds a product under a kind of dish, and customers find it there", async ({ page, isMobile }) => {
-  // The category is made with the first product, so two runs at once would both make it.
-  const kind = isMobile ? "Dal" : "Rice";
+test("the owner adds a product under a snack category, and customers find it there", async ({ page }) => {
+  const kind = `Sample kind ${randomUUID().slice(0, 8)}`;
   const name = `Sample test ${randomUUID().slice(0, 8)}`;
   await page.goto("/admin/products");
   await staffSignIn(page);
@@ -306,9 +305,10 @@ test("the owner adds a product under a kind of dish, and customers find it there
   await expect(page.getByRole("heading", { name: "Add product", level: 1 })).toBeVisible();
   await page.getByLabel("Name", { exact: true }).fill(name);
   const category = page.getByLabel("Category", { exact: true });
-  // Every kind of food and event on the website can be chosen, not only what was made before.
-  for (const one of ["Rice", "Dal", "Sweets", "Weddings"]) await expect(category.getByRole("option", { name: one, exact: true })).toHaveCount(1);
-  await category.selectOption({ label: kind });
+  // The dishes and events of catering are no snack categories.
+  for (const one of ["Rice", "Dal", "Weddings"]) await expect(category.getByRole("option", { name: one, exact: true })).toHaveCount(0);
+  await category.selectOption("Add a new category…");
+  await page.getByLabel("New category").fill(kind);
   await page.getByLabel("Pack", { exact: true }).fill("300 g");
   await page.getByLabel("Price in rupees").fill("0");
   await page.getByLabel("Packs to sell").fill("4");
@@ -335,8 +335,9 @@ test("the owner adds a product under a kind of dish, and customers find it there
 
   const visitor = await page.context().newPage();
   await expect(async () => {
-    await visitor.goto(`/categories/${kind.toLowerCase()}`);
-    await expect(visitor.getByRole("link", { name })).toBeVisible({ timeout: 1000 });
+    await visitor.goto("/snacks");
+    await visitor.getByRole("link", { name: kind, exact: true }).click({ timeout: 1000 });
+    await expect(visitor.locator("#snacks-list").getByRole("link", { name })).toBeVisible({ timeout: 1000 });
   }).toPass();
   await expectAccessible(visitor);
   await visitor.close();

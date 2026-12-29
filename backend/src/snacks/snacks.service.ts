@@ -2,8 +2,6 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { image, money } from '../common/response.js';
 import type { Inventory, Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { snackPhotoKey } from '../settings/settings.registry.js';
-import { SettingsService } from '../settings/settings.service.js';
 import type { ProductsQuery } from './snacks.controller.js';
 import type { ProductResponse, ProductSummaryResponse, SnackCategoryResponse } from './snacks.responses.js';
 
@@ -47,10 +45,7 @@ const cheapest = (product: Row) => product.variants[0]!.price;
 
 @Injectable()
 export class SnacksService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly settings: SettingsService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   async list({ featured, search, category, packaging, inStock: onlyInStock, sort }: ProductsQuery): Promise<ProductSummaryResponse[]> {
     // Every word must appear somewhere, in any order.
@@ -84,16 +79,8 @@ export class SnacksService {
     };
   }
 
-  /** Categories with something on sale, and new ones that the owner gave a photo. */
-  async listCategories(): Promise<SnackCategoryResponse[]> {
-    const [rows, photos] = await Promise.all([
-      this.prisma.productCategory.findMany({
-        where: { isActive: true },
-        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-        select: { slug: true, name: true, products: { where: publicProduct, select: { id: true }, take: 1 } },
-      }),
-      this.settings.get('website.categoryPhotos'),
-    ]);
-    return rows.filter(({ slug, products }) => products.length > 0 || photos[snackPhotoKey(slug)]).map(({ slug, name }) => ({ slug, name }));
+  /** Every category the owner shows, from the moment it is added. */
+  listCategories(): Promise<SnackCategoryResponse[]> {
+    return this.prisma.productCategory.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], select: { slug: true, name: true } });
   }
 }

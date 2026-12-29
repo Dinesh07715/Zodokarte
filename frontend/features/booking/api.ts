@@ -121,6 +121,7 @@ export const booking = bookingSummary.extend({
   venue: z.object({ addressLine: z.string(), landmark: z.string().optional(), city: z.string(), state: z.string().optional(), pincode: z.string(), placeId: z.string().optional(), latitude: z.number().optional(), longitude: z.number().optional() }),
   needs: z.object({
     lessSpice: z.boolean(),
+    /** Shown as "Brahmin food". */
     jainFood: z.boolean(),
     onionPreference: z.enum(ONION_PREFERENCES).optional(),
     hasLiftAccess: z.boolean().optional(),

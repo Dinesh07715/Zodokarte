@@ -40,10 +40,8 @@ const ITEMS: Item[] = [
     tabs: [
       { href: "/admin/bookings", label: "Bookings", waiting: "bookings" },
       { href: "/admin/availability", label: "Dates" },
-      { href: "/admin/menus", label: "Menus", for: OWNERS, also: ["/admin/dishes"] },
-      { href: "/admin/menus/new", label: "Add menu", for: OWNERS },
+      { href: "/admin/menus", label: "Menus", for: OWNERS, also: ["/admin/dishes", "/admin/categories"] },
       { href: "/admin/daily-menu", label: "Daily menu" },
-      { href: "/admin/categories", label: "Categories", for: OWNERS },
     ],
   },
   {
@@ -77,7 +75,7 @@ const ITEMS: Item[] = [
 /** What this person may see, without lines that would lead nowhere. */
 const itemsFor = (role: Role) => ITEMS.map((item) => ({ ...item, tabs: item.tabs.filter((tab) => !tab.for || tab.for.includes(role)) })).filter(({ tabs }) => tabs.length > 0);
 
-/** The tab of an address: "/admin/menus/new" is not one of "/admin/menus". */
+/** The tab of an address: "/admin/products/new" is not one of "/admin/products". */
 function tabAt(pathname: string): Tab | undefined {
   const fits = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   const length = (tab: Tab) => Math.max(0, ...[tab.href, ...(tab.also ?? [])].filter(fits).map((href) => href.length));

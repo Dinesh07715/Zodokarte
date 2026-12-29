@@ -10,6 +10,7 @@ import { Catalogue } from "@/features/snacks/catalogue";
 import { SnackCategories } from "@/features/snacks/category-cards";
 import { DeliveryBands } from "@/features/snacks/delivery-bands";
 import { ProductGrid } from "@/features/snacks/product-grid";
+import { SnackSearch } from "@/features/snacks/snack-search";
 import { whatsappLink } from "@/lib/format";
 import { pageMetadata } from "@/lib/metadata";
 
@@ -23,6 +24,11 @@ export default async function SnacksPage() {
       <header className="container-page py-5 text-center sm:py-6">
         <h1 className="text-3xl text-green sm:text-4xl">South Indian snacks</h1>
         <p className="mt-1 text-muted">{products.length > 0 ? "What we can send depends on the distance by road from our kitchen." : "Our online snacks list is on its way. Until then, ask us what is ready."}</p>
+        {products.length > 0 && (
+          <Suspense fallback={<div className="mt-4 h-13" />}>
+            <SnackSearch />
+          </Suspense>
+        )}
       </header>
       <SnackCategories tone="sand" />
       <div id="snacks-list" className="container-page scroll-mt-20 py-6 sm:py-8">

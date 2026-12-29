@@ -119,7 +119,7 @@ describe('catalogue', () => {
     await t.prisma.productCategory.update({ where: { slug: category!.slug }, data: { isActive: false } });
     try {
       expect(await slugs()).toEqual([]);
-      expect((await t.agent().get(`${V1}/snacks/categories`)).body).toEqual([]);
+      expect((await t.agent().get(`${V1}/snacks/categories`)).body).not.toContainEqual(expect.objectContaining({ slug: category!.slug }));
       await t.agent().get(`${V1}/snacks/products/sample-dry-mixture`).expect(404);
     } finally {
       await t.prisma.productCategory.update({ where: { slug: category!.slug }, data: { isActive: true } });
@@ -408,16 +408,16 @@ describe('admin', () => {
     try {
       const saved = (await admin.put(`${V1}/admin/product-categories/${id}`).send({ name: 'Sample category 2', isActive: false, sortOrder: 98 }).expect(200)).body as object[];
       expect(saved).toContainEqual({ id, name: 'Sample category 2', isActive: false, sortOrder: 98, photo: null, productCount: 0 });
-      // Without a product it is on the website only once it has a photo.
+      // It is on the website at once, without a product or a photo.
       const photo = 'https://res.cloudinary.com/demo/image/upload/sample.jpg';
       const shown = async () => ((await t.agent().get(`${V1}/snacks/categories`).expect(200)).body as { name: string }[]).map(({ name }) => name);
       const save = (body: object) => admin.put(`${V1}/admin/product-categories/${id}`).send({ name: 'Sample category 2', isActive: true, sortOrder: 98, ...body });
-      await save({}).expect(200);
       expect(await shown()).not.toContain('Sample category 2');
+      await save({}).expect(200);
+      expect(await shown()).toContain('Sample category 2');
       await save({ photo: 'https://example.com/a.jpg' }).expect(400);
       expect((await save({ photo }).expect(200)).body).toContainEqual(expect.objectContaining({ id, photo }));
       expect((await save({}).expect(200)).body).toContainEqual(expect.objectContaining({ id, photo }));
-      expect(await shown()).toContain('Sample category 2');
       await save({ isActive: false }).expect(200);
       expect(await shown()).not.toContain('Sample category 2');
       expect((await save({ photo: null }).expect(200)).body).toContainEqual(expect.objectContaining({ id, photo: null }));
