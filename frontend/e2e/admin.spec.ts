@@ -110,6 +110,8 @@ test("a new menu is seen by visitors at once, and gone at once when hidden", asy
     await page.getByRole("button", { name: `Delete ${what}`, exact: true }).click();
     await page.getByRole("button", { name: "Keep it" }).click();
     await page.getByRole("button", { name: `Delete ${what}`, exact: true }).click();
+    // The button beside it moves under the pointer and would be changing its colour.
+    await page.mouse.move(0, 0);
     await expectAccessible(page);
     await page.getByRole("button", { name: "Yes, delete it" }).click();
     // Neither the button nor the question that takes its place.
