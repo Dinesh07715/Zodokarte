@@ -321,10 +321,10 @@ function CheckoutForm({ cart, user, policy, addresses }: CheckoutFormProps) {
           </Button>
         </section>
         <section aria-labelledby="place-title" className="space-y-5">
-          <h3 id="place-title" className="text-2xl text-green">{user ? (needsPhone ? "Verify your mobile number" : "Place your order") : "Sign in to place your order"}</h3>
+          <h3 id="place-title" className="text-2xl text-green">{user ? (needsPhone ? "Verify your mobile number" : "Place your order") : "Sign in or create an account"}</h3>
           {!user ? (
             <>
-              <p className="text-lg">Your cart, address and details are kept.</p>
+              <p className="text-lg">Then you can place your order. Your cart, address and details are kept.</p>
               <CustomerSignIn next="/checkout" initialPhone={getValues("phone")} />
             </>
           ) : needsPhone ? (

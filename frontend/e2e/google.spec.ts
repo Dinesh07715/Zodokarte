@@ -152,13 +152,17 @@ test("a customer with a mobile number connects Google, and finds the same accoun
   await expect(other.getByText(phone.slice(-5))).toBeVisible();
 });
 
-test("the sign-in page offers Google first, then the mobile number, and no form to sign up", async ({ page }) => {
+test("the sign-in page offers Google first, then the mobile number, to sign in or to create an account", async ({ page }) => {
   await page.goto("/login");
   const google = page.getByRole("link", { name: "Continue with Google" });
   const mobile = page.getByRole("button", { name: "Continue with mobile number" });
   await expect(mobile).toBeVisible();
   expect((await google.boundingBox())!.y).toBeLessThan((await mobile.boundingBox())!.y);
   await expect(page.getByRole("main").getByRole("textbox")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByText("There is no form and no password.")).toBeVisible();
   await expectAccessible(page);
 
   await mobile.click();
@@ -220,8 +224,48 @@ test("a customer we know by number comes with Google, and continues in their own
   await expect(page.getByText("9 Known Street")).toHaveCount(0);
   await page.waitForTimeout(61_000); // One code a minute for a number.
   await enterCode(page, phone, "Verify number");
+  await expect(page.getByRole("status", { name: "Your account" })).toContainText("This number already has an account, so you are signed in to it.");
   await expect(page.getByText("9 Known Street").first()).toBeVisible();
   await expect(page.getByText(person.email)).toBeVisible();
+});
+
+test("a number that belongs to another Google account signs in to that account in the middle of an order", async ({ page, browser, isMobile }) => {
+  test.skip(isMobile, "Takes a minute, and once is enough");
+  test.setTimeout(110_000);
+  const phone = newPhone();
+  const earlier = await (await browser.newContext()).newPage();
+  await standInForGoogle(earlier, newPerson());
+  await earlier.goto("/login?next=/profile");
+  await earlier.getByRole("link", { name: "Continue with Google" }).click();
+  await earlier.getByRole("link", { name: "Agree" }).click();
+  await enterCode(earlier, phone, "Verify number");
+  await expect(earlier.getByText("so it cannot be changed here")).toBeVisible();
+
+  await standInForGoogle(page, newPerson());
+  await page.goto("/snacks/sample-dry-mixture");
+  await page.getByRole("button", { name: "Add to cart" }).click();
+  await expect(page.getByText("Added to your cart.")).toBeVisible();
+  await page.goto("/cart");
+  await page.getByLabel("Delivery PIN code").fill("500001");
+  await page.getByRole("button", { name: "Check" }).click();
+  await page.getByRole("link", { name: "Continue to checkout" }).click();
+  await fillCheckout(page, phone);
+  await page.getByRole("button", { name: "Review your order" }).click();
+  await page.getByRole("link", { name: "Continue with Google" }).click();
+  await page.getByRole("link", { name: "Agree" }).click();
+  await page.waitForTimeout(61_000); // One code a minute for a number.
+  await enterCode(page, phone, "Verify number");
+  const note = page.getByRole("status", { name: "Your account" });
+  await expect(note).toContainText("This number already has an account, so you are signed in to it.");
+  await expectAccessible(page);
+  await note.getByRole("button", { name: "Close this message" }).click();
+  await expect(note).toBeEmpty();
+  await page.getByRole("button", { name: /^Place order for/ }).click();
+  await expect(page.getByRole("heading", { name: "We have your order" })).toBeVisible();
+  await earlier.goto("/my-orders");
+  await expect(earlier.getByRole("main").getByRole("listitem").first()).toBeVisible();
+  await page.getByRole("button", { name: "Cancel order" }).click();
+  await page.getByRole("button", { name: "Yes, cancel it" }).click();
 });
 
 test("staff sign in with their password only", async ({ page }) => {

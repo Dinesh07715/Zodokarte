@@ -31,6 +31,13 @@ class OtpSentResponse {
   @ApiProperty() expiresInSeconds!: number;
   @ApiProperty() resendAfterSeconds!: number;
 }
+class SignedInResponse {
+  @ApiProperty({ description: 'The account was made just now' }) isNew!: boolean;
+}
+class PhoneConnectedResponse {
+  @ApiProperty({ enum: ['SAME', 'JOINED', 'OTHER'], description: 'SAME: theirs now has the number. JOINED: they continue in the account the number had, and Google opens it too. OTHER: they continue in that one, and the one of Google stays apart.' })
+  account!: 'SAME' | 'JOINED' | 'OTHER';
+}
 class SignInMethodsResponse {
   @ApiProperty({ description: 'A code by text message' }) sms!: boolean;
   @ApiProperty({ description: 'A code by WhatsApp: Meta has accepted our settings and approved the template' }) whatsapp!: boolean;
@@ -78,22 +85,27 @@ export class AuthController {
   @Public()
   @Guessable()
   @Post('otp/verify')
-  @HttpCode(204)
-  @ApiOperation({ summary: 'Sign a customer in with their code' })
-  async verifyOtp(@Body() dto: VerifyOtpDto, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
-    await this.sessions.start(await this.otp.verify(dto.phone, dto.code), req, res);
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Sign a customer in with their code. The first time, this makes their account.' })
+  @ApiOkResponse({ type: SignedInResponse })
+  async verifyOtp(@Body() dto: VerifyOtpDto, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<SignedInResponse> {
+    const { user, isNew } = await this.otp.verify(dto.phone, dto.code);
+    await this.sessions.start(user, req, res);
+    return { isNew };
   }
 
   @Roles('CUSTOMER')
   @Guessable()
   @Post('otp/connect')
-  @HttpCode(204)
-  @ApiOperation({ summary: 'Add a mobile number, proven with a code, to a customer who signed in with Google. If the number already has an account and theirs was never used, they continue in that one.' })
-  async connectPhone(@CurrentUser() user: AuthUser, @Body() dto: VerifyOtpDto, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Add a mobile number, proven with a code, to a customer who signed in with Google. If the number already has an account, they continue in that one.' })
+  @ApiOkResponse({ type: PhoneConnectedResponse })
+  async connectPhone(@CurrentUser() user: AuthUser, @Body() dto: VerifyOtpDto, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<PhoneConnectedResponse> {
     await this.otp.prove(dto.phone, dto.code);
     const account = await this.phones.connect(user.id, dto.phone);
-    // The number had an account with bookings or orders, and the new one has joined it.
-    if (account.id !== user.id) await this.sessions.start(account, req, res);
+    if (account.id === user.id) return { account: 'SAME' };
+    await this.sessions.start(account, req, res);
+    return { account: (await this.phones.exists(user.id)) ? 'OTHER' : 'JOINED' };
   }
 
   @Public()

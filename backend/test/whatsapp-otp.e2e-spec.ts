@@ -139,12 +139,12 @@ describe('entering a code', () => {
   it('signs in once, and the next time finds the same customer', async () => {
     await ask().expect(200);
     const code = lastCode();
-    const res = await enter(code).expect(204);
+    const res = await enter(code).expect(200);
     expect(res.headers['set-cookie']?.[0]).toMatch(/HttpOnly.*SameSite=Lax/);
     expect(problem(await enter(code).expect(400))).toBe('CODE_INVALID');
     await age(61);
     await ask().expect(200);
-    await enter(lastCode()).expect(204);
+    await enter(lastCode()).expect(200);
     expect(await t.prisma.user.findMany()).toMatchObject([{ phone: PHONE, role: 'CUSTOMER' }]);
   });
 
@@ -203,7 +203,7 @@ describe('when Meta does not send it', () => {
       messages = failure;
       const phone = `900000008${i}`;
       expect(problem(await ask(phone).expect(503))).toBe('WHATSAPP_FAILED');
-      await enter(lastCode(), phone).expect(204);
+      await enter(lastCode(), phone).expect(200);
     }
   });
 
@@ -272,12 +272,12 @@ describe('adding a number to a Google account', () => {
   it('makes both open the same account, with what is already in it', async () => {
     const browser = await withGoogle('google-1');
     await browser.post(`${V1}/account/addresses`).send(address).expect(201);
-    await connect(browser).then((res) => expect(res.status).toBe(204));
+    await connect(browser).then((res) => expect(res.status).toBe(200));
     expect((await browser.get(`${V1}/account/profile`)).body).toMatchObject({ phone: PHONE, googleEmail: 'google-1@example.com' });
     await age(61);
     await ask().expect(200);
     const byPhone = t.agent();
-    await byPhone.post(`${V1}/auth/otp/verify`).send({ phone: PHONE, code: lastCode() }).expect(204);
+    await byPhone.post(`${V1}/auth/otp/verify`).send({ phone: PHONE, code: lastCode() }).expect(200);
     expect((await byPhone.get(`${V1}/account/addresses`)).body).toHaveLength(1);
     expect(await t.prisma.user.count()).toBe(1);
   });
@@ -296,7 +296,7 @@ describe('adding a number to a Google account', () => {
     const add = (browser: Agent, variantId: string, quantity: number) => browser.post(`${V1}/cart/items`).send({ variantId, quantity }).expect(200);
     await ask().expect(200);
     const before = t.agent();
-    await before.post(`${V1}/auth/otp/verify`).send({ phone: PHONE, code: lastCode() }).expect(204);
+    await before.post(`${V1}/auth/otp/verify`).send({ phone: PHONE, code: lastCode() }).expect(200);
     await before.post(`${V1}/account/addresses`).send(address).expect(201);
     await add(before, one!.id, 1);
     const { id } = await t.prisma.user.findUniqueOrThrow({ where: { phone: PHONE } });
@@ -305,7 +305,7 @@ describe('adding a number to a Google account', () => {
     const browser = await withGoogle('google-1');
     await add(browser, one!.id, 2);
     await add(browser, two!.id, 1);
-    expect((await connect(browser)).status).toBe(204);
+    expect((await connect(browser)).status).toBe(200);
     expect(await t.prisma.user.findMany()).toMatchObject([{ id, phone: PHONE, googleSubject: 'google-1', googleEmail: 'google-1@example.com' }]);
     // The same browser is still signed in, now to the account with the history.
     expect((await browser.get(`${V1}/account/addresses`).expect(200)).body).toHaveLength(1);
@@ -316,40 +316,46 @@ describe('adding a number to a Google account', () => {
     expect(await t.prisma.user.count()).toBe(1);
   });
 
-  it('takes the number from an account that was never used, and joins no two that were', async () => {
+  it('takes the number from an account that was never used, and signs in to one that was, without joining two that were', async () => {
     await ask().expect(200);
-    await enter(lastCode()).expect(204);
+    await enter(lastCode()).expect(200);
     await age(61);
     const browser = await withGoogle('google-1');
-    expect((await connect(browser)).status).toBe(204);
+    expect((await connect(browser)).status).toBe(200);
     expect(await t.prisma.user.count()).toBe(1);
 
     await ask('9000000055').expect(200);
     const used = t.agent();
-    await used.post(`${V1}/auth/otp/verify`).send({ phone: '9000000055', code: lastCode() }).expect(204);
+    await used.post(`${V1}/auth/otp/verify`).send({ phone: '9000000055', code: lastCode() }).expect(200);
     await used.post(`${V1}/account/addresses`).send(address).expect(201);
     await age(61);
     const second = await withGoogle('google-2');
     await second.post(`${V1}/account/addresses`).send(address).expect(201);
-    const refused = await connect(second, '9000000055');
-    expect([refused.status, problem(refused)]).toEqual([409, 'PHONE_IN_USE']);
+    const switched = await connect(second, '9000000055');
+    expect([switched.status, switched.body]).toEqual([200, { account: 'OTHER' }]);
+    expect((await second.get(`${V1}/account/profile`)).body).toMatchObject({ phone: '+919000000055', googleEmail: null });
     expect((await used.get(`${V1}/account/addresses`)).body).toHaveLength(1);
-    // Nor one with a Google account of its own, nor a suspended one.
+    // Google still opens its own account, with what is in it.
+    expect((await (await withGoogle('google-2')).get(`${V1}/account/addresses`)).body).toHaveLength(1);
+    // The same with a number that has another Google account. A suspended one stays shut.
     const third = await withGoogle('google-3');
     await age(61);
-    expect(problem(await connect(third))).toBe('PHONE_IN_USE');
+    expect((await connect(third)).body).toEqual({ account: 'OTHER' });
+    expect((await third.get(`${V1}/account/profile`)).body).toMatchObject({ phone: PHONE, googleEmail: 'google-1@example.com' });
+    await third.post(`${V1}/auth/logout`).expect(204);
+    const fourth = await withGoogle('google-3');
     await t.prisma.user.update({ where: { phone: '+919000000055' }, data: { status: 'SUSPENDED' } });
     await age(61);
-    expect(problem(await connect(third, '9000000055'))).toBe('PHONE_IN_USE');
+    expect(problem(await connect(fourth, '9000000055'))).toBe('PHONE_IN_USE');
     // Nor a second number for the same account, nor one of staff.
     expect(problem(await connect(browser, '9000000056'))).toBe('PHONE_SET');
     await t.prisma.user.create({ data: { role: 'ADMIN', email: 'owner@example.com', passwordHash: 'x', phone: '+919000000057' } });
-    expect(problem(await connect(second, '9000000057'))).toBe('PHONE_IN_USE');
+    expect(problem(await connect(fourth, '9000000057'))).toBe('PHONE_IN_USE');
   });
 
   it('gives the number to one account when two ask at once', async () => {
     await ask().expect(200);
-    await enter(lastCode()).expect(204); // An unused account that both would replace.
+    await enter(lastCode()).expect(200); // An unused account that both would replace.
     const phones = t.app.get(PhoneAccountsService);
     await Promise.all([withGoogle('google-1'), withGoogle('google-2')]);
     const both = await t.prisma.user.findMany({ where: { googleSubject: { not: null } } });
@@ -362,7 +368,7 @@ describe('adding a number to a Google account', () => {
   it('never joins accounts because their email addresses are equal', async () => {
     await ask().expect(200);
     const byPhone = t.agent();
-    await byPhone.post(`${V1}/auth/otp/verify`).send({ phone: PHONE, code: lastCode() }).expect(204);
+    await byPhone.post(`${V1}/auth/otp/verify`).send({ phone: PHONE, code: lastCode() }).expect(200);
     await byPhone.put(`${V1}/account/profile`).send({ name: 'Test', email: 'google-1@example.com' }).expect(200);
     await withGoogle('google-1');
     expect(await t.prisma.user.count()).toBe(2);

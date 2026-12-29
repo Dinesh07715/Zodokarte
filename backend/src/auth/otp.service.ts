@@ -102,8 +102,9 @@ export class OtpService {
   }
 
   /** Signs in with a code. The account is created the first time. */
-  async verify(phone: string, code: string): Promise<User> {
+  async verify(phone: string, code: string): Promise<{ user: User; isNew: boolean }> {
     await this.prove(phone, code);
+    const isNew = (await this.prisma.user.count({ where: { phone } })) === 0;
     const user = await this.prisma.user.upsert({
       where: { phone },
       create: { phone, phoneVerifiedAt: new Date(), lastLoginAt: new Date(), profile: { create: {} } },
@@ -113,7 +114,7 @@ export class OtpService {
     if (user.role !== 'CUSTOMER' || user.status !== 'ACTIVE' || user.deletedAt) {
       throw new ForbiddenException({ code: 'ACCOUNT_UNAVAILABLE', message: 'This number cannot sign in here. Please contact us.' });
     }
-    return this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date(), phoneVerifiedAt: user.phoneVerifiedAt ?? new Date() } });
+    return { isNew, user: await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date(), phoneVerifiedAt: user.phoneVerifiedAt ?? new Date() } }) };
   }
 
   private hash(phone: string, code: string): string {

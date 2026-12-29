@@ -170,7 +170,7 @@ describe('cart', () => {
     // Otherwise the resend limit refuses a second code for this number.
     await t.prisma.otpVerification.deleteMany();
     await guest.post(`${V1}/auth/otp/request`).send({ phone: PHONE }).expect(200);
-    await guest.post(`${V1}/auth/otp/verify`).send({ phone: PHONE, code: t.codes.get(PHONE) }).expect(204);
+    await guest.post(`${V1}/auth/otp/verify`).send({ phone: PHONE, code: t.codes.get(PHONE) }).expect(200);
     const carts = await Promise.all([cartOf(guest), cartOf(guest), cartOf(guest)]);
     for (const cart of carts) expect(cart).toMatchObject({ itemCount: 4, delivery: { pincode: demoPincodes.local } });
     expect(await cartOf(customer)).toMatchObject({ itemCount: 4 });

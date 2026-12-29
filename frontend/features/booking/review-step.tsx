@@ -139,7 +139,7 @@ export function ReviewStep({ event: { payload, isDeliveryChecked }, menu, price,
         {session.data &&
           (!user ? (
             <>
-              <p>Sign in to confirm, so that you can follow your booking.</p>
+              <p>Sign in or create an account to confirm, so that you can follow your booking.</p>
               <CustomerSignIn next="/catering/book" initialPhone={contact.phone} />
             </>
           ) : user.role !== "CUSTOMER" ? (

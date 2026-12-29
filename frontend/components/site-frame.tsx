@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ContactProvider } from "@/features/contact/contact-provider";
+import { SignInNote } from "@/features/auth/sign-in-note";
 import { getSettings } from "@/features/settings/api";
 import { navLinks } from "@/lib/navigation";
 import { SiteFooter } from "./site-footer";
@@ -13,6 +14,7 @@ export async function SiteFrame({ children }: { children: ReactNode }) {
   return (
     <ContactProvider details={{ phone, whatsapp, hours, callbacks }}>
       <SiteHeader name={settings.name} logoUrl={settings.logoUrl} links={navLinks(settings)} />
+      <SignInNote />
       <main id="main" className="grow">
         {children}
       </main>

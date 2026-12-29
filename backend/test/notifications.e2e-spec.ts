@@ -300,7 +300,7 @@ describe('sign-in codes by SMS', () => {
     expect(code).toMatch(/^\d{6}$/);
     expect(res.body).toMatchObject({ channel: 'SMS' });
     expect(res.text).not.toContain(code);
-    await t.agent().post(`${V1}/auth/otp/verify`).send({ phone: '9000000043', code }).expect(204);
+    await t.agent().post(`${V1}/auth/otp/verify`).send({ phone: '9000000043', code }).expect(200);
 
     // MSG91 says "error" with status 200. The customer may ask again straight away.
     answer = () => Response.json({ type: 'error', message: 'Template not approved' });

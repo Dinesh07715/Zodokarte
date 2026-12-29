@@ -31,7 +31,7 @@ describe('customer sign-in', () => {
     const asked = await ask().expect(200);
     const code = t.codes.get(PHONE)!;
     expect(asked.text).not.toContain(code);
-    const verified = await answer(code).expect(204);
+    const verified = await answer(code).expect(200);
     const [cookie] = verified.headers['set-cookie'] as unknown as string[];
     expect(cookie).toMatch(/HttpOnly/);
     expect(cookie).toMatch(/SameSite=Lax/);
@@ -44,7 +44,7 @@ describe('customer sign-in', () => {
   it('accepts a code once', async () => {
     await ask();
     const code = t.codes.get(PHONE);
-    await answer(code).expect(204);
+    await answer(code).expect(200);
     await answer(code).expect(400);
   });
 
@@ -52,7 +52,7 @@ describe('customer sign-in', () => {
     await ask();
     const code = t.codes.get(PHONE);
     const results = await Promise.all(Array.from({ length: 4 }, () => answer(code)));
-    expect(results.filter((r) => r.status === 204)).toHaveLength(1);
+    expect(results.filter((r) => r.status === 200)).toHaveLength(1);
   });
 
   it('refuses an expired code', async () => {
@@ -75,7 +75,7 @@ describe('customer sign-in', () => {
     await age(61);
     await ask().expect(200);
     if (old !== t.codes.get(PHONE)) await answer(old).expect(400);
-    await answer(t.codes.get(PHONE)).expect(204);
+    await answer(t.codes.get(PHONE)).expect(200);
   });
 
   it('allows five codes an hour per number, also when asked in parallel', async () => {

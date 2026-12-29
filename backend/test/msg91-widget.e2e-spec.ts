@@ -50,21 +50,21 @@ describe('signing in', () => {
     expect(res.body).toEqual({ channel: 'SMS', expiresInSeconds: 300, resendAfterSeconds: 60 });
     expect(msg91.calls.at(-1)).toEqual({ path: 'sendOtp', body: { widgetId: 'widget-1', tokenAuth: WIDGET.MSG91_WIDGET_TOKEN, identifier: '919000000061' } });
     const customer = t.agent();
-    await enter(code(), PHONE, customer).expect(204);
+    await enter(code(), PHONE, customer).expect(200);
     expect((await customer.get(`${V1}/auth/session`).expect(200)).body).toMatchObject({ user: { role: 'CUSTOMER', phone: PHONE } });
     const first = await t.prisma.user.findUniqueOrThrow({ where: { phone: PHONE } });
     expect(first.phoneVerifiedAt).not.toBeNull();
 
     await t.prisma.otpVerification.deleteMany(); // No minute to wait.
     await ask().expect(200);
-    await enter(code()).expect(204);
+    await enter(code()).expect(200);
     expect(await t.prisma.user.findMany({ select: { id: true } })).toEqual([{ id: first.id }]);
   });
 
   it('asks MSG91 with the secret key whose code it was, and shows the browser nothing of it', async () => {
     const sent = await ask().expect(200);
     const [row] = await t.prisma.otpVerification.findMany();
-    const entered = await enter(code()).expect(204);
+    const entered = await enter(code()).expect(200);
     expect(paths().slice(-3)).toEqual(['sendOtp', 'verifyOtp', 'verifyAccessToken']);
     const reference = row!.codeHash.replace('msg91:', '');
     const seen = sent.text + entered.text + logged.join();
@@ -92,7 +92,7 @@ describe('what cannot sign in', () => {
     await ask('+919000000062').expect(200);
     expect(problem(await enter('000000').expect(400))).toBe('CODE_INVALID');
     expect(problem(await enter(code('+919000000062')).expect(400))).toBe('CODE_INVALID');
-    await enter(code()).expect(204);
+    await enter(code()).expect(200);
     expect(problem(await enter(code()).expect(400))).toBe('CODE_INVALID');
     expect(await sessions()).toBe(1);
   });
@@ -125,7 +125,7 @@ describe('what cannot sign in', () => {
   it('two people at once with the same code', async () => {
     await ask().expect(200);
     const results = await Promise.all([enter(code()), enter(code()), enter(code())]);
-    expect(results.filter((r) => r.status === 204)).toHaveLength(1);
+    expect(results.filter((r) => r.status === 200)).toHaveLength(1);
   });
 
   it('guesses: five, then MSG91 is not even asked', async () => {
@@ -179,7 +179,7 @@ describe('limits and trouble', () => {
       expect(problem(await enter(code()).expect(503))).toBe('CODE_NOT_CHECKED');
     }
     msg91.instead = () => undefined;
-    await enter(code()).expect(204);
+    await enter(code()).expect(200);
   });
 });
 

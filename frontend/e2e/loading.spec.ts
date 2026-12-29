@@ -34,7 +34,7 @@ const CUSTOMER_PAGES = [
   ["/cart", "**/api/v1/cart", "your cart", "Your cart"],
   ["/checkout", "**/api/v1/cart", "the checkout", "Checkout"],
   ["/catering/book", window_, "the booking form", "Book an event"],
-  ["/login", "**/api/v1/auth/methods", "the ways to sign in", "Sign in"],
+  ["/login", "**/api/v1/auth/methods", "the ways to sign in", "Sign in or create an account"],
   ["/snacks?search=a", "**/api/v1/snacks/products?*", "products", "South Indian snacks"],
 ] as const;
 

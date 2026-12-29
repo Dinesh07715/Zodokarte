@@ -31,7 +31,7 @@ export async function fillCheckout(page: Page, phone: string) {
 export async function signInToOrder(page: Page, phone: string) {
   await page.getByRole("button", { name: "Review your order" }).click();
   await expect(page.getByRole("heading", { name: "Review and place order" })).toBeFocused();
-  await expect(page.getByRole("heading", { name: "Sign in to place your order" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in or create an account" })).toBeVisible();
   await expect(page.getByLabel("Mobile number")).toHaveValue(phone);
   await enterCode(page, phone);
   await expect(page.getByRole("button", { name: /^Place order for/ })).toBeEnabled();

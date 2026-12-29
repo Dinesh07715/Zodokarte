@@ -5,7 +5,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { OtpSender } from './otp-sender.js';
 
 const inUse = () =>
-  new ConflictException({ code: 'PHONE_IN_USE', message: 'This number already has an account. Sign in with the number to use it, or contact us to join the two.' });
+  new ConflictException({ code: 'PHONE_IN_USE', message: 'This number cannot be used here. Please contact us.' });
 const history = { _count: { select: { bookings: true, orders: true, addresses: true } } };
 const isUnused = ({ _count: { bookings, orders, addresses } }: { _count: { bookings: number; orders: number; addresses: number } }) => bookings + orders + addresses === 0;
 
@@ -24,9 +24,12 @@ export class PhoneAccountsService {
     throw new ConflictException({ code: 'PHONE_NEEDED', message: 'Please verify your mobile number first.' });
   }
 
+  exists = async (id: string): Promise<boolean> => (await this.prisma.user.count({ where: { id } })) > 0;
+
   /**
    * `phone` must have been proven with a code just now. Whoever does this has shown that both are theirs, so of
-   * two accounts the one that was never used makes way. Returns the account that is left.
+   * two accounts the one that was never used makes way. Where that cannot be, they continue in the account of the
+   * number, as if they had signed in with it. Returns the account to continue in.
    */
   async connect(userId: string, phone: string): Promise<User> {
     try {
@@ -36,9 +39,13 @@ export class PhoneAccountsService {
         if (own.phone) throw new ConflictException({ code: 'PHONE_SET', message: 'Your account already has a mobile number. Please contact us to change it.' });
         const other = await tx.user.findUnique({ where: { phone }, include: { ...history, profile: true } });
         if (other) {
-          if (other.role !== 'CUSTOMER' || other.googleSubject || other.status !== 'ACTIVE' || other.deletedAt) throw inUse();
+          if (other.role !== 'CUSTOMER' || other.status !== 'ACTIVE' || other.deletedAt) throw inUse();
+          if (other.googleSubject || (!isUnused(other) && !isUnused(own))) {
+            // Both stay as they are: it has another Google account, or each has a history. Only the cart comes along.
+            if (own.cart) await moveCart(tx, own.cart, other.id);
+            return tx.user.update({ where: { id: other.id }, data: { lastLoginAt: new Date() } });
+          }
           if (!isUnused(other)) {
-            if (!isUnused(own)) throw inUse();
             // A customer we know, who came with Google for the first time: back to their own bookings.
             if (own.cart) await moveCart(tx, own.cart, other.id);
             await tx.user.delete({ where: { id: own.id } });
