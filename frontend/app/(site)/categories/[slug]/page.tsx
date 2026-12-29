@@ -21,7 +21,9 @@ const find = async (params: Promise<{ slug: string }>) => {
 const count = (n: number) => `${n} ${n === 1 ? "menu" : "menus"}`;
 
 export async function generateStaticParams() {
-  return (await getCategories()).map(({ slug }) => ({ slug }));
+  const categories = await getCategories();
+  // As for menus: at least one page is needed to build.
+  return categories.length > 0 ? categories.map(({ slug }) => ({ slug })) : [{ slug: "none-yet" }];
 }
 
 export async function generateMetadata({ params }: PageProps<"/categories/[slug]">): Promise<Metadata> {
