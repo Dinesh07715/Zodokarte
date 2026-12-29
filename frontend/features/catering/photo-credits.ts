@@ -1,4 +1,4 @@
-/** The example photos in `event-photos`. Their licences ask for this, so a new photo needs a line here. */
+/** The example photos in `event-photos` and `snacks/category-photos`. Their licences ask for this, so a new photo needs a line here. */
 export const PHOTO_CREDITS = [
   {
     use: "Weddings",
@@ -47,5 +47,21 @@ export const PHOTO_CREDITS = [
     source: "https://commons.wikimedia.org/wiki/File:A_Beautiful_Rangoli.jpg",
     licence: "CC0 1.0",
     licenceUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+  },
+  {
+    use: "Traditional Andhra Snacks",
+    title: "Paruppu Vadai",
+    author: "Ananthan Chithiraikani",
+    source: "https://unsplash.com/photos/a-stack-of-food-sitting-on-top-of-a-green-leaf-5I4faGfaUHg",
+    licence: "Unsplash License",
+    licenceUrl: "https://unsplash.com/license",
+  },
+  {
+    use: "Fried Snacks",
+    title: "Methi (Fenugreek) Vada",
+    author: "VD Photography",
+    source: "https://unsplash.com/photos/a-bowl-of-fried-food-with-a-lemon-wedge-5kelQd63isg",
+    licence: "Unsplash License",
+    licenceUrl: "https://unsplash.com/license",
   },
 ];

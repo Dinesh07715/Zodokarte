@@ -30,6 +30,20 @@ test("the categories are events and a menu of one's own, not kinds of dish", asy
   await expect(page.getByText(/choose by dish/i)).toHaveCount(0);
 });
 
+test("each snack category leads to its own snacks", async ({ page }) => {
+  for (const path of ["/", "/snacks"]) {
+    await page.goto(path);
+    const section = page.locator("section").filter({ has: page.getByRole("heading", { name: "Snack categories" }) });
+    const card = section.getByRole("listitem").filter({ has: page.getByRole("link", { name: /^See snacks in/ }) }).filter({ hasText: "Sample dry mixture" });
+    const name = await card.getByRole("heading").innerText();
+    await expect(card).toContainText("Sample dry mixture, from ₹110 for 250 g");
+    await card.getByRole("link").click();
+    await expect(page).toHaveURL(/\/snacks\?category=.+#snacks-list$/);
+    await expect(page.getByLabel("Category", { exact: true }).locator("option:checked")).toHaveText(name);
+    await expect(page.getByRole("link", { name: "Sample dry mixture" })).toBeInViewport();
+  }
+});
+
 test("reviews come first on the home page, and customers can send one", async ({ page }) => {
   for (const path of ["/", "/catering", "/snacks"]) {
     await page.goto(path);

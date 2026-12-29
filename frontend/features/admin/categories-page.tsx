@@ -52,20 +52,24 @@ export function SnackCategoriesPage() {
     <div className="max-w-3xl space-y-14">
       <AdminTitle title="Snack categories">
         <p>You choose one when you add a product. Hiding a category also hides its products.</p>
+        <TextLink href="/admin/snack-categories/photos">Change their photos</TextLink>
       </AdminTitle>
       <CategoryList path="product-categories" query={query} rows={query.data?.map(({ productCount, ...row }) => ({ ...row, count: productCount }))} title="Your categories" one="category" noun={["product", "products"]} />
     </div>
   );
 }
 
-export function CategoryPhotosPage({ pictures }: { pictures: Picture[] }) {
+export function CategoryPhotosPage({ pictures, isForSnacks }: { pictures: Picture[]; isForSnacks?: boolean }) {
   return (
     <div className="max-w-4xl">
-      <TextLink href="/admin/categories">Categories</TextLink>
-      <AdminTitle title="Category photos">
-        <p>The pictures of the categories on your home page.</p>
+      <TextLink href={isForSnacks ? "/admin/snack-categories" : "/admin/categories"}>Categories</TextLink>
+      <AdminTitle title={isForSnacks ? "Snack category photos" : "Category photos"}>
+        <p>{isForSnacks ? "Shown on your home page and your Snacks page. A category without products is not shown." : "The pictures of the categories on your home page."}</p>
       </AdminTitle>
-      <CategoryPhotos pictures={pictures} />
+      <CategoryPhotos
+        pictures={pictures}
+        help={isForSnacks ? "Without your photo, a category shows the photo of one of its products, an example photo or a drawing." : "Shown under “Shop by categories”. Without your photo, an event shows an example photo and the others a drawing."}
+      />
     </div>
   );
 }

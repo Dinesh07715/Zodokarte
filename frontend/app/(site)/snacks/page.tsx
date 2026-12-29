@@ -7,6 +7,7 @@ import { Reviews } from "@/features/home/reviews";
 import { getSettings } from "@/features/settings/api";
 import { getDeliveryZones, getProducts, getSnackCategories } from "@/features/snacks/api";
 import { Catalogue } from "@/features/snacks/catalogue";
+import { SnackCategories } from "@/features/snacks/category-cards";
 import { DeliveryBands } from "@/features/snacks/delivery-bands";
 import { ProductGrid } from "@/features/snacks/product-grid";
 import { whatsappLink } from "@/lib/format";
@@ -22,7 +23,8 @@ export default async function SnacksPage() {
       <PageHeader title="South Indian snacks">
         <p>{products.length > 0 ? "What we can send depends on the distance by road from our kitchen." : "Our online snacks list is on its way. Until then, ask us what is ready."}</p>
       </PageHeader>
-      <div className="container-page pb-16">
+      <SnackCategories tone="sand" />
+      <div id="snacks-list" className="container-page scroll-mt-20 py-16">
         {products.length > 0 ? (
           <Suspense fallback={<><h2 className="mb-6 text-2xl text-green">Our snacks</h2><ProductGrid products={products} zones={zones} /></>}>
             <Catalogue products={products} categories={categories} zones={zones} />

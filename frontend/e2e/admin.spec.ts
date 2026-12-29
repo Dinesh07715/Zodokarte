@@ -200,6 +200,15 @@ test("the owner's photo replaces the drawing of a category, and goes again", asy
   }
 });
 
+test("snack categories have their own photos", async ({ page }) => {
+  await openAdmin(page, "/admin/snack-categories");
+  await page.getByRole("link", { name: "Change their photos" }).click();
+  await expect(page.getByRole("heading", { name: "Snack category photos", level: 1 })).toBeVisible();
+  await expect(page.getByRole("form", { name: "Photo for Traditional Andhra Snacks" })).toBeVisible();
+  await expect(page.getByRole("form", { name: "Photo for Weddings" })).toHaveCount(0);
+  await expectAccessible(page);
+});
+
 test("a daily menu is planned, published, marked sold out and deleted", async ({ page, isMobile }) => {
   await openAdmin(page, "/admin/daily-menu");
   // Phone and desktop run at the same time, so each has its own day.
