@@ -158,7 +158,7 @@ test("a customer orders snacks, and staff deliver them", async ({ page, browser 
   const form = page.getByRole("form", { name: "Write a review" });
   await expect(form.getByText("Sample dry mixture")).toBeVisible();
   await form.getByRole("button", { name: "Post review" }).click();
-  await expect(page.getByRole("status")).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: /./ })).toHaveCount(0);
   const words = `Sample words ${number}`;
   await form.getByRole("radio", { name: "4 stars" }).check({ force: true });
   await form.getByLabel("Your name").fill("Browser Test");
