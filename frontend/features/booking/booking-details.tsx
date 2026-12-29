@@ -6,7 +6,7 @@ import { PriceSummary } from "./price-summary";
 export const venueText = ({ addressLine, landmark, city, state, pincode }: Booking["venue"]) => `${addressLine}${landmark ? `, near ${landmark}` : ""}, ${city}${state ? `, ${state}` : ""} ${pincode}`;
 
 export const needsList = (needs: Booking["needs"]): string[] =>
-  [needs.lessSpice && "Less spice", needs.jainFood && "Jain food", needs.onionPreference && ONION_NAMES[needs.onionPreference], ...otherNeeds(needs)].filter((line): line is string => typeof line === "string");
+  [needs.lessSpice && "Less spice", needs.jainFood && "Brahmin food", needs.onionPreference && ONION_NAMES[needs.onionPreference], ...otherNeeds(needs)].filter((line): line is string => typeof line === "string");
 /** Those that `FoodInstructions` does not show. */
 const otherNeeds = (needs: Booking["needs"]): string[] =>
   [

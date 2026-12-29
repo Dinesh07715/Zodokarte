@@ -37,7 +37,8 @@ function useRowChange(path: Path) {
   return { ...change, mutate: (request: Parameters<typeof change.mutate>[0], { onSuccess }: { onSuccess: () => void }) => change.mutate(request, { onSuccess: () => { refresh(); onSuccess(); } }) };
 }
 
-export function CategoriesPage() {
+/** The kinds of dish and of menu, below the menus. */
+export function MenuCategories() {
   const menus = useGroups("menu-categories");
   const courses = useGroups("courses");
   const allMenus = useQuery({ queryKey: ["admin", "menus"], queryFn: () => request(menuList, "GET", "/admin/menus") });
@@ -45,14 +46,15 @@ export function CategoriesPage() {
   const menuRows = menus.data?.map((row) => ({ ...row, contents: allMenus.data?.filter((menu) => menu.category === row.name).map(({ name }) => name) }));
   const courseRows = courses.data?.map((row) => ({ ...row, contents: dishes.data?.filter((dish) => dish.categoryId === row.id && dish.isActive).map(({ name }) => name) }));
   return (
-    <div className="max-w-3xl space-y-14">
-      <AdminTitle title="Categories">
-        <p>These help customers find a menu on the website.</p>
-        <TextLink href="/admin/categories/photos">Change their photos</TextLink>
-      </AdminTitle>
+    <div className="mt-14 space-y-12 border-t border-line pt-10">
+      <div id="dish-categories" className="scroll-mt-6">
+        <CategoryList path="courses" query={courses} rows={courseRows} title="Dish categories" one="dish category" noun={["dish", "dishes"]} help="Such as Rice, Dal or Sweets, in the order they are served. Your dishes are sorted by these." />
+        <TextLink href="/admin/dishes">Add or change a dish</TextLink>
+      </div>
+      <div>
       <CategoryList path="menu-categories" query={menus} rows={menuRows} title="Menu categories" one="menu category" noun={["menu", "menus"]} help="Such as Weddings or Office lunches. You choose one when you add a menu." />
-      <CategoryList path="courses" query={courses} rows={courseRows} title="Dish categories" one="dish category" noun={["dish", "dishes"]} help="Such as Rice, Dal or Sweets, in the order they are served. Your dishes are sorted by these." />
-      <TextLink href="/admin/dishes">Add or change a dish</TextLink>
+        <TextLink href="/admin/categories/photos">Change the photos on the home page</TextLink>
+      </div>
     </div>
   );
 }
@@ -76,7 +78,7 @@ export function SnackCategoriesPage() {
 export function CategoryPhotosPage({ pictures }: { pictures: Picture[] }) {
   return (
     <div className="max-w-4xl">
-      <TextLink href="/admin/categories">Categories</TextLink>
+      <TextLink href="/admin/menus">Menus</TextLink>
       <AdminTitle title="Category photos">
         <p>The pictures of the categories on your home page.</p>
       </AdminTitle>
@@ -88,7 +90,7 @@ export function CategoryPhotosPage({ pictures }: { pictures: Picture[] }) {
   );
 }
 
-const SHOWN_WHEN = "With a photo, customers see the category as soon as you add it. Without one, they see it once it has a product.";
+const SHOWN_WHEN = "Customers see the category as soon as you add it. Without your photo, it shows an example photo or a drawing.";
 
 interface ListProps {
   path: Path;
@@ -148,7 +150,7 @@ function CategoryList({ path, query, rows, title, one, noun, help }: ListProps) 
                   {!!row.contents?.length && <p>{row.contents.join(", ")}</p>}
                   <p className="text-muted">
                     {row.count} {row.count === 1 ? noun[0] : noun[1]}
-                    {row.isActive === false ? ". Hidden" : hasPhotos && row.count === 0 && !row.photo && ". Not on the website yet: add a photo or a product"}
+                    {row.isActive === false && ". Hidden"}
                   </p>
                 </div>
                 <Button variant="secondary" aria-label={`Change ${row.name}`} onClick={() => setOpen(row.id)}>

@@ -1,7 +1,6 @@
-import { CategoriesPage } from "@/features/admin/categories-page";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "Categories" };
-
+/** The categories are on the page of the menus. */
 export default function Page() {
-  return <CategoriesPage />;
+  redirect("/admin/menus#dish-categories");
 }

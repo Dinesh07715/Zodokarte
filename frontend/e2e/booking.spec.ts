@@ -316,7 +316,7 @@ async function expectInstructions(page: Page, line: string, chosen: string[]) {
   expect(x + width).toBeLessThanOrEqual(page.viewportSize()!.width);
 }
 
-test("an onion preference is optional, one at a time, and reaches the kitchen", async ({ page, browser, isMobile }) => {
+test("food without onions is optional, and reaches the kitchen", async ({ page, browser, isMobile }) => {
   test.setTimeout(60_000);
   await page.goto("/catering/book?menu=festive-veg-spread");
   await page.getByLabel("Number of guests").fill("20");
@@ -326,23 +326,9 @@ test("an onion preference is optional, one at a time, and reaches the kitchen", 
   const phone = newPhone();
   await fillAddress(page, phone);
 
-  const group = page.getByRole("group", { name: "Onion preference" });
-  const withOnions = group.getByRole("button", { name: "With onions" });
-  const without = group.getByRole("button", { name: "Without onions" });
-  const isPressed = async (first: boolean, second: boolean) => {
-    await expect(withOnions).toHaveAttribute("aria-pressed", String(first));
-    await expect(without).toHaveAttribute("aria-pressed", String(second));
-  };
-  await isPressed(false, false);
-  const [left, right] = [(await withOnions.boundingBox())!, (await without.boundingBox())!];
-  expect(left.y).toBe(right.y);
-  expect(left.x + left.width).toBeLessThan(right.x);
-  await withOnions.click();
-  await isPressed(true, false);
-  await without.click();
-  await isPressed(false, true);
-  await without.click();
-  await isPressed(false, false);
+  const without = page.getByLabel("Without onions");
+  await expect(without).not.toBeChecked();
+  await expect(page.getByText("With onions", { exact: true })).toHaveCount(0);
 
   // Without a choice the booking goes on, and says nothing about it.
   await continueBooking(page);
@@ -350,14 +336,14 @@ test("an onion preference is optional, one at a time, and reaches the kitchen", 
   await expect(summary).toBeVisible();
   await expect(summary.getByText(/onions/)).toHaveCount(0);
   await page.getByRole("button", { name: "Change event details" }).click();
-  await isPressed(false, false);
+  await expect(without).not.toBeChecked();
   await page.getByLabel("Less spice").check();
-  await without.click();
+  await without.check();
   await expectAccessible(page);
   await page.reload();
-  await isPressed(false, true);
+  await expect(without).toBeChecked();
   await expect(page.getByLabel("Less spice")).toBeChecked();
-  await expect(page.getByLabel("Jain food")).not.toBeChecked();
+  await expect(page.getByLabel("Brahmin food")).not.toBeChecked();
   await continueBooking(page);
   await expect(summary.getByText("Less spice. Without onions")).toBeVisible();
 
@@ -575,8 +561,8 @@ test("an API that does not charge delivery or take an onion preference yet is as
   await chooseDate(page, isMobile);
   await chooseSlot(page);
   await fillAddress(page, newPhone());
-  await expect(page.getByLabel("Jain food")).toBeVisible();
-  await expect(page.getByText("Onion preference")).toHaveCount(0);
+  await expect(page.getByLabel("Brahmin food")).toBeVisible();
+  await expect(page.getByText("Without onions")).toHaveCount(0);
   const [asked] = await Promise.all([page.waitForRequest("**/api/v1/bookings/quote"), continueBooking(page)]);
   expect(asked.postDataJSON()).not.toHaveProperty("pincode");
   await expect(page.getByRole("region", { name: "Order summary" }).getByText("₹4,800").first()).toBeVisible();
@@ -705,7 +691,7 @@ test("the owner sees what is pending and cannot remove a value booking needs", a
   await expect(page.getByText("Online booking still needs: Guests per meal")).toBeVisible();
 
   // Catering shows all that belongs to catering, and Snacks all that belongs to snacks.
-  for (const [part, pages] of [["Catering", ["Bookings", "Dates", "Menus", "Add menu", "Daily menu", "Categories"]], ["Snacks", ["Snack orders", "Products", "Add product", "Categories"]]] as const) {
+  for (const [part, pages] of [["Catering", ["Bookings", "Dates", "Menus", "Daily menu"]], ["Snacks", ["Snack orders", "Products", "Add product", "Categories"]]] as const) {
     if (isMobile) await page.getByRole("button", { name: "Open menu" }).click();
     await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: part }).click();
     const tabs = page.getByRole("navigation", { name: `${part} pages` });

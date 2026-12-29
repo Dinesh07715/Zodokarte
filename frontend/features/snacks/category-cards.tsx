@@ -15,18 +15,17 @@ interface Circle {
   example?: StaticImageData;
 }
 
-/** A round picture for each snack category, after one for all snacks. A category without snacks is there once the owner gave it a photo. */
+/** A round picture for each snack category, after one for all snacks. A new category is there before its first snack. */
 export async function SnackCategories({ tone }: { tone?: "sand" }) {
   const [products, categories, { categoryPhotos }] = await Promise.all([getProducts(), getSnackCategories(), getSettings()]);
-  const filled = categories.map((category) => ({ ...category, products: products.filter((product) => product.category === category.name) })).filter((category) => category.products.length > 0 || categoryPhotos[photoKey(category.slug)]);
-  if (filled.length === 0) return null;
+  if (categories.length === 0) return null;
   const circles: Circle[] = [
     { ...ALL_SNACKS, href: "/snacks#snacks-list", own: categoryPhotos[ALL_SNACKS.key], example: ALL_SNACKS_PHOTO },
-    ...filled.map(({ slug, name, products }) => ({
+    ...categories.map(({ slug, name }) => ({
       key: photoKey(slug),
       name,
       href: `/snacks?category=${encodeURIComponent(slug)}#snacks-list`,
-      own: categoryPhotos[photoKey(slug)] ?? products.find(({ image }) => image)?.image?.url,
+      own: categoryPhotos[photoKey(slug)] ?? products.find(({ category, image }) => category === name && image)?.image?.url,
       example: examplePhoto(name),
     })),
   ];

@@ -66,7 +66,7 @@ export function BookingEntry({ menus, rules, whatsapp }: { menus: BookableMenu[]
           Number of guests ({rules.minGuests} to {rules.maxGuests})
         </li>
         <li>Delivery address</li>
-        <li>Anything we should know: less spice, Jain food</li>
+        <li>Anything we should know: less spice, Brahmin food, without onions</li>
       </ul>
       {menuName && (
         <p className="mb-4">

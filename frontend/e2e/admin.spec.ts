@@ -19,7 +19,7 @@ test("every new admin page loads and is accessible", async ({ page }) => {
   await openAdmin(page, "/admin");
   await expect(page).toHaveURL(/\/admin\/dashboard$/);
   for (const [path, heading] of [
-    ["dashboard", "Dashboard"], ["reports", "Reports"], ["dishes", "Dishes"], ["daily-menu", "Daily menu"], ["categories", "Categories"], ["categories/photos", "Category photos"], ["snack-categories", "Snack categories"], ["menus/new", "Add menu"], ["products/new", "Add product"],
+    ["dashboard", "Dashboard"], ["reports", "Reports"], ["dishes", "Dishes"], ["daily-menu", "Daily menu"], ["categories/photos", "Category photos"], ["snack-categories", "Snack categories"], ["menus/new", "Add menu"], ["products/new", "Add product"],
     ["customers", "Customers"], ["staff", "Staff"], ["profile", "My profile"], ["reviews", "Reviews"],
   ] as const) {
     await page.goto(`/admin/${path}`);
@@ -53,7 +53,7 @@ test("a new menu is seen by visitors at once, and gone at once when hidden", asy
   await form.getByRole("button", { name: "Add menu to the website" }).click();
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
   // Each category names what is in it.
-  await page.goto("/admin/categories");
+  await page.goto("/admin/menus");
   const inCategory = (title: string) => page.getByRole("listitem").filter({ has: page.getByRole("button", { name: `Change ${title}`, exact: true }) });
   await expect(inCategory("Rice")).toContainText("White Rice");
   await expect(inCategory("Rice")).toContainText("Pulihara");
@@ -233,7 +233,15 @@ test("a new snack category with a photo is seen by customers at once", async ({ 
   const form = page.getByRole("form", { name: `Change ${name}` });
   await form.getByRole("button", { name: "Remove photograph" }).click();
   await form.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("listitem").filter({ hasText: name })).toContainText("Not on the website yet: add a photo or a product");
+  // Without its photo it stays, until it is hidden.
+  await expect(async () => {
+    await visitor.goto("/");
+    await expect(link).toHaveCount(1, { timeout: 1000 });
+    await expect(link.locator(`img[src*="res.cloudinary.com"]`)).toHaveCount(0, { timeout: 1000 });
+  }).toPass();
+  await page.getByRole("button", { name: `Change ${name}` }).click();
+  await form.getByLabel("Shown on the website").uncheck();
+  await form.getByRole("button", { name: "Save" }).click();
   await expect(async () => {
     await visitor.goto("/");
     await expect(link).toHaveCount(0, { timeout: 1000 });

@@ -12,6 +12,7 @@ import { request } from "@/lib/browser-api";
 import { rupees } from "@/lib/format";
 import { AdminTitle } from "./admin-shell";
 import { adminDishes, adminMenu, menuList, requestChange, useChange, type AdminMenu } from "./api";
+import { MenuCategories } from "./categories-page";
 import { CategoryField, useGroups, useMenuCategoryChoice } from "./category-field";
 import { DishPicker, type PickableDish } from "./dish-picker";
 import { DISHES_KEY, useDishes } from "./dishes-page";
@@ -31,6 +32,7 @@ export function MenusPage() {
       <div className="flex flex-wrap items-start justify-between gap-x-4 max-sm:mb-8">
         <AdminTitle title="Menus">
           <p>Your set menus and their prices. Changes show on the website at once; bookings already made keep their price.</p>
+          <TextLink href="#dish-categories">Go to dish categories</TextLink>
         </AdminTitle>
         <ButtonLink href="/admin/menus/new">Add menu</ButtonLink>
       </div>
@@ -57,7 +59,7 @@ export function MenusPage() {
           </ul>
         </section>
       ))}
-      {query.data && <TextLink href="/admin/dishes">Change or hide a dish</TextLink>}
+      <MenuCategories />
     </div>
   );
 }

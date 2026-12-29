@@ -37,7 +37,7 @@ export function FoodInstructions({ needs, audience }: { needs: Booking["needs"];
   const { lessSpice, jainFood, onionPreference } = needs;
   const chosen: { name: string; icon: ReactNode }[] = [
     ...(lessSpice ? [{ name: "Less spice", icon: <LessSpice /> }] : []),
-    ...(jainFood ? [{ name: "Jain food", icon: <Leaf aria-hidden className="size-full" /> }] : []),
+    ...(jainFood ? [{ name: "Brahmin food", icon: <Leaf aria-hidden className="size-full" /> }] : []),
     ...(onionPreference ? [{ name: ONION_NAMES[onionPreference], icon: <Onion isLeftOut={onionPreference === "WITHOUT_ONIONS"} /> }] : []),
   ];
   if (chosen.length === 0) return null;

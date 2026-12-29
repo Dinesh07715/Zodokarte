@@ -23,7 +23,7 @@ interface Suggestions {
 }
 
 /**
- * The categories there are, the other kinds of food and event on the website, and one's own words.
+ * The categories there are, any suggestions, and one's own words.
  * What is chosen may not exist yet: `save` makes it and gives its id.
  */
 function useCategoryChoice(path: "menu-categories" | "product-categories", query: UseQueryResult<Named[]>, suggestions: Suggestions[]) {
@@ -47,10 +47,8 @@ type Choice = ReturnType<typeof useCategoryChoice>;
 
 const EVENT_NAMES: Suggestions = { title: "Events", names: EVENTS.map(({ name }) => name) };
 export const useMenuCategoryChoice = () => useCategoryChoice("menu-categories", useGroups("menu-categories"), [EVENT_NAMES]);
-export function useProductCategoryChoice() {
-  const courses = useGroups("courses");
-  return useCategoryChoice("product-categories", useCategories(), [{ title: "Dishes", names: courses.data?.map(({ name }) => name) ?? [] }, EVENT_NAMES]);
-}
+/** Snacks have their own categories, apart from those of catering. */
+export const useProductCategoryChoice = () => useCategoryChoice("product-categories", useCategories(), []);
 
 export function CategoryField({ choice: { existing, others }, value, onChange }: { choice: Choice; value: string; onChange: (value: string) => void }) {
   const [isAdding, setIsAdding] = useState(false);
