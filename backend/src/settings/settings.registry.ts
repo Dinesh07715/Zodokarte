@@ -114,6 +114,8 @@ export const SETTINGS = {
   'catering.dinnerWindow': define(true, window.nullable(), null),
   /** What each menu can be booked for, by its id. A menu that is missing here suits every meal. */
   'catering.menuMeals': define(false, z.record(z.uuid(), z.array(z.enum(MEALS)).min(1)), {}),
+  /** Breakfast names offered on a menu's form until the owner deletes them. A ticked one becomes a dish. */
+  'catering.breakfastItems': define(false, z.array(z.string().trim().min(1).max(100)).max(100), ['Idli', 'Vada', 'Plain Dosa', 'Masala Dosa', 'Pesarattu', 'Upma', 'Pongal', 'Poori', 'Uttapam', 'Mysore Bajji']),
   /** How far ahead the calendar goes. */
   'catering.bookingHorizonDays': define(true, z.int().min(1).max(730), 180),
   /** The owner's switch. Booking also needs limits, an advance and a cancellation policy: see booking-rules.ts. */

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { use, useState, type SetStateAction } from "react";
-import type { z } from "zod";
+import { z } from "zod";
 import { ButtonLink } from "@/components/button-link";
 import { Button, Checkbox, ErrorNotice, Select, TextArea, TextField } from "@/components/form";
 import { TextLink } from "@/components/section";
@@ -15,11 +15,12 @@ import { AdminTitle } from "./admin-shell";
 import { adminDishes, adminMenu, groups, menuList, requestChange, useChange, type AdminDish, type AdminMenu } from "./api";
 import { MenuCategories } from "./categories-page";
 import { CategoryField, useGroups, useMenuCategoryChoice } from "./category-field";
-import { DeleteButton } from "./delete-button";
+import { ConfirmDelete, DeleteButton } from "./delete-button";
 import { DishPicker, type PickableDish } from "./dish-picker";
 import { DISHES_KEY, useDishes } from "./dishes-page";
 import { FreshForm, useFreshAfter } from "./fresh-form";
 import { useDraft } from "./use-draft";
+import { useSetting } from "./use-setting";
 import { PhotoField } from "./photo-field";
 import { LoadState } from "@/components/loading";
 import { SimpleRowsSkeleton } from "@/components/skeletons";
@@ -215,7 +216,7 @@ function MenuDishes({ chosen, onChange, others = [] }: { chosen: string[]; onCha
         <SimpleRowsSkeleton count={3} />
       </LoadState>
       {query.data && courses.data && <BreakfastDishes known={query.data} chosen={chosen} onChange={onChange} />}
-      {query.data && <DishPicker dishes={[...query.data.filter((dish) => dish.isActive), ...others]} chosen={chosen} onChange={onChange} />}
+      {query.data && <DishPicker dishes={[...query.data.filter((dish) => dish.isActive && !isSame(dish.course, BREAKFAST)), ...others]} chosen={chosen} onChange={onChange} />}
       <div role="group" aria-label="A dish that is not listed" className="mt-6 rounded-lg border border-line bg-white p-5">
         <p className="mb-3 font-medium">Is a dish missing? Add it here.</p>
         <div className="grid items-end gap-4 sm:grid-cols-[1.4fr_1fr_auto]">
@@ -249,14 +250,17 @@ function MenuDishes({ chosen, onChange, others = [] }: { chosen: string[]; onCha
   );
 }
 
-/** Names the owner can add with one press, in a dish category of their own. */
-const BREAKFAST_DISHES = ["Idli", "Vada", "Plain Dosa", "Masala Dosa", "Pesarattu", "Upma", "Pongal", "Poori", "Uttapam", "Mysore Bajji"];
 const BREAKFAST = "Breakfast";
+const BREAKFAST_ITEMS = "catering.breakfastItems";
 const isSame = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
+/** The dishes of the category “Breakfast”, with common ones to tick. Such a name becomes a dish when it is first ticked. */
 function BreakfastDishes({ known, chosen, onChange }: { known: AdminDish[]; chosen: string[]; onChange: (chosen: string[]) => void }) {
   const client = useQueryClient();
   const courses = useGroups("courses");
+  const { value: suggested = [] } = useSetting(BREAKFAST_ITEMS, z.array(z.string()));
+  const [typed, setTyped] = useState("");
+  const refresh = () => client.invalidateQueries({ queryKey: ["admin"] });
   const add = useMutation({
     mutationFn: async (name: string) => {
       const find = (list: z.output<typeof groups> = []) => list.find((course) => isSame(course.name, BREAKFAST))?.id;
@@ -266,20 +270,68 @@ function BreakfastDishes({ known, chosen, onChange }: { known: AdminDish[]; chos
     onSuccess: (dishes, name) => {
       client.setQueryData(DISHES_KEY, dishes);
       onChange([...chosen, ...dishes.filter((dish) => isSame(dish.name, name)).map(({ id }) => id)]);
+      setTyped((now) => (isSame(now, name) ? "" : now));
     },
     onSettled: () => client.invalidateQueries({ queryKey: ["admin", "courses"] }),
   });
-  const missing = BREAKFAST_DISHES.filter((name) => !known.some((dish) => isSame(dish.name, name)));
-  if (missing.length === 0) return null;
+  const remove = useMutation({
+    mutationFn: async ({ id, name }: { id?: string; name: string }) => {
+      const rest = suggested.filter((other) => !isSame(other, name));
+      if (rest.length < suggested.length) await requestChange(z.unknown(), "PATCH", "/admin/settings", { values: { [BREAKFAST_ITEMS]: rest } });
+      if (id) await requestChange(z.unknown(), "DELETE", `/admin/dishes/${id}`);
+    },
+    onSuccess: async (_, { id }) => {
+      if (id) onChange(chosen.filter((other) => other !== id));
+      await refresh();
+    },
+    onError: () => void refresh(),
+  });
+  const place = (name: string) => suggested.findIndex((other) => isSame(other, name)) >>> 0;
+  const items: { id?: string; name: string }[] = [
+    ...known.filter((dish) => dish.isActive && isSame(dish.course, BREAKFAST)),
+    ...suggested.filter((name) => !known.some((dish) => isSame(dish.name, name))).map((name) => ({ name })),
+  ].sort((a, b) => place(a.name) - place(b.name));
+  const addTyped = () => {
+    if (typed.trim() !== "" && !add.isPending) add.mutate(typed.trim());
+  };
   return (
-    <div role="group" aria-label="Breakfast dishes" className="mb-6 rounded-lg border border-line bg-white p-5">
-      <p className="mb-3 font-medium">Breakfast dishes. Press the ones you cook, and they are added to this menu.</p>
-      <div className="flex flex-wrap gap-3">
-        {missing.map((name) => (
-          <Button key={name} variant="secondary" disabled={add.isPending} onClick={() => add.mutate(name)}>
-            {name}
-          </Button>
+    <div role="group" aria-label="Breakfast dishes" className="mb-8 rounded-lg border border-line bg-white p-5">
+      <h3 className="text-xl text-green">Breakfast</h3>
+      <p className="mt-1 mb-3 text-muted">Tick what this menu has. Delete takes an item off this list and out of every menu.</p>
+      <ul className="grid gap-x-8 sm:grid-cols-2">
+        {items.map(({ id, name }) => (
+          <li key={name} className="flex flex-wrap items-center justify-between gap-x-3 border-t border-line py-2">
+            <Checkbox
+              label={name}
+              checked={id ? chosen.includes(id) : add.isPending && add.variables === name}
+              disabled={add.isPending}
+              onChange={(e) => {
+                if (!id) add.mutate(name);
+                else onChange(e.target.checked ? [...chosen, id] : chosen.filter((other) => other !== id));
+              }}
+            />
+            <ConfirmDelete name={name} busy={remove.isPending} error={remove.variables?.name === name ? remove.error : null} onConfirm={() => remove.mutate({ id, name })}>
+              {id && "It leaves every menu that has it. Bookings already made keep it."}
+            </ConfirmDelete>
+          </li>
         ))}
+      </ul>
+      <div className="mt-4 grid items-end gap-4 sm:grid-cols-[1fr_auto]">
+        <TextField
+          label="Add a breakfast item"
+          maxLength={100}
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+          // Enter adds the item. It must not send the menu.
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            addTyped();
+          }}
+        />
+        <Button variant="secondary" disabled={typed.trim() === ""} busy={add.isPending} onClick={addTyped}>
+          Add item
+        </Button>
       </div>
       <ErrorNotice error={add.error} />
     </div>
