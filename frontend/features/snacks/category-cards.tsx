@@ -31,14 +31,14 @@ export async function SnackCategories({ tone }: { tone?: "sand" }) {
     })),
   ];
   return (
-    <section className={`py-10 text-center sm:py-14 ${tone === "sand" ? "bg-sand" : ""}`}>
+    <section className={`py-6 text-center sm:py-8 ${tone === "sand" ? "bg-sand" : ""}`}>
       <div className="container-page">
-      <h2 className="mb-7 text-3xl text-green sm:text-4xl">Snack categories</h2>
-      <ul className="flex flex-wrap justify-center gap-y-8">
+      <h2 className="mb-4 text-2xl text-green sm:text-3xl">Snack categories</h2>
+      <ul className="flex flex-wrap justify-center gap-y-4">
         {circles.map((circle) => (
-          <li key={circle.key} className="w-1/3 px-2 sm:w-1/4 sm:px-4 lg:w-1/6">
-            <Link href={circle.href} className="group flex flex-col items-center gap-3 rounded-lg text-center text-lg leading-snug font-semibold text-green hover:underline">
-              <span className="relative block aspect-square w-full max-w-40 overflow-hidden rounded-full border border-line bg-white">
+          <li key={circle.key} className="w-1/3 px-1 sm:w-32">
+            <Link href={circle.href} className="group flex flex-col items-center gap-2 rounded-lg text-center text-base leading-tight font-semibold text-green hover:underline">
+              <span className="relative block aspect-square w-full max-w-19 sm:max-w-22 overflow-hidden rounded-full border border-line bg-white">
                 <Picture {...circle} />
               </span>
               {circle.name}
@@ -47,7 +47,7 @@ export async function SnackCategories({ tone }: { tone?: "sand" }) {
         ))}
       </ul>
       {circles.some(({ own, example }) => !own && example) && (
-        <p className="mt-8 text-muted">
+        <p className="mt-4 text-sm text-muted">
           Some photos are examples, not our own food. <TextLink href="/photo-credits">Photo credits</TextLink>
         </p>
       )}
@@ -59,7 +59,7 @@ export async function SnackCategories({ tone }: { tone?: "sand" }) {
 function Picture({ own, example }: Circle) {
   const src = own ?? example;
   // The name below says what it is.
-  if (src) return <Image src={src} alt="" fill sizes="160px" className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none" />;
+  if (src) return <Image src={src} alt="" fill sizes="88px" className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none" />;
   return (
     <span className="grid size-full place-items-center bg-green text-white">
       <Cookie aria-hidden className="size-1/3" />

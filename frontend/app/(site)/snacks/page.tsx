@@ -20,14 +20,14 @@ export default async function SnacksPage() {
   return (
     <>
       <BreadcrumbData trail={[["Snacks", "/snacks"]]} />
-      <header className="container-page py-8 text-center sm:py-10">
-        <h1 className="text-4xl text-green sm:text-5xl">South Indian snacks</h1>
-        <p className="mt-3 text-lg text-muted">{products.length > 0 ? "What we can send depends on the distance by road from our kitchen." : "Our online snacks list is on its way. Until then, ask us what is ready."}</p>
+      <header className="container-page py-5 text-center sm:py-6">
+        <h1 className="text-3xl text-green sm:text-4xl">South Indian snacks</h1>
+        <p className="mt-1 text-muted">{products.length > 0 ? "What we can send depends on the distance by road from our kitchen." : "Our online snacks list is on its way. Until then, ask us what is ready."}</p>
       </header>
       <SnackCategories tone="sand" />
-      <div id="snacks-list" className="container-page scroll-mt-20 py-10 sm:py-14">
+      <div id="snacks-list" className="container-page scroll-mt-20 py-6 sm:py-8">
         {products.length > 0 ? (
-          <Suspense fallback={<><h2 className="mb-6 text-3xl text-green">All snacks</h2><ProductGrid products={products} /></>}>
+          <Suspense fallback={<><h2 className="mb-4 text-2xl text-green">All snacks</h2><ProductGrid products={products} /></>}>
             <Catalogue products={products} categories={categories} zones={zones} />
           </Suspense>
         ) : (

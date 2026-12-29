@@ -39,7 +39,7 @@ export function Catalogue({ products, categories, zones }: { products: Product[]
   const isNew = chosen && !products.some((product) => product.category === chosen.name);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <form
         role="search"
         aria-label="Snacks"
@@ -54,7 +54,7 @@ export function Catalogue({ products, categories, zones }: { products: Product[]
           <Button type="submit">Search</Button>
         </div>
         <details open={!!(current.packaging || current.inStock || current.sort) || undefined} className="group rounded-lg border border-line bg-white px-5">
-          <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 font-semibold text-green">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 font-semibold text-green">
             <SlidersHorizontal aria-hidden size={20} /> Filter and sort
           </summary>
           <div className="grid items-end gap-4 pt-2 pb-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -84,10 +84,10 @@ export function Catalogue({ products, categories, zones }: { products: Product[]
           </div>
         </details>
       </form>
-      <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-6 gap-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <div>
-          <h2 className="text-3xl text-green">{chosen?.name ?? "All snacks"}</h2>
-          <p role="status" className="text-lg text-muted">{shown ? countOf(shown) : found.isPending ? "Searching…" : "No result"}</p>
+          <h2 className="text-2xl text-green">{chosen?.name ?? "All snacks"}</h2>
+          <p role="status" className="text-muted">{shown ? countOf(shown) : found.isPending ? "Searching…" : "No result"}</p>
         </div>
         {query && (
           <Button

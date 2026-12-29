@@ -45,7 +45,7 @@ export default async function ProductPage({ params }: PageProps<"/snacks/[slug]"
   const others = all.filter((one) => one.slug !== product.slug);
   const related = [...others.filter((one) => one.category === product.category), ...others.filter((one) => one.category !== product.category)].slice(0, 4);
   return (
-    <article className="container-page py-10 sm:py-14">
+    <article className="container-page py-5 sm:py-8">
       <BreadcrumbData trail={[["Snacks", "/snacks"], [name, `/snacks/${product.slug}`]]} />
       <JsonLd
         data={{
@@ -67,10 +67,10 @@ export default async function ProductPage({ params }: PageProps<"/snacks/[slug]"
           </>
         )}
       </nav>
-      <div className="mt-4 grid gap-8 lg:grid-cols-2 lg:gap-14">
+      <div className="mt-3 grid gap-5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-10">
         <ul className="grid grid-cols-3 gap-3 self-start">
-          <li className="relative col-span-full aspect-square overflow-hidden rounded-lg bg-sand">
-            <ProductPicture product={{ name, image: images[0] ?? null }} sizes="(min-width: 1024px) 550px, 100vw" preload />
+          <li className="relative col-span-full aspect-[4/3] overflow-hidden sm:aspect-square rounded-lg bg-sand">
+            <ProductPicture product={{ name, image: images[0] ?? null }} sizes="(min-width: 640px) 420px, 100vw" preload />
           </li>
           {images.slice(1).map((image) => (
             <li key={image.url} className="relative aspect-square overflow-hidden rounded-lg bg-sand">
@@ -79,15 +79,15 @@ export default async function ProductPage({ params }: PageProps<"/snacks/[slug]"
           ))}
         </ul>
         <div>
-          <h1 className="text-4xl text-green sm:text-5xl">{name}</h1>
-          {product.description && <p className="mt-3 text-lg">{product.description}</p>}
-          <div className="mt-5">
+          <h1 className="text-3xl text-green sm:text-4xl">{name}</h1>
+          {product.description && <p className="mt-1">{product.description}</p>}
+          <div className="mt-3">
             <AddToCart key={product.slug} product={{ name, variants, packaging: product.packaging }} whatsapp={settings.whatsapp} />
           </div>
-          <h2 className="mt-10 border-b border-line pb-3 text-2xl text-green">More about it</h2>
+          <h2 className="mt-7 border-b border-line pb-2 text-xl text-green">More about it</h2>
           <dl className="divide-y divide-line">
             {facts.map(([term, value]) => (
-              <div key={term} className="grid grid-cols-[7rem_1fr] gap-4 py-3">
+              <div key={term} className="grid grid-cols-[7rem_1fr] gap-4 py-2">
                 <dt className="font-semibold">{term}</dt>
                 <dd className="whitespace-pre-line">{value}</dd>
               </div>
@@ -96,12 +96,12 @@ export default async function ProductPage({ params }: PageProps<"/snacks/[slug]"
         </div>
       </div>
       {related.length > 0 && (
-        <section className="mt-14">
-          <h2 className="mb-6 text-3xl text-green">More snacks</h2>
+        <section className="mt-9">
+          <h2 className="mb-4 text-2xl text-green">More snacks</h2>
           <ProductGrid products={related} />
         </section>
       )}
-      <section className="mt-14 border-t border-line pt-8">
+      <section className="mt-9 border-t border-line pt-8">
         <h2 className="mb-5 text-2xl text-green">Questions about this snack?</h2>
         <ContactButtons reason="SNACKS" />
       </section>

@@ -23,13 +23,13 @@ export function AddToCart({ product, whatsapp }: { product: Pick<ProductDetail, 
 
   return (
     <form
-      className="space-y-6"
+      className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (pack) add.mutate({ type: "add", variantId: pack.id, quantity }, { onSuccess: () => setQuantity(1) });
       }}
     >
-      {pack && <p className="text-3xl font-semibold text-terracotta">{rupees(pack.price)}</p>}
+      {pack && <p className="text-2xl font-semibold text-terracotta">{rupees(pack.price)}</p>}
       <PackChoice
         variants={variants}
         value={pack?.id}

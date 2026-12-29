@@ -15,7 +15,7 @@ export function Quantity({ label, name, value, disabled, isSmall, onChange }: { 
   };
   return (
     <div role="group" aria-label={label} className="inline-flex overflow-hidden rounded-md border border-muted bg-white">
-      <button type="button" aria-label={name ? `Fewer ${name}` : "One less"} disabled={disabled || value <= 1} onClick={() => onChange(value - 1)} className={`${buttonClass} ${isSmall ? "h-11 w-7" : "size-12"}`}>
+      <button type="button" aria-label={name ? `Fewer ${name}` : "One less"} disabled={disabled || value <= 1} onClick={() => onChange(value - 1)} className={`${buttonClass} ${isSmall ? "h-9 w-7" : "size-12"}`}>
         <Minus aria-hidden size={18} />
       </button>
       <input
@@ -32,7 +32,7 @@ export function Quantity({ label, name, value, disabled, isSmall, onChange }: { 
         }}
         className={isSmall ? "w-7 text-center" : "w-14 text-center text-lg"}
       />
-      <button type="button" aria-label={name ? `More ${name}` : "One more"} disabled={disabled || value >= 1000} onClick={() => onChange(value + 1)} className={`${buttonClass} ${isSmall ? "h-11 w-7" : "size-12"}`}>
+      <button type="button" aria-label={name ? `More ${name}` : "One more"} disabled={disabled || value >= 1000} onClick={() => onChange(value + 1)} className={`${buttonClass} ${isSmall ? "h-9 w-7" : "size-12"}`}>
         <Plus aria-hidden size={18} />
       </button>
     </div>
