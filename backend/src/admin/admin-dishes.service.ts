@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import type { AuthUser } from '../auth/access.js';
-import { retired, slugOf } from '../common/reference.js';
+import { retired, freeSlug } from '../common/reference.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AuditService } from './audit.service.js';
@@ -44,7 +44,7 @@ export class AdminDishesService {
       const before = id ? await tx.dish.findFirst({ where: { id, deletedAt: null }, include }) : undefined;
       if (before === null) throw new NotFoundException({ code: 'DISH_NOT_FOUND', message: 'This dish does not exist.' });
       if (before?.isActive && !dto.isActive) await this.checkMenusSurvive(tx, before.id);
-      const row = before ? await tx.dish.update({ where: { id: before.id }, data, include }) : await tx.dish.create({ data: { ...data, slug: slugOf(dto.name) }, include });
+      const row = before ? await tx.dish.update({ where: { id: before.id }, data, include }) : await tx.dish.create({ data: { ...data, slug: await freeSlug(dto.name, 'dish', (slug) => tx.dish.findUnique({ where: { slug }, select: { name: true } })) }, include });
       await this.audit.record(tx, actor, { action: before ? 'dish.changed' : 'dish.added', entityType: 'dish', entityId: row.id, before: before && toDish(before), after: toDish(row) });
     });
     return this.list();
@@ -104,7 +104,7 @@ export class AdminDishesService {
   async saveCourse(actor: AuthUser, id: string | null, dto: SaveGroupDto): Promise<GroupResponse[]> {
     await this.prisma.$transaction(async (tx) => {
       const before = id ? await tx.dishCategory.findUniqueOrThrow({ where: { id } }) : undefined;
-      const row = id ? await tx.dishCategory.update({ where: { id }, data: dto }) : await tx.dishCategory.create({ data: { ...dto, slug: slugOf(dto.name) } });
+      const row = id ? await tx.dishCategory.update({ where: { id }, data: dto }) : await tx.dishCategory.create({ data: { ...dto, slug: await freeSlug(dto.name, 'category', (slug) => tx.dishCategory.findUnique({ where: { slug }, select: { name: true } })) } });
       await this.audit.record(tx, actor, { action: id ? 'course.changed' : 'course.added', entityType: 'course', entityId: row.id, before, after: row });
     });
     return this.listCourses();
@@ -118,7 +118,7 @@ export class AdminDishesService {
   async saveMenuCategory(actor: AuthUser, id: string | null, dto: SaveGroupDto): Promise<GroupResponse[]> {
     await this.prisma.$transaction(async (tx) => {
       const before = id ? await tx.menuCategory.findUniqueOrThrow({ where: { id } }) : undefined;
-      const row = id ? await tx.menuCategory.update({ where: { id }, data: dto }) : await tx.menuCategory.create({ data: { ...dto, slug: slugOf(dto.name) } });
+      const row = id ? await tx.menuCategory.update({ where: { id }, data: dto }) : await tx.menuCategory.create({ data: { ...dto, slug: await freeSlug(dto.name, 'category', (slug) => tx.menuCategory.findUnique({ where: { slug }, select: { name: true } })) } });
       await this.audit.record(tx, actor, { action: id ? 'menu_category.changed' : 'menu_category.added', entityType: 'menu_category', entityId: row.id, before, after: row });
     });
     return this.listMenuCategories();

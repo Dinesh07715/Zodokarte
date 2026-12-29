@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { use, useState, type SetStateAction } from "react";
 import type { z } from "zod";
 import { ButtonLink } from "@/components/button-link";
@@ -12,7 +12,7 @@ import { SLOT_NAMES, SLOTS } from "@/features/booking/api";
 import { request } from "@/lib/browser-api";
 import { rupees } from "@/lib/format";
 import { AdminTitle } from "./admin-shell";
-import { adminDishes, adminMenu, menuList, requestChange, useChange, type AdminMenu } from "./api";
+import { adminDishes, adminMenu, groups, menuList, requestChange, useChange, type AdminDish, type AdminMenu } from "./api";
 import { MenuCategories } from "./categories-page";
 import { CategoryField, useGroups, useMenuCategoryChoice } from "./category-field";
 import { DeleteButton } from "./delete-button";
@@ -25,6 +25,7 @@ import { LoadState } from "@/components/loading";
 import { SimpleRowsSkeleton } from "@/components/skeletons";
 import { EditorSkeleton } from "./skeletons";
 
+type Meal = (typeof SLOTS)[number];
 const NO_CATEGORY = "No category";
 const MENU_DELETED = "Bookings already made stay, with their dishes and price.";
 
@@ -39,7 +40,10 @@ export function MenusPage() {
           <p>Customers do not see a hidden menu. Press Show to put it on the website.</p>
           <TextLink href="#dish-categories">Go to dish categories</TextLink>
         </AdminTitle>
-        <ButtonLink href="/admin/menus/new">Add menu</ButtonLink>
+        <div className="flex flex-wrap gap-3">
+          <ButtonLink href="/admin/menus/new?meal=breakfast" variant="secondary">Add breakfast menu</ButtonLink>
+          <ButtonLink href="/admin/menus/new">Add menu</ButtonLink>
+        </div>
       </div>
       <LoadState query={query} label="menus">
         <SimpleRowsSkeleton />
@@ -99,13 +103,16 @@ export const NewMenuPage = () => <FreshForm form={NewMenu} />;
 function NewMenu({ onLeave }: { onLeave: () => void }) {
   const router = useRouter();
   const category = useMenuCategoryChoice();
-  const { draft: kept, setDraft: keep, forget, notice } = useDraft("menu-new", {
+  const isBreakfast = useSearchParams().get("meal") === "breakfast";
+  const { draft: kept, setDraft: keep, forget, notice } = useDraft(isBreakfast ? "menu-new-breakfast" : "menu-new", {
     details: { name: "", category: "", pricePerPerson: "", minGuests: "", description: "", imageUrl: "" },
     chosen: [] as string[],
+    /** Missing in a draft from before it could be chosen here. */
+    meals: (isBreakfast ? ["BREAKFAST"] : [...SLOTS]) as Meal[] | undefined,
     /** Made, though a later step may have failed. Sent again it would be a second menu. */
     made: null as string | null,
   });
-  const { details: draft, made } = kept;
+  const { details: draft, made, meals = [...SLOTS] } = kept;
   const dishes = useDishes();
   // A dish may have been deleted since it was ticked.
   const chosen = dishes.data ? kept.chosen.filter((id) => dishes.data.some((dish) => dish.id === id)) : kept.chosen;
@@ -117,7 +124,7 @@ function NewMenu({ onLeave }: { onLeave: () => void }) {
       let slug = made;
       if (!slug) {
         const { category: choice, ...details } = draft;
-        const body = { ...details, minGuests: Number(draft.minGuests), categoryId: await category.save(choice), maxGuests: null, isFeatured: false, sortOrder: 0, imageUrl: draft.imageUrl || null, ...(draft.imageUrl && { imageAlt: draft.name }) };
+        const body = { ...details, meals, minGuests: Number(draft.minGuests), categoryId: await category.save(choice), maxGuests: null, isFeatured: false, sortOrder: 0, imageUrl: draft.imageUrl || null, ...(draft.imageUrl && { imageAlt: draft.name }) };
         ({ slug } = await requestChange(adminMenu, "POST", "/admin/menus", body));
         const done = slug;
         keep((now) => ({ ...now, made: done }));
@@ -135,7 +142,7 @@ function NewMenu({ onLeave }: { onLeave: () => void }) {
   useFreshAfter(create.isSuccess, onLeave);
   return (
     <div className="max-w-3xl">
-      <AdminTitle title="Add menu" />
+      <AdminTitle title={isBreakfast ? "Add breakfast menu" : "Add menu"} />
       {notice}
       <form
         aria-label="Add menu"
@@ -153,6 +160,7 @@ function NewMenu({ onLeave }: { onLeave: () => void }) {
           <CategoryField choice={category} value={draft.category} onChange={(value) => setDraft({ ...draft, category: value })} />
           <TextField label="Price per person, in rupees" inputMode="decimal" required value={draft.pricePerPerson} onChange={(e) => setDraft({ ...draft, pricePerPerson: e.target.value })} />
           <TextField label="Fewest guests" inputMode="numeric" pattern="[0-9]+" required value={draft.minGuests} onChange={(e) => setDraft({ ...draft, minGuests: e.target.value })} />
+          <MealsField meals={meals} onChange={(next) => keep((now) => ({ ...now, meals: next }))} />
           <TextArea className="sm:col-span-2" label="Description (optional)" rows={2} maxLength={1000} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
           <div className="sm:col-span-2">
             <PhotoField label="Photograph (optional)" folder="menus" value={draft.imageUrl} onChange={(imageUrl) => setDraft((now) => ({ ...now, imageUrl }))} />
@@ -195,8 +203,8 @@ function MenuDishes({ chosen, onChange, others = [] }: { chosen: string[]; onCha
       { method: "POST", path: "/admin/dishes", body: { ...draft, isPremium: false, isFeatured: false, rotatesDaily: false, isActive: true, imageUrl: null } },
       {
         onSuccess: (dishes) => {
-          const known = new Set(query.data?.map(({ id }) => id));
-          onChange([...chosen, ...dishes.filter(({ id }) => !known.has(id)).map(({ id }) => id)]);
+          // Someone else may have added another one meanwhile.
+          onChange([...chosen, ...dishes.filter((dish) => isSame(dish.name, draft.name)).map(({ id }) => id).filter((id) => !chosen.includes(id))]);
           setDraft({ name: "", categoryId: draft.categoryId });
         },
       },
@@ -206,6 +214,7 @@ function MenuDishes({ chosen, onChange, others = [] }: { chosen: string[]; onCha
       <LoadState query={query} label="dishes">
         <SimpleRowsSkeleton count={3} />
       </LoadState>
+      {query.data && courses.data && <BreakfastDishes known={query.data} chosen={chosen} onChange={onChange} />}
       {query.data && <DishPicker dishes={[...query.data.filter((dish) => dish.isActive), ...others]} chosen={chosen} onChange={onChange} />}
       <div role="group" aria-label="A dish that is not listed" className="mt-6 rounded-lg border border-line bg-white p-5">
         <p className="mb-3 font-medium">Is a dish missing? Add it here.</p>
@@ -237,6 +246,43 @@ function MenuDishes({ chosen, onChange, others = [] }: { chosen: string[]; onCha
         <ErrorNotice error={add.error} />
       </div>
     </>
+  );
+}
+
+/** Names the owner can add with one press, in a dish category of their own. */
+const BREAKFAST_DISHES = ["Idli", "Vada", "Plain Dosa", "Masala Dosa", "Pesarattu", "Upma", "Pongal", "Poori", "Uttapam", "Mysore Bajji"];
+const BREAKFAST = "Breakfast";
+const isSame = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+function BreakfastDishes({ known, chosen, onChange }: { known: AdminDish[]; chosen: string[]; onChange: (chosen: string[]) => void }) {
+  const client = useQueryClient();
+  const courses = useGroups("courses");
+  const add = useMutation({
+    mutationFn: async (name: string) => {
+      const find = (list: z.output<typeof groups> = []) => list.find((course) => isSame(course.name, BREAKFAST))?.id;
+      const categoryId = find(courses.data) ?? find(await requestChange(groups, "POST", "/admin/courses", { name: BREAKFAST, sortOrder: 0 }));
+      return requestChange(adminDishes, "POST", "/admin/dishes", { name, categoryId, isPremium: false, isFeatured: false, rotatesDaily: false, isActive: true, imageUrl: null });
+    },
+    onSuccess: (dishes, name) => {
+      client.setQueryData(DISHES_KEY, dishes);
+      onChange([...chosen, ...dishes.filter((dish) => isSame(dish.name, name)).map(({ id }) => id)]);
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: ["admin", "courses"] }),
+  });
+  const missing = BREAKFAST_DISHES.filter((name) => !known.some((dish) => isSame(dish.name, name)));
+  if (missing.length === 0) return null;
+  return (
+    <div role="group" aria-label="Breakfast dishes" className="mb-6 rounded-lg border border-line bg-white p-5">
+      <p className="mb-3 font-medium">Breakfast dishes. Press the ones you cook, and they are added to this menu.</p>
+      <div className="flex flex-wrap gap-3">
+        {missing.map((name) => (
+          <Button key={name} variant="secondary" disabled={add.isPending} onClick={() => add.mutate(name)}>
+            {name}
+          </Button>
+        ))}
+      </div>
+      <ErrorNotice error={add.error} />
+    </div>
   );
 }
 
@@ -282,6 +328,20 @@ export function MenuPage({ params }: { params: Promise<{ slug: string }> }) {
       <DetailsForm menu={menu} busy={change.isPending} onSave={(body) => change.mutate({ method: "PUT", path, body })} />
       <DishesForm key={menu.items.map((item) => item.id).join()} menu={menu} busy={change.isPending} onSave={(dishIds) => change.mutate({ method: "PUT", path: `${path}/dishes`, body: { dishIds } })} />
     </div>
+  );
+}
+
+function MealsField({ meals, onChange }: { meals: Meal[]; onChange: (meals: Meal[]) => void }) {
+  return (
+    <fieldset className="sm:col-span-2">
+      <legend className="font-medium">Served for</legend>
+      <div className="flex flex-wrap gap-x-8">
+        {SLOTS.map((meal) => (
+          <Checkbox key={meal} label={SLOT_NAMES[meal]} checked={meals.includes(meal)} onChange={(e) => onChange(SLOTS.filter((m) => (m === meal ? e.target.checked : meals.includes(m))))} />
+        ))}
+      </div>
+      <p className="text-muted">Customers can book this menu only for these meals. Tick at least one. The times are in Settings.</p>
+    </fieldset>
   );
 }
 
@@ -332,17 +392,9 @@ function DetailsForm({ menu, busy, onSave }: { menu: AdminMenu; busy: boolean; o
       <TextField label="Most guests" hint="Empty: the general number in Settings" inputMode="numeric" pattern="[0-9]*" value={draft.maxGuests} onChange={(e) => setDraft({ ...draft, maxGuests: e.target.value })} />
       <TextField label="Position in the list" hint="Lowest first" inputMode="numeric" pattern="[0-9]+" required value={draft.sortOrder} onChange={(e) => setDraft({ ...draft, sortOrder: e.target.value })} />
       {meals && (
-        <fieldset className="sm:col-span-2">
-          <legend className="font-medium">Served for</legend>
-          <div className="flex flex-wrap gap-x-8">
-            {SLOTS.map((meal) => (
-              <Checkbox key={meal} label={SLOT_NAMES[meal]} checked={meals.includes(meal)} onChange={(e) => setDraft({ ...draft, meals: SLOTS.filter((m) => (m === meal ? e.target.checked : meals.includes(m))) })} />
-            ))}
-          </div>
-          <p className="text-muted">Customers can book this menu only for these meals. Tick at least one. The times are in Settings.</p>
-        </fieldset>
+        <MealsField meals={meals} onChange={(next) => setDraft({ ...draft, meals: next })} />
       )}
-      <Checkbox label="Show on the home page" checked={draft.isFeatured} onChange={(e) => setDraft({ ...draft, isFeatured: e.target.checked })} />
+      <Checkbox label="Put it first on the home page" checked={draft.isFeatured} onChange={(e) => setDraft({ ...draft, isFeatured: e.target.checked })} />
       <div className="space-y-4 sm:col-span-2">
         <PhotoField label="Photograph" folder="menus" value={draft.imageUrl} onChange={(imageUrl) => setDraft((now) => ({ ...now, imageUrl }))} />
         <p className="text-muted">Without one, the website draws this menu on a banana leaf.</p>

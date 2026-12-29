@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import type { AuthUser } from '../auth/access.js';
-import { newReference, retired, slugOf } from '../common/reference.js';
+import { newReference, retired, freeSlug } from '../common/reference.js';
 import { money } from '../common/response.js';
 import type { Prisma, ProductStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -73,7 +73,7 @@ export class AdminProductsService {
       const before = id ? await tx.productCategory.findUniqueOrThrow({ where: { id } }) : undefined;
       const row = id
         ? await tx.productCategory.update({ where: { id }, data: dto })
-        : await tx.productCategory.create({ data: { ...dto, slug: slugOf(dto.name) } });
+        : await tx.productCategory.create({ data: { ...dto, slug: await freeSlug(dto.name, 'category', (slug) => tx.productCategory.findUnique({ where: { slug }, select: { name: true } })) } });
       await this.audit.record(tx, actor, { action: id ? 'category.changed' : 'category.added', entityType: 'category', entityId: row.id, before, after: row });
       if (photo !== undefined) await this.savePhoto(tx, actor, snackPhotoKey(row.slug), photo);
     });
@@ -109,7 +109,7 @@ export class AdminProductsService {
 
   async create(actor: AuthUser, { packaging, ...dto }: SaveProductDto): Promise<AdminProductResponse> {
     const id = await this.prisma.$transaction(async (tx) => {
-      const row = await tx.product.create({ data: { ...dto, packagingOptions: packaging, slug: slugOf(dto.name) } });
+      const row = await tx.product.create({ data: { ...dto, packagingOptions: packaging, slug: await freeSlug(dto.name, 'product', (slug) => tx.product.findUnique({ where: { slug }, select: { name: true } })) } });
       await this.audit.record(tx, actor, { action: 'product.added', entityType: 'product', entityId: row.id, after: row });
       return row.id;
     });
@@ -126,7 +126,7 @@ export class AdminProductsService {
           ingredients: ingredients ?? null,
           packagingOptions: packaging,
           // Once published, links to the address may exist, so it stays.
-          ...(before.status === 'DRAFT' && { slug: slugOf(dto.name) }),
+          ...(before.status === 'DRAFT' && { slug: await freeSlug(dto.name, 'product', (slug) => tx.product.findFirst({ where: { slug, id: { not: id } }, select: { name: true } })) }),
         },
       });
     });

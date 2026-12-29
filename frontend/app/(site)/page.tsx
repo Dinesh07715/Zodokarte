@@ -41,9 +41,9 @@ export default async function HomePage() {
     getProducts({ featured: true }),
     getProducts(),
   ]);
-  // Until the owner has marked some, the first ones on sale.
-  const menus = featured.length > 0 ? featured : allMenus.slice(0, 3);
-  const menu = menus.at(-1);
+  // Every menu on sale, those the owner has marked first.
+  const menus = [...featured, ...allMenus.filter(({ slug }) => !featured.some((marked) => marked.slug === slug))];
+  const menu = featured.at(-1) ?? menus[0];
   return (
     <>
       <Offers offers={settings.offers} />

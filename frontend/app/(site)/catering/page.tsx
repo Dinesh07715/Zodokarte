@@ -3,6 +3,7 @@ import { BreadcrumbData, JsonLd } from "@/components/json-ld";
 import { PageHeader, Section } from "@/components/section";
 import { getDeliverySlots, getMenus } from "@/features/catering/api";
 import { mealTimes, SLOT_NAMES, SLOTS } from "@/features/booking/api";
+import { isTiffinOnly } from "@/features/catering/meals";
 import { MenuGrid } from "@/features/catering/menu-card";
 import { ContactButtons } from "@/features/contact/contact-buttons";
 import { Reviews } from "@/features/home/reviews";
@@ -20,6 +21,8 @@ export const metadata = pageMetadata(
 export default async function CateringPage() {
   const [menus, settings, deliverySlots] = await Promise.all([getMenus(), getSettings(), getDeliverySlots()]);
   const meals = SLOTS.filter((meal) => deliverySlots[meal].length > 0 && (menus.length === 0 || menus.some((menu) => menu.meals.includes(meal))));
+  const tiffin = menus.filter((menu) => isTiffinOnly(menu.meals));
+  const others = menus.filter((menu) => !tiffin.includes(menu));
   return (
     <>
       <BreadcrumbData trail={[["Catering", "/catering"]]} />
@@ -43,7 +46,14 @@ export default async function CateringPage() {
             </dl>
           </section>
         )}
-        {menus.length > 0 ? <MenuGrid menus={menus} heading="h2" /> : <p className="text-lg">No menus are available right now. Please contact us to plan your event.</p>}
+        {tiffin.length > 0 && (
+          <section className="mb-12">
+            <h2 className="mb-5 text-2xl text-green">{tiffin.every((menu) => menu.meals.includes("BREAKFAST")) ? "Breakfast menus" : "Breakfast and evening tiffin menus"}</h2>
+            <MenuGrid menus={tiffin} />
+          </section>
+        )}
+        {tiffin.length > 0 && others.length > 0 && <h2 className="mb-5 text-2xl text-green">Lunch and dinner menus</h2>}
+        {menus.length > 0 ? <MenuGrid menus={others} heading={tiffin.length > 0 ? "h3" : "h2"} /> : <p className="text-lg">No menus are available right now. Please contact us to plan your event.</p>}
       </div>
       <Section
         title="Want other dishes?"

@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { UnprocessableEntityException } from '@nestjs/common';
+import { ConflictException, UnprocessableEntityException } from '@nestjs/common';
 
 /** No 0/O or 1/I, because people read these out. */
 const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -22,4 +22,20 @@ export function slugOf(name: string): string {
   const slug = slugify(name);
   if (!slug) throw new UnprocessableEntityException({ code: 'NAME_UNUSABLE', message: 'Use at least one English letter or number in the name. It becomes the web address.' });
   return slug;
+}
+
+/**
+ * The web address of something new. An address stays when its owner is renamed, so another one may still have it: then this one
+ * gets a number. A second one of the same name would be a mistake, and is refused in words that say where the first one is.
+ */
+export async function freeSlug(name: string, what: string, holderOf: (slug: string) => Promise<{ name: string } | null>): Promise<string> {
+  const slug = slugOf(name);
+  for (let n = 1; ; n++) {
+    const free = n === 1 ? slug : `${slug}-${n}`;
+    const holder = await holderOf(free);
+    if (!holder) return free;
+    if (holder.name.trim().toLowerCase() === name.trim().toLowerCase()) {
+      throw new ConflictException({ code: 'NAME_TAKEN', message: `You already have a ${what} called “${holder.name}”. It may be hidden. Find it in your list and change it, or choose another name.` });
+    }
+  }
 }

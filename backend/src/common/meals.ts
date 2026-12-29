@@ -15,7 +15,7 @@ export const mealOf = ({ slot, policySnapshot }: { slot: MealSlot; policySnapsho
   MEALS.find((meal) => meal === (policySnapshot as { meal?: string } | null)?.meal) ?? slot;
 
 /** In a sentence. */
-export const MEAL_WORDS: Record<Meal, string> = { BREAKFAST: 'breakfast (tiffin)', LUNCH: 'lunch', EVENING: 'evening tiffin', DINNER: 'dinner' };
+export const MEAL_WORDS: Record<Meal, string> = { BREAKFAST: 'breakfast', LUNCH: 'lunch', EVENING: 'evening tiffin', DINNER: 'dinner' };
 
 /** The meals a menu can be booked for. One the owner has not decided on suits all of them. */
 export const mealsOf = (chosen: Record<string, Meal[]>, menuId: string): Meal[] => chosen[menuId] ?? [...MEALS];
