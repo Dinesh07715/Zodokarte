@@ -37,7 +37,7 @@ const GROUPS: { title: string; settings: Setting[] }[] = [
     title: "Booking rules",
     settings: [
       { key: "catering.minGuests", label: "Fewest guests", help: "For any menu.", kind: "number" },
-      { key: "catering.maxGuests", label: "Most guests", help: "For one booking.", kind: "number" },
+      { key: "catering.maxGuests", label: "Most guests", help: "For one booking. “Guests per meal” above must be at least as high, or large bookings are refused.", kind: "number" },
       { key: "catering.advanceNoticeHours", label: "Notice in hours, lunch and dinner", help: "Counted to the start of the delivery time.", kind: "number" },
       { key: "catering.breakfastNoticeHours", label: "Notice in hours, breakfast", help: "Counted to the start of the delivery time.", kind: "number" },
       { key: "catering.bookingHorizonDays", label: "Days the calendar is open ahead", help: "Later dates cannot be booked yet.", kind: "number" },

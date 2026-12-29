@@ -59,7 +59,7 @@ describe('asking for a callback', () => {
 describe('handling callbacks', () => {
   it('lets staff work through them with notes', async () => {
     await ask().expect(201);
-    const staff = await t.signInStaff('STAFF');
+    const staff = await t.signInStaff('ADMIN');
     const { callbacks } = (await staff.get(`${V1}/admin/callbacks?status=NEW&search=00041`).expect(200)).body as { callbacks: AdminCallbackSummary[] };
     expect(callbacks).toMatchObject([{ name: 'Test Customer', message: 'Wedding', status: 'NEW' }]);
     const path = `${V1}/admin/callbacks/${callbacks[0]!.id}`;
@@ -68,7 +68,7 @@ describe('handling callbacks', () => {
     await staff.patch(path).send({ status: 'CONTACTED' }).expect(200);
     expect(code(await staff.patch(path).send({ status: 'NEW' }).expect(409))).toBe('STATUS_NOT_ALLOWED');
     const done = await staff.patch(path).send({ status: 'COMPLETED' }).expect(200);
-    expect(done.body).toMatchObject({ status: 'COMPLETED', nextStatuses: ['CONTACTED'], notes: [{ body: 'No answer, try at 6', author: 'staff@example.com' }] });
+    expect(done.body).toMatchObject({ status: 'COMPLETED', nextStatuses: ['CONTACTED'], notes: [{ body: 'No answer, try at 6', author: 'admin@example.com' }] });
     expect(JSON.stringify(done.body)).not.toMatch(/ipAddress/);
     expect(await t.prisma.auditLog.count({ where: { action: 'callback.status_changed' } })).toBe(2);
     await staff.get(`${V1}/admin/callbacks/${randomUUID()}`).expect(404);

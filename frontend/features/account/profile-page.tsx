@@ -24,7 +24,8 @@ import { request } from "@/lib/browser-api";
 import { contactFields, optionalEmail, optionalText, pincodeText } from "@/lib/fields";
 import { dateTime, phoneNumber, rupees } from "@/lib/format";
 import { detailsPath } from "@/lib/navigation";
-import { addressFields, addressName, localPhone, payments, profile, useAddressChange, useAddresses, type Address } from "./api";
+import { addressFields, addressName, localPhone, payments, profile, useAddressChange, useAddresses, type Address, type Profile } from "./api";
+import { PROFILE_KEY, ProfilePhoto, useProfile } from "./profile-photo";
 
 export const ProfilePage = () => (
   <CustomerOnly
@@ -54,15 +55,17 @@ export const ProfilePage = () => (
   </CustomerOnly>
 );
 
-const PROFILE_KEY = ["profile"];
 function Profile() {
-  const query = useQuery({ queryKey: PROFILE_KEY, queryFn: () => request(profile, "GET", "/account/profile") });
+  const query = useProfile();
   const needsPhone = useNeedsPhone(query.data);
   return (
     <section>
       <h2 className="mb-5 text-2xl text-green">Your details</h2>
       {query.data ? (
-        <ProfileForm saved={query.data} />
+        <>
+          <ProfilePhoto saved={query.data} />
+          <ProfileForm saved={query.data} />
+        </>
       ) : (
         <LoadState query={query} label="your details">
           <FieldsSkeleton count={2} />
@@ -80,7 +83,7 @@ function Profile() {
 
 const profileSchema = z.object({ name: contactFields.name, email: optionalEmail });
 
-function ProfileForm({ saved }: { saved: z.output<typeof profile> }) {
+function ProfileForm({ saved }: { saved: Profile }) {
   const queryClient = useQueryClient();
   const methods = useSignInMethods();
   const problem = googleProblem(useSearchParams().get("google"));

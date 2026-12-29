@@ -8,6 +8,7 @@ import { CategoryCards } from "@/features/catering/category-cards";
 import { LeafMeal } from "@/features/catering/leaf-meal";
 import { MenuGrid } from "@/features/catering/menu-card";
 import { TodaysMenu } from "@/features/catering/todays-menu";
+import { Offers } from "@/features/home/offers";
 import { Reviews } from "@/features/home/reviews";
 import { ContactButtons } from "@/features/contact/contact-buttons";
 import { getSettings, type Settings } from "@/features/settings/api";
@@ -32,15 +33,19 @@ export const metadata = {
 };
 
 export default async function HomePage() {
-  const [settings, menus, zones, products, allProducts] = await Promise.all([
+  const [settings, featured, allMenus, zones, products, allProducts] = await Promise.all([
     getSettings(),
     getMenus({ featured: true }),
+    getMenus(),
     getDeliveryZones(),
     getProducts({ featured: true }),
     getProducts(),
   ]);
+  // Until the owner has marked some, the first ones on sale.
+  const menus = featured.length > 0 ? featured : allMenus.slice(0, 3);
   return (
     <>
+      <Offers offers={settings.offers} />
       <JsonLd data={businessData(settings)} />
       <JsonLd data={websiteData(settings)} />
       <Hero settings={settings} menu={menus.at(-1)} />
@@ -49,8 +54,6 @@ export default async function HomePage() {
       <Section title="Shop by categories" intro="Choose your event to see the menus that suit it, or make your own menu." tone="sand">
         <CategoryCards />
       </Section>
-      <SnackCategories tone="sand" />
-
       {menus.length > 0 && (
         <Section
           title="Popular catering menus"
@@ -60,10 +63,11 @@ export default async function HomePage() {
           <MenuGrid menus={menus} />
         </Section>
       )}
+      <SnackCategories tone="sand" />
 
-      <Section title="Today's kitchen menu" intro="The dal, curry and sambar change every day." tone="sand" link={{ href: "/today-menu", label: "Today's menu page" }}>
+      {settings.showTodaysMenu && <Section title="Today's kitchen menu" intro="The dal, curry and sambar change every day." tone="sand" link={{ href: "/today-menu", label: "Today's menu page" }}>
         <TodaysMenu />
-      </Section>
+      </Section>}
 
       <HowItWorks settings={settings} />
 
@@ -81,7 +85,7 @@ export default async function HomePage() {
 
       <PopularDishes />
       <WhyZodokarte settings={settings} />
-      <Section title="Already ordered?" intro="See how far your snack order or catering booking has come." tone="sand" link={{ href: "/track", label: "Track your order" }} />
+      <Section title="Already ordered?" intro="Sign in, and see how far your orders and bookings have come. No order number needed." tone="sand" link={{ href: "/track", label: "Track your order" }} />
       <TalkToUs settings={settings} />
     </>
   );

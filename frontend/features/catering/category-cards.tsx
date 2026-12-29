@@ -27,7 +27,7 @@ export async function CategoryCards({ except }: { except?: string }) {
               key={slug}
               icon={event?.icon ?? UtensilsCrossed}
               name={name}
-              text={event?.text}
+              text={event?.text || undefined}
               menus={menus}
               href={`/categories/${slug}`}
               link={<>See menus<span className="sr-only"> for {name.toLowerCase()}</span></>}
@@ -45,7 +45,7 @@ export async function CategoryCards({ except }: { except?: string }) {
           picture={ownPhoto ? <Photo src={ownPhoto} alt="" /> : <LeafMeal dishes={variety} label="Drawing of many dishes on a banana leaf" className="size-full" />}
         />
       </ul>
-      {categories.some(({ slug, event }) => event && !categoryPhotos[slug]) && (
+      {categories.some(({ slug, event }) => event?.photo && !categoryPhotos[slug]) && (
         <p className="mt-6 text-muted">
           Some photos are examples, not our own events. <TextLink href="/photo-credits">Photo credits</TextLink>
         </p>
@@ -56,7 +56,7 @@ export async function CategoryCards({ except }: { except?: string }) {
 
 const photoOf = (src?: string) => (src ? { src, alt: "" } : null);
 
-function Photo(photo: ReturnType<typeof eventPhoto>) {
+function Photo(photo: NonNullable<ReturnType<typeof eventPhoto>>) {
   return <Image {...photo} alt={photo.alt} fill sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw" className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none" />;
 }
 

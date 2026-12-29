@@ -224,7 +224,7 @@ describe('with Google, simulated', () => {
 
       // Another charge from now on does not touch it, and staff can confirm it.
       await t.prisma.businessSetting.update({ where: { key: 'catering.delivery' }, data: { value: { minCharge: '900', maxCharge: '900', perKmCharge: '0' } } });
-      const staff = await t.signInStaff('STAFF');
+      const staff = await t.signInStaff('ADMIN');
       const confirmed = await staff.patch(`${V1}/admin/bookings/${booking.bookingNumber}/status`).send({ status: 'CONFIRMED' }).expect(200);
       expect(confirmed.body).toMatchObject({ totalAmount: '12100.00', price: { delivery: { charge: '100.00' } } });
     });

@@ -3,7 +3,11 @@ import { z } from "zod";
 import { booking, bookingSummary, SLOTS, STATUSES } from "@/features/booking/api";
 import { order, ORDER_STATUSES, orderSummary } from "@/features/orders/api";
 import { PACKAGINGS } from "@/features/snacks/schemas";
+import { useSession } from "@/features/auth/api";
 import { request } from "@/lib/browser-api";
+
+/** The role Staff may look at everything it sees and change nothing. The API refuses it as well. */
+export const useMayChange = () => useSession().data?.user?.role !== "STAFF";
 
 export const settings = z.object({ values: z.record(z.string(), z.unknown()), isBookingOpen: z.boolean(), missingForBooking: z.array(z.string()), isOrderingOpen: z.boolean(), missingForOrdering: z.array(z.string()) });
 

@@ -54,7 +54,7 @@ export function MenuChoice({ menus, guests, chosen, onChoose, canMakeOwn }: Menu
                 </div>
               </div>
               {menu.image && (
-                <div className="relative hidden aspect-[4/3] w-32 shrink-0 self-start overflow-hidden rounded-md bg-sand sm:block">
+                <div className="relative aspect-[4/3] w-20 shrink-0 self-start overflow-hidden rounded-md bg-sand sm:w-32">
                   <Image src={menu.image.url} alt={menu.image.alt} fill sizes="128px" className="object-cover" />
                 </div>
               )}
@@ -82,7 +82,7 @@ export function ChosenMenu({ menu, guests, change }: { menu: BookableMenu; guest
         <div className="mt-3">{change}</div>
       </div>
       {menu.image && (
-        <div className="relative hidden aspect-[4/3] w-32 shrink-0 self-start overflow-hidden rounded-md bg-sand sm:block">
+        <div className="relative aspect-[4/3] w-20 shrink-0 self-start overflow-hidden rounded-md bg-sand sm:w-32">
           <Image src={menu.image.url} alt={menu.image.alt} fill sizes="128px" className="object-cover" />
         </div>
       )}

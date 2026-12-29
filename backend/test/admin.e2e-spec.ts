@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { demoPincodes, loadDemoData } from '../prisma/demo-data.js';
 import { addDays, businessDay } from '../src/common/business-time.js';
 import { startApp, STAFF_PASSWORD, type Agent } from './helpers.js';
@@ -46,7 +46,7 @@ async function order(): Promise<string> {
   const body = { idempotencyKey: randomUUID(), contact: { name: 'Asha', phone: '9000000051' }, address: { addressLine: '1 Test Street', city: 'Hyderabad', pincode: demoPincodes.local }, expectedTotal: total, acceptedPolicy: true };
   return ((await customer.post(`${V1}/orders`).send(body).expect(201)).body as { orderNumber: string }).orderNumber;
 }
-const pay = (reference: string, amount: string) => staff.post(`${V1}/admin/payments`).send({ id: randomUUID(), reference, amount, method: 'cash' }).expect(200);
+const pay = (reference: string, amount: string) => owner.post(`${V1}/admin/payments`).send({ id: randomUUID(), reference, amount, method: 'cash' }).expect(200);
 
 describe('menus and dishes', () => {
   const menu = { name: 'Test menu', categoryId: null, pricePerPerson: '199.50', minGuests: 20, maxGuests: null, isFeatured: false, sortOrder: 90, imageUrl: PHOTO, imageAlt: 'A plate' };
@@ -122,19 +122,19 @@ describe('the daily menu', () => {
     const [a, b] = (await staff.get(`${V1}/admin/dishes`).expect(200)).body as { id: string; name: string }[];
     const day = addDays(today, 3);
     const items = [{ dishId: a!.id, isAvailable: true }, { dishId: b!.id, isAvailable: true }];
-    await staff.put(`${V1}/admin/daily-menus/${day}`).send({ isPublished: false, note: 'test', items }).expect(200);
+    await owner.put(`${V1}/admin/daily-menus/${day}`).send({ isPublished: false, note: 'test', items }).expect(200);
     const list = (await staff.get(`${V1}/admin/daily-menus?from=${day}&days=1`).expect(200)).body as { today: string; menus: unknown[] };
     expect(list).toMatchObject({ today, menus: [{ date: day, isPublished: false, items: [{ name: a!.name }, { name: b!.name }] }] });
 
     const before = (await staff.get(`${V1}/admin/daily-menus?from=${today}&days=1`)).body as { menus: { note?: string; isPublished: boolean; items: { dishId: string; isAvailable: boolean }[] }[] };
-    const save = (body: object) => staff.put(`${V1}/admin/daily-menus/${today}`).send(body);
+    const save = (body: object) => owner.put(`${V1}/admin/daily-menus/${today}`).send(body);
     await save({ isPublished: true, note: 'test', items: [items[0], { ...items[1], isAvailable: false }] }).expect(200);
     expect((await t.agent().get(`${V1}/catering/daily-menu/today`).expect(200)).body).toMatchObject({ isPublished: true, dishes: expect.arrayContaining([expect.objectContaining({ name: b!.name, isAvailable: false })]) as unknown });
 
     expect(code(await save({ isPublished: true, items: [] }).expect(422))).toBe('MENU_EMPTY');
     expect(code(await save({ isPublished: true, items: [{ dishId: randomUUID(), isAvailable: true }] }).expect(422))).toBe('DISH_HIDDEN');
-    expect(code(await staff.put(`${V1}/admin/daily-menus/${addDays(today, -1)}`).send({ isPublished: false, items }).expect(422))).toBe('DAY_PAST');
-    await staff.delete(`${V1}/admin/daily-menus/${day}`).expect(204);
+    expect(code(await owner.put(`${V1}/admin/daily-menus/${addDays(today, -1)}`).send({ isPublished: false, items }).expect(422))).toBe('DAY_PAST');
+    await owner.delete(`${V1}/admin/daily-menus/${day}`).expect(204);
     const [earlier] = before.menus;
     if (earlier) await save({ isPublished: earlier.isPublished, note: earlier.note, items: earlier.items.map(({ dishId, isAvailable }) => ({ dishId, isAvailable })) }).expect(200);
   });
@@ -233,10 +233,10 @@ describe('orders', () => {
   it('have their delivery details corrected until they leave', async () => {
     const number = await order();
     const details = { name: 'Asha R', phone: '9000000052', addressLine: '2 Other Street', landmark: 'Near the temple', instructions: 'Ring twice' };
-    const save = () => staff.put(`${V1}/admin/orders/${number}/delivery`).send(details);
+    const save = () => owner.put(`${V1}/admin/orders/${number}/delivery`).send(details);
     expect((await save().expect(200)).body).toMatchObject({ canEditDelivery: true, contact: { name: 'Asha R', phone: '+919000000052' }, address: { addressLine: '2 Other Street', pincode: demoPincodes.local }, instructions: 'Ring twice' });
-    await staff.put(`${V1}/admin/orders/${number}/delivery`).send({ ...details, pincode: '530001' }).expect(400);
-    await staff.patch(`${V1}/admin/orders/${number}/status`).send({ status: 'CANCELLED', note: 'Test' }).expect(200);
+    await owner.put(`${V1}/admin/orders/${number}/delivery`).send({ ...details, pincode: '530001' }).expect(400);
+    await owner.patch(`${V1}/admin/orders/${number}/status`).send({ status: 'CANCELLED', note: 'Test' }).expect(200);
     expect(code(await save().expect(409))).toBe('ORDER_LEFT');
   });
 });
@@ -248,8 +248,8 @@ describe('dashboard and reports', () => {
     const booking = await book();
     const cancelled = await book();
     const snacks = await order();
-    await staff.patch(`${V1}/admin/bookings/${booking}/status`).send({ status: 'CONFIRMED' }).expect(200);
-    await staff.patch(`${V1}/admin/bookings/${cancelled}/status`).send({ status: 'CANCELLED', note: 'Test' }).expect(200);
+    await owner.patch(`${V1}/admin/bookings/${booking}/status`).send({ status: 'CONFIRMED' }).expect(200);
+    await owner.patch(`${V1}/admin/bookings/${cancelled}/status`).send({ status: 'CANCELLED', note: 'Test' }).expect(200);
     await pay(booking, '3000');
     const { totalAmount } = await t.prisma.snackOrder.findUniqueOrThrow({ where: { orderNumber: snacks } });
     await pay(snacks, totalAmount.toFixed(2));
@@ -306,6 +306,68 @@ describe('photographs', () => {
     await owner.post(`${V1}/admin/uploads`).send({ folder: '../x' }).expect(400);
     await staff.post(`${V1}/admin/uploads`).send({ folder: 'menus' }).expect(403);
     expect((await owner.get(`${V1}/admin/uploads`).expect(200)).body).toEqual({ isConnected: true });
+  });
+});
+
+describe('staff', () => {
+  it('see bookings and orders, and can change nothing', async () => {
+    const [booking, snacks] = [await book(), await order()];
+    await staff.get(`${V1}/admin/bookings/${booking}`).expect(200);
+    await staff.get(`${V1}/admin/orders/${snacks}`).expect(200);
+    expect(code(await staff.patch(`${V1}/admin/bookings/${booking}/status`).send({ status: 'CONFIRMED' }).expect(403))).toBe('VIEW_ONLY');
+    expect(code(await staff.post(`${V1}/admin/bookings/${booking}/notes`).send({ body: 'x' }).expect(403))).toBe('VIEW_ONLY');
+    expect(code(await staff.patch(`${V1}/admin/orders/${snacks}/status`).send({ status: 'ACCEPTED' }).expect(403))).toBe('VIEW_ONLY');
+    expect((await owner.get(`${V1}/admin/bookings/${booking}`)).body).toMatchObject({ status: 'PENDING', notes: [] });
+  });
+});
+
+describe('offers, events and the switch for today’s menu', () => {
+  const patch = (values: object) => owner.patch(`${V1}/admin/settings`).send({ values });
+  const shown = async () => (await t.agent().get(`${V1}/settings/public`).expect(200)).body as Record<string, unknown>;
+  const offer = { id: randomUUID(), title: 'Pongal offer', text: '10% off', imageUrl: PHOTO, link: '/snacks', isActive: true };
+  const event = { slug: 'retirement-party', name: 'Retirement party', text: '', menus: ['festive-veg-spread'], minGuests: 50, isActive: true };
+  afterEach(() => t.prisma.businessSetting.deleteMany({ where: { key: { in: ['website.offers', 'catering.events', 'website.showTodaysMenu'] } } }));
+
+  it('reach visitors once the owner has saved them', async () => {
+    expect(await shown()).toMatchObject({ 'website.offers': [], 'catering.events': [], 'website.showTodaysMenu': true });
+    await patch({ 'website.offers': [offer], 'catering.events': [event], 'website.showTodaysMenu': false }).expect(200);
+    expect(await shown()).toMatchObject({ 'website.offers': [offer], 'catering.events': [event], 'website.showTodaysMenu': false });
+  });
+
+  it('are refused when they make no sense', async () => {
+    await patch({ 'website.offers': [{ ...offer, title: ' ' }] }).expect(400);
+    await patch({ 'website.offers': [{ ...offer, link: 'https://example.com' }] }).expect(400);
+    await patch({ 'website.offers': [{ ...offer, imageUrl: 'https://example.com/a.jpg' }] }).expect(400);
+    await patch({ 'website.offers': [offer, offer] }).expect(400);
+    await patch({ 'catering.events': [event, event] }).expect(400);
+    await patch({ 'catering.events': [{ ...event, slug: '../x' }] }).expect(400);
+    await patch({ 'catering.events': [{ ...event, minGuests: 0 }] }).expect(400);
+  });
+});
+
+describe('the photo of a customer', () => {
+  type Signed = { url: string; fields: Record<string, string> };
+  const address = (signed: Signed, version = 1) => `https://res.cloudinary.com/our-cloud/image/upload/v${version}/${signed.fields.public_id}.jpg`;
+  const photo = `${V1}/account/photo`;
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is theirs alone: signed for one place, saved, shown and removed', async () => {
+    const signed = (await customer.post(`${photo}/upload`).expect(200)).body as Signed;
+    expect(JSON.stringify(signed)).not.toContain('cloud-secret');
+    expect(signed.fields.public_id).toMatch(/^zodokarte\/customers\/[0-9a-f]{32}$/);
+    expect((await customer.put(photo).send({ url: address(signed) }).expect(200)).body).toMatchObject({ photoUrl: address(signed), canAddPhoto: true });
+    expect((await customer.get(`${V1}/account/profile`)).body).toMatchObject({ photoUrl: address(signed) });
+
+    const other = await t.signInCustomer('90000 00061');
+    expect((await other.get(`${V1}/account/profile`)).body).toMatchObject({ photoUrl: null });
+    for (const url of [address(signed), PHOTO, `${address(signed)}?x=1`, 'javascript:alert(1)']) expect(code(await other.put(photo).send({ url }).expect(400))).toBe('NOT_YOUR_PHOTO');
+
+    const sent = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}')));
+    vi.stubGlobal('fetch', sent);
+    expect((await customer.delete(photo).expect(200)).body).toMatchObject({ photoUrl: null });
+    expect(sent.mock.calls[0]?.[0]).toBe('https://api.cloudinary.com/v1_1/our-cloud/image/destroy');
+    expect((sent.mock.calls[0]?.[1]?.body as URLSearchParams).toString()).toContain(encodeURIComponent(signed.fields.public_id!));
+    await staff.post(`${photo}/upload`).expect(403);
   });
 });
 

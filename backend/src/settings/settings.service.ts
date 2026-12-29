@@ -5,7 +5,8 @@ import { SETTINGS, type SettingKey, type SettingValue } from './settings.registr
 
 export type AllSettings = { [K in SettingKey]: SettingValue<K> };
 
-const publicKeys = (Object.keys(SETTINGS) as SettingKey[]).filter((key) => SETTINGS[key].isPublic);
+const allKeys = Object.keys(SETTINGS) as SettingKey[];
+const publicKeys = allKeys.filter((key) => SETTINGS[key].isPublic);
 
 @Injectable()
 export class SettingsService {
@@ -20,10 +21,10 @@ export class SettingsService {
 
   /** Every setting in one query, for code that needs several. Inside a transaction pass it, so that it does not wait for a second connection. */
   async getAll(db: Prisma.TransactionClient = this.prisma): Promise<AllSettings> {
-    const rows = await db.businessSetting.findMany();
+    // The table also keeps what is not a setting: see customer-photos.service.ts.
+    const rows = await db.businessSetting.findMany({ where: { key: { in: allKeys } } });
     const stored = new Map(rows.map((row) => [row.key, row.value]));
-    const keys = Object.keys(SETTINGS) as SettingKey[];
-    return Object.fromEntries(keys.map((key) => [key, this.resolve(key, stored.get(key))])) as AllSettings;
+    return Object.fromEntries(allKeys.map((key) => [key, this.resolve(key, stored.get(key))])) as AllSettings;
   }
 
   async getPublic(): Promise<Record<string, unknown>> {

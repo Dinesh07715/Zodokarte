@@ -7,6 +7,7 @@ import { ButtonLink } from "@/components/button-link";
 import { Button, TextArea, TextField } from "@/components/form";
 import { LoadState } from "@/components/loading";
 import { CustomiseSkeleton } from "@/components/site-skeletons";
+import { DishPhoto } from "@/features/catering/dish-photo";
 import { request } from "@/lib/browser-api";
 import { bookingWindow } from "./api";
 import { NO_OWN, NO_WISHES, OWN_MENU, saveMenuWishes, useMenuWishes, type OwnDishes } from "./menu-wishes";
@@ -15,7 +16,7 @@ const MAX_OTHERS = 20;
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /** Every dish chosen one by one. It is booked like a menu, but staff set its price. */
-export function OwnMenuForm({ courses }: { courses: { name: string; dishes: string[] }[] }) {
+export function OwnMenuForm({ courses, photos }: { courses: { name: string; dishes: string[] }[]; /** By dish. */ photos: Record<string, string> }) {
   const router = useRouter();
   const query = useQuery({ queryKey: ["booking-window"], queryFn: () => request(bookingWindow, "GET", "/bookings/window") });
   const wishes = useMenuWishes(OWN_MENU);
@@ -78,6 +79,7 @@ export function OwnMenuForm({ courses }: { courses: { name: string; dishes: stri
               {course.dishes.map((name) => (
                 <label key={name} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-md border border-muted bg-white px-4 py-2 font-medium has-checked:border-green has-checked:bg-green has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-spice">
                   <input type="checkbox" checked={isChosen(name)} onChange={(e) => choose(name, e.target.checked)} className="size-5 accent-terracotta outline-none" />
+                  <DishPhoto src={photos[name]} />
                   {name}
                 </label>
               ))}

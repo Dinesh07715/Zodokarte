@@ -1,4 +1,4 @@
-export const NAV_LINKS = [
+const NAV_LINKS = [
   { href: "/", label: "Home" },
   { href: "/catering", label: "Catering" },
   { href: "/snacks", label: "Snacks" },
@@ -7,6 +7,12 @@ export const NAV_LINKS = [
   { href: "/about", label: "About Us" },
   { href: "/contact", label: "Contact" },
 ];
+
+export type NavLinks = typeof NAV_LINKS;
+/** Without the page the owner has switched off. */
+export const navLinks = ({ showTodaysMenu }: { showTodaysMenu: boolean }): NavLinks => NAV_LINKS.filter(({ href }) => showTodaysMenu || href !== "/today-menu");
+
+export const bookPath = (menu: string, event?: string | null) => `/catering/book?${new URLSearchParams({ menu, ...(event && { event }) })}`;
 
 export const ACCOUNT_LINKS = [
   { href: "/my-bookings", label: "My Bookings" },
@@ -22,14 +28,6 @@ export const POLICY_LINKS = [
 
 /** Bookings are nine digits from 1, snack orders nine digits from 2; see `newNumber` in the API. Older ones are ZB-… and ZS-…. */
 export const isBookingNumber = (reference: string) => /^(1|ZB)/.test(reference);
-
-/** Accepts spaces, small letters and a missing hyphen. */
-export function readReference(text: string): string | null {
-  const typed = text.replace(/[\s-]/g, "").toUpperCase();
-  if (/^[12]\d{8}$/.test(typed)) return typed;
-  const older = /^(Z[BS])([2-9A-HJ-NP-Z]{8})$/.exec(typed);
-  return older && `${older[1]}-${older[2]}`;
-}
 
 export const detailsPath = (reference: string) => `${isBookingNumber(reference) ? "/my-bookings" : "/my-orders"}/${reference}`;
 export const adminPath = (reference: string) => `/admin/${isBookingNumber(reference) ? "bookings" : "orders"}/${reference}`;

@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/form";
 import { hasFailed, LoadState } from "@/components/loading";
 import { PageHeader, TextLink } from "@/components/section";
+import { AccountPhoto } from "@/features/account/profile-photo";
 import { ACCOUNT_LINKS } from "@/lib/navigation";
 import { useSession } from "./api";
 import { SignOutButton } from "./login-page";
@@ -44,7 +45,8 @@ export function CustomerOnly({ path, loading, frame, children }: CustomerOnlyPro
 }
 
 export const AccountNav = ({ current }: { current: string }) => (
-  <nav aria-label="Account">
+  <nav aria-label="Account" className="flex items-center gap-5">
+    <AccountPhoto />
     <ul className="flex flex-wrap gap-x-6">
       {ACCOUNT_LINKS.map(({ href, label }) => (
         <li key={href}>

@@ -56,7 +56,7 @@ beforeEach(async () => {
   razorpay.refunds.clear();
   Object.assign(razorpay, { calls: [], isDown: false, refuses: false, refundStatus: 'processed', otherKeys: false, captured: '' });
   customer = await t.signInCustomer('+919000000031');
-  staff = await t.signInStaff('STAFF');
+  staff = await t.signInStaff('ADMIN');
   admin = await t.signInStaff('ADMIN');
 });
 afterAll(async () => {
@@ -470,7 +470,7 @@ describe('staff', () => {
     const request = await start(orderNumber);
     await confirm(request, pay(request)).expect(200);
     const refund = (amount: string, as = admin, id = randomUUID()) => as.post(`${V1}/admin/payments/${request.id}/refunds`).send({ id, amount, reason: 'Pack was damaged' });
-    await refund('10', staff).expect(403);
+    await refund('10', await t.signInStaff('STAFF')).expect(403);
     const id = randomUUID();
     await Promise.all([refund('10.50', admin, id).expect(200), refund('10.50', admin, id).expect(200)]);
     expect(await paymentsOf(orderNumber)).toMatchObject([{ status: 'PARTIALLY_REFUNDED', refundedAmount: '10.50' }]);

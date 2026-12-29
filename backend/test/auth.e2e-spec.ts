@@ -172,7 +172,7 @@ describe('who may enter', () => {
     }
   });
 
-  it('lets staff handle bookings but not settings or prices', async () => {
+  it('lets staff see bookings but not settings or prices', async () => {
     const staff = await t.signInStaff('STAFF');
     await staff.get('/api/v1/admin/bookings').expect(200);
     await staff.get('/api/v1/admin/availability?from=2030-01-01&days=1').expect(200);

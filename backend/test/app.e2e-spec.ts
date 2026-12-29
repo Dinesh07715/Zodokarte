@@ -122,7 +122,7 @@ describe('public settings', () => {
 
   it('returns defaults, leaves unknown contact details null and omits private keys', async () => {
     const body = await get();
-    expect(body).toMatchObject({ 'catering.minGuests': 10, 'catering.advanceNoticeHours': 48, 'business.phone': null });
+    expect(body).toMatchObject({ 'catering.minGuests': 10, 'catering.maxGuests': 2000, 'catering.startingPrice': 199, 'catering.advanceNoticeHours': 48, 'business.phone': null });
     expect(body).not.toHaveProperty(['catering.maxGuestsPerSlot']);
     expect(body).not.toHaveProperty(['business.kitchenLocation']);
   });
@@ -134,7 +134,7 @@ describe('public settings', () => {
         { key: 'catering.maxGuests', value: 'lots' },
       ],
     });
-    expect(await get()).toMatchObject({ 'catering.minGuests': 20, 'catering.maxGuests': 200 });
+    expect(await get()).toMatchObject({ 'catering.minGuests': 20, 'catering.maxGuests': 2000 });
   });
 });
 

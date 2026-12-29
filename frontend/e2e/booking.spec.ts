@@ -39,7 +39,7 @@ test("a customer books a menu, and staff confirm it", async ({ page, browser, is
   await expect(page.getByRole("region", { name: "Grand Wedding Spread" }).getByText("₹290")).toBeVisible();
   await expect(page.getByText("Festive Veg Spread").filter({ visible: true })).toHaveCount(0);
   await page.getByLabel("Number of guests").fill("5");
-  await expect(page.getByText(/Enter a number from \d+ to 200\./)).toBeVisible();
+  await expect(page.getByText(/Enter a number from \d+ to 2000\./)).toBeVisible();
   await continueBooking(page);
   for (const problem of ["Choose a date.", "Choose a delivery slot.", "Enter the address for delivery.", "Enter a 6-digit PIN code.", "Enter your name.", "Enter a 10-digit Indian mobile number.", "Enter your email address."]) await expect(page.getByText(problem)).toBeVisible();
   await expectAccessible(page);
@@ -137,6 +137,31 @@ test("a customer books a menu, and staff confirm it", async ({ page, browser, is
   await staff.getByLabel("New note").fill("Internal remark");
   await staff.getByRole("button", { name: "Add note" }).click();
   await expect(staff.getByText("Internal remark")).toBeVisible();
+
+  // On paper the kitchen gets what to cook, and nothing about money.
+  await staff.evaluate(() => (window.print = () => {}));
+  await staff.getByRole("button", { name: "Print for the kitchen" }).click();
+  await staff.emulateMedia({ media: "print" });
+  const slip = staff.locator("body > .kitchen-slip");
+  for (const text of [number, "120 guests", "LESS SPICE", "Delivery: 11:30 am to 12:00 pm"]) await expect(slip.getByText(text, { exact: true })).toBeVisible();
+  await expect(slip.getByRole("listitem").first()).toBeVisible();
+  await expect(slip).not.toContainText("₹");
+  await expect(staff.getByRole("button", { name: "Print for the kitchen" })).toBeHidden();
+  await staff.emulateMedia({ media: null });
+  await staff.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await expect(slip).toHaveCount(0);
+  await expect(staff.getByRole("button", { name: "Print for the kitchen" })).toBeVisible();
+
+  // The role Staff sees the same booking with nothing to change.
+  const viewer = await staffContext.newPage();
+  await viewer.route("**/api/v1/auth/session", (route) => route.fulfill({ json: { user: { role: "STAFF", name: null, phone: null, email: "viewer@example.com" } } }));
+  await viewer.goto(`/admin/bookings/${number}`);
+  await expect(viewer.getByRole("button", { name: "Print for the kitchen" })).toBeVisible();
+  await expect(viewer.getByText("Internal remark")).toBeVisible();
+  await expect(viewer.getByRole("main").getByRole("button")).toHaveCount(1);
+  await expect(viewer.getByRole("main").getByRole("textbox")).toHaveCount(0);
+  await expectAccessible(viewer);
+  await viewer.close();
   await staff.getByLabel("Message to the customer").fill("See you there");
   await staff.getByRole("button", { name: "Ask for payment" }).click();
   await expect(staff.getByRole("button", { name: "Ask for payment" })).toBeHidden();
@@ -641,7 +666,7 @@ test("while online payment is off, the booking says how to pay and offers no pay
   // Another booking starts from the beginning.
   await page.getByRole("banner").getByRole("link", { name: /^Book/ }).click();
   await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeVisible();
-  await expect(page.getByLabel("Number of guests")).toHaveValue("");
+  await expect(page.getByLabel("Number of guests")).toHaveValue("10");
 });
 
 test("a customer signs in, withdraws a request and signs out", async ({ page, isMobile }) => {
@@ -691,7 +716,7 @@ test("the owner sees what is pending and cannot remove a value booking needs", a
   await expect(page.getByText("Online booking still needs: Guests per meal")).toBeVisible();
 
   // Catering shows all that belongs to catering, and Snacks all that belongs to snacks.
-  for (const [part, pages] of [["Catering", ["Bookings", "Dates", "Menus", "Products", "Daily menu"]], ["Snacks", ["Snack orders", "Products", "Add product", "Categories"]]] as const) {
+  for (const [part, pages] of [["Catering", ["Bookings", "Dates", "Menus", "Events", "Products", "Daily menu"]], ["Snacks", ["Snack orders", "Products", "Add product", "Categories"]]] as const) {
     if (isMobile) await page.getByRole("button", { name: "Open menu" }).click();
     await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: part }).click();
     const tabs = page.getByRole("navigation", { name: `${part} pages` });

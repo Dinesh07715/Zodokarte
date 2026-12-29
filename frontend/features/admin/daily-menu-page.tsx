@@ -7,7 +7,9 @@ import { Button, Checkbox, ErrorNotice, Select, TextField } from "@/components/f
 import { request } from "@/lib/browser-api";
 import { kitchenDay, longDate, shortDate } from "@/lib/format";
 import { AdminTitle } from "./admin-shell";
-import { dailyMenus, requestChange, type DailyMenu } from "./api";
+import { dailyMenus, requestChange, useMayChange, type DailyMenu } from "./api";
+import { useDraft } from "./use-draft";
+import { useSetting } from "./use-setting";
 import { DishPicker } from "./dish-picker";
 import { useDishes } from "./dishes-page";
 import { LoadState } from "@/components/loading";
@@ -20,6 +22,7 @@ const KEY = ["admin", "daily-menus"];
 export function DailyMenuPage() {
   // Days gone by are loaded too, so that their menus can be used again.
   const query = useQuery({ queryKey: KEY, queryFn: () => request(dailyMenus, "GET", `/admin/daily-menus?from=${kitchenDay(-DAYS_BACK)}&days=${DAYS_BACK + DAYS_AHEAD}`) });
+  const mayChange = useMayChange();
   const [chosen, setChosen] = useState<string | null>(null);
   if (!query.data) {
     return (
@@ -40,6 +43,7 @@ export function DailyMenuPage() {
       <AdminTitle title="Daily menu">
         <p>What the kitchen cooks each day. A published day appears under “Today’s menu” when it comes.</p>
       </AdminTitle>
+      {mayChange && <WebsiteSwitch />}
       <ul aria-label="Days" className="-mx-1 mb-10 flex gap-2 overflow-x-auto px-1 py-1">
         {days.map((date) => {
           const planned = menus.find((m) => m.date === date);
@@ -53,8 +57,46 @@ export function DailyMenuPage() {
           );
         })}
       </ul>
-      <DayEditor key={`${day} ${JSON.stringify(menu)}`} date={day} menu={menu} others={menus.filter((m) => m.date !== day && m.items.length > 0)} />
+      {!mayChange && <DayView date={day} menu={menu} />}
+      {mayChange && <DayEditor key={`${day} ${JSON.stringify(menu)}`} date={day} menu={menu} others={menus.filter((m) => m.date !== day && m.items.length > 0)} />}
     </>
+  );
+}
+
+/** The owner decides whether customers see today's menu at all. */
+function WebsiteSwitch() {
+  const { value, isSaving, error, save } = useSetting("website.showTodaysMenu", z.boolean());
+  if (value === undefined) return null;
+  return (
+    <section aria-label="Today’s menu on the website" className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-lg bg-sand p-6">
+      <p className="min-w-0 flex-1 basis-72 text-lg">
+        Today’s menu is <strong className="font-semibold">{value ? "on" : "off"}</strong>. {value ? "Customers see it on the home page and in the menu at the top." : "Customers do not see it anywhere on the website."}
+      </p>
+      <Button variant={value ? "danger" : "primary"} busy={isSaving} onClick={() => save(!value)}>
+        {value ? "Switch it off" : "Switch it on"}
+      </Button>
+      <ErrorNotice error={error} />
+    </section>
+  );
+}
+
+/** For staff, who change nothing. */
+function DayView({ date, menu }: { date: string; menu?: DailyMenu }) {
+  return (
+    <section>
+      <h2 className="mb-4 text-2xl text-green">
+        {longDate(date)}: {menu ? (menu.isPublished ? "published" : "draft") : "no menu yet"}
+      </h2>
+      {menu?.note && <p className="mb-4">{menu.note}</p>}
+      <dl className="grid max-w-2xl grid-cols-[8rem_1fr] gap-x-4 gap-y-2 text-lg">
+        {[...Map.groupBy(menu?.items ?? [], ({ course }) => course)].map(([course, items]) => (
+          <div key={course} className="contents">
+            <dt className="text-muted">{course}</dt>
+            <dd>{items.map(({ name, isAvailable }) => (isAvailable ? name : `${name} (sold out)`)).join(", ")}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 
@@ -64,9 +106,12 @@ const toDraft = (menu?: DailyMenu): Draft => ({ note: menu?.note ?? "", items: m
 function DayEditor({ date, menu, others }: { date: string; menu?: DailyMenu; others: DailyMenu[] }) {
   const queryClient = useQueryClient();
   const dishes = useDishes();
-  const [draft, setDraft] = useState(toDraft(menu));
+  const { draft, setDraft, forget, notice } = useDraft<Draft>(`day-${date}`, toDraft(menu));
   const path = `/admin/daily-menus/${date}` as const;
-  const onSuccess = () => queryClient.invalidateQueries({ queryKey: KEY });
+  const onSuccess = () => {
+    forget();
+    return queryClient.invalidateQueries({ queryKey: KEY });
+  };
   const save = useMutation({ mutationFn: (isPublished: boolean) => requestChange(dailyMenus.shape.menus.element, "PUT", path, { ...draft, isPublished }), onSuccess });
   const remove = useMutation({ mutationFn: () => requestChange(z.null(), "DELETE", path), onSuccess });
   const isBusy = save.isPending || remove.isPending;
@@ -85,6 +130,7 @@ function DayEditor({ date, menu, others }: { date: string; menu?: DailyMenu; oth
   const usable = (items: Draft["items"]) => items.filter((item) => choosable.some((dish) => dish.id === item.dishId));
   return (
     <section>
+      {notice}
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <h2 className="text-2xl text-green">
           {longDate(date)}: {menu ? (menu.isPublished ? "published" : "draft") : "no menu yet"}

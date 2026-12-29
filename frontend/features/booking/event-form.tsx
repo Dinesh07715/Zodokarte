@@ -114,11 +114,14 @@ function Fields({ rules, deliverySlots, takesOnionPreference, menu, today, event
   const hours = rules.breakfastNoticeHours;
   const { minGuests, maxGuests } = menu ?? rules;
   const [draft] = useState(drafts.read);
+  // Starts at the fewest the menu or event is cooked for, also when fewer were typed for another one.
+  const start = (typed: Input): Partial<Input> => (/^\d+$/.test(typed.guests.trim()) && Number(typed.guests) >= minGuests ? {} : { guests: String(minGuests), date: "" });
+  const typedBefore = draft?.typed ?? event?.typed;
   const usual = draft || event ? undefined : addresses.find((a) => a.isDefault);
   const { register, handleSubmit, formState, setValue, getValues, control } = useForm<Input, unknown, z.output<Schema>>({
     resolver: zodResolver(eventSchema({ minGuests, maxGuests }, deliverySlots)) as never,
-    defaultValues: draft?.typed ?? event?.typed ?? {
-      guests: "",
+    defaultValues: typedBefore ? { ...typedBefore, ...start(typedBefore) } : {
+      guests: String(minGuests),
       slot: offered.includes("LUNCH") ? "LUNCH" : (offered[0] ?? "LUNCH"),
       date: "",
       deliverySlot: null,
@@ -195,9 +198,9 @@ function Fields({ rules, deliverySlots, takesOnionPreference, menu, today, event
 
   return (
     <form noValidate className="space-y-10" onChange={() => check.isError && check.reset()} onSubmit={(event) => void handleSubmit(submit)(event)}>
-      {menu && <ChosenMenu menu={menu} guests={guestsAreValid ? guests : null} change={<TextLink href="/catering">Change menu</TextLink>} />}
+      {menu && <ChosenMenu menu={menu} guests={guestsAreValid ? guests : null} change={<TextLink href={rules.event ? `/categories/${rules.event.slug}` : "/catering"}>Change menu</TextLink>} />}
       <fieldset className="space-y-6">
-        <legend className="mb-3 font-display text-2xl text-green">Your event</legend>
+        <legend className="mb-3 font-display text-2xl text-green">Your event{rules.event && `: ${rules.event.name}`}</legend>
         <div className="grid gap-5 sm:grid-cols-2">
           <TextField
             label="Number of guests"

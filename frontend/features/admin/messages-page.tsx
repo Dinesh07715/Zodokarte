@@ -85,7 +85,7 @@ export function MessagesPage() {
               <p className="font-semibold text-terracotta">{n.isLogged ? "Development only: not sent to anyone" : STATUS_NAMES[n.status]}</p>
               <p className="text-muted">{dateTime(n.at)}</p>
               {n.error && <p className="break-words">{n.error}</p>}
-              {n.status === "FAILED" && (
+              {isOwner && n.status === "FAILED" && (
                 <Button variant="secondary" className="mt-2" aria-label={`Send again: ${n.title} to ${n.recipient}`} busy={retry.isPending && retry.variables === n.id} onClick={() => retry.mutate(n.id)}>
                   Send again
                 </Button>

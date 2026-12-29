@@ -22,6 +22,10 @@ export const OptionalAuth = () => SetMetadata(ACCESS, 'optional' satisfies Acces
 export const Roles = (...roles: UserRole[]) => SetMetadata(ACCESS, roles satisfies Access);
 export const StaffOnly = () => Roles('STAFF', 'ADMIN', 'SUPER_ADMIN');
 
+/** Staff only look: whatever they send that changes something is refused, except on a route with this decorator. */
+export const STAFF_MAY_CHANGE = 'staffMayChange';
+export const StaffMayChange = () => SetMetadata(STAFF_MAY_CHANGE, true);
+
 export const GUESSABLE = 'guessable';
 /** A route where somebody could guess a password or code: it gets a much lower limit per visitor. */
 export const Guessable = () => SetMetadata(GUESSABLE, true);

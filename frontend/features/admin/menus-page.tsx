@@ -3,7 +3,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { use, useState } from "react";
+import { use, useState, type SetStateAction } from "react";
 import { ButtonLink } from "@/components/button-link";
 import { Button, Checkbox, ErrorNotice, Select, TextArea, TextField } from "@/components/form";
 import { TextLink } from "@/components/section";
@@ -17,6 +17,7 @@ import { CategoryField, useGroups, useMenuCategoryChoice } from "./category-fiel
 import { DishPicker, type PickableDish } from "./dish-picker";
 import { DISHES_KEY, useDishes } from "./dishes-page";
 import { FreshForm, useFreshAfter } from "./fresh-form";
+import { useDraft } from "./use-draft";
 import { PhotoField } from "./photo-field";
 import { LoadState } from "@/components/loading";
 import { SimpleRowsSkeleton } from "@/components/skeletons";
@@ -70,11 +71,16 @@ export const NewMenuPage = () => <FreshForm form={NewMenu} />;
 function NewMenu({ onLeave }: { onLeave: () => void }) {
   const router = useRouter();
   const category = useMenuCategoryChoice();
-  const [draft, setDraft] = useState({ name: "", category: "", pricePerPerson: "", minGuests: "", description: "", imageUrl: "" });
-  const [chosen, setChosen] = useState<string[]>([]);
+  const { draft: kept, setDraft: keep, forget, notice } = useDraft("menu-new", {
+    details: { name: "", category: "", pricePerPerson: "", minGuests: "", description: "", imageUrl: "" },
+    chosen: [] as string[],
+    /** Made, though a later step may have failed. Sent again it would be a second menu. */
+    made: null as string | null,
+  });
+  const { details: draft, chosen, made } = kept;
+  const setDraft = (next: SetStateAction<typeof draft>) => keep((now) => ({ ...now, details: typeof next === "function" ? next(now.details) : next }));
+  const setChosen = (next: string[]) => keep((now) => ({ ...now, chosen: next }));
   const [isAsked, setIsAsked] = useState(false);
-  /** Made, though a later step may have failed. Sent again it would be a second menu. */
-  const [made, setMade] = useState<string | null>(null);
   const create = useMutation({
     mutationFn: async (isShown: boolean) => {
       let slug = made;
@@ -82,19 +88,24 @@ function NewMenu({ onLeave }: { onLeave: () => void }) {
         const { category: choice, ...details } = draft;
         const body = { ...details, minGuests: Number(draft.minGuests), categoryId: await category.save(choice), maxGuests: null, isFeatured: false, sortOrder: 0, imageUrl: draft.imageUrl || null, ...(draft.imageUrl && { imageAlt: draft.name }) };
         ({ slug } = await requestChange(adminMenu, "POST", "/admin/menus", body));
-        setMade(slug);
+        const done = slug;
+        keep((now) => ({ ...now, made: done }));
       }
       const path = `/admin/menus/${encodeURIComponent(slug)}` as const;
       await requestChange(adminMenu, "PUT", `${path}/dishes`, { dishIds: chosen });
       if (isShown) await requestChange(adminMenu, "PATCH", `${path}/status`, { isActive: true });
       return slug;
     },
-    onSuccess: (slug) => router.push(`/admin/menus/${slug}`),
+    onSuccess: (slug) => {
+      forget();
+      router.push(`/admin/menus/${slug}`);
+    },
   });
   useFreshAfter(create.isSuccess, onLeave);
   return (
     <div className="max-w-3xl">
       <AdminTitle title="Add menu" />
+      {notice}
       <form
         aria-label="Add menu"
         className="space-y-10"
@@ -245,7 +256,7 @@ export function MenuPage({ params }: { params: Promise<{ slug: string }> }) {
 function DetailsForm({ menu, busy, onSave }: { menu: AdminMenu; busy: boolean; onSave: (body: object) => void }) {
   const category = useMenuCategoryChoice();
   const saving = useMutation({ mutationFn: category.save });
-  const [draft, setDraft] = useState({
+  const { draft, setDraft, forget, notice } = useDraft(`menu-${menu.slug}`, {
     name: menu.name,
     description: menu.description ?? "",
     categoryId: menu.categoryId ?? "",
@@ -267,6 +278,7 @@ function DetailsForm({ menu, busy, onSave }: { menu: AdminMenu; busy: boolean; o
         saving.mutate(draft.categoryId, {
           onSuccess: (categoryId) => {
             setDraft((now) => ({ ...now, categoryId: categoryId ?? "" }));
+            forget();
             onSave({
               ...draft,
               categoryId,
@@ -279,6 +291,7 @@ function DetailsForm({ menu, busy, onSave }: { menu: AdminMenu; busy: boolean; o
         });
       }}
     >
+      <div className="empty:hidden sm:col-span-2">{notice}</div>
       <TextField className="sm:col-span-2" label="Name" required maxLength={100} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
       <TextArea className="sm:col-span-2" label="Description (optional)" maxLength={1000} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
       <TextField label="Price per person, in rupees" inputMode="decimal" required value={draft.pricePerPerson} onChange={(e) => setDraft({ ...draft, pricePerPerson: e.target.value })} />
@@ -315,16 +328,19 @@ function DetailsForm({ menu, busy, onSave }: { menu: AdminMenu; busy: boolean; o
 
 function DishesForm({ menu, busy, onSave }: { menu: AdminMenu; busy: boolean; onSave: (dishIds: string[]) => void }) {
   const saved = menu.items.map((item) => item.dishId);
-  const [chosen, setChosen] = useState(saved);
+  const { draft: { chosen }, setDraft, forget, notice } = useDraft(`menu-dishes-${menu.slug}`, { chosen: saved });
+  const setChosen = (next: string[]) => setDraft({ chosen: next });
   const hidden = menu.items.filter((item) => !item.isActive).map((item) => ({ id: item.dishId, name: `${item.name} (hidden)`, course: item.course }));
   return (
     <form
       className="mt-12"
       onSubmit={(event) => {
         event.preventDefault();
+        forget();
         onSave(chosen);
       }}
     >
+      {notice}
       <h2 className="mb-4 text-2xl text-green">Dishes, {chosen.length} chosen</h2>
       <MenuDishes chosen={chosen} onChange={setChosen} others={hidden} />
       <Button type="submit" className="mt-5" disabled={chosen.join() === saved.join()} busy={busy}>

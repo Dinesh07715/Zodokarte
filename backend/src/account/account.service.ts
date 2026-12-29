@@ -3,6 +3,7 @@ import { money } from '../common/response.js';
 import type { Address, Prisma } from '../generated/prisma/client.js';
 import { shownPurpose } from '../payments/payment-rules.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { CustomerPhotosService } from './customer-photos.service.js';
 import type { AddressResponse, PaymentResponse, ProfileResponse, SaveAddressDto, SaveProfileDto } from './account.dto.js';
 
 type Tx = Prisma.TransactionClient;
@@ -41,11 +42,14 @@ const toColumns = ({ label, name, phone, addressLine, landmark, city, state, pin
 /** What signed-in customers keep with us. Bookings and orders copy these details, so edits here never change them. */
 @Injectable()
 export class AccountService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly photos: CustomerPhotosService,
+  ) {}
 
   async getProfile(userId: string): Promise<ProfileResponse> {
-    const { phone, googleEmail, profile } = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, include: { profile: true } });
-    return { phone, googleEmail, name: profile?.fullName ?? null, email: profile?.contactEmail ?? null };
+    const [{ phone, googleEmail, profile }, photoUrl] = await Promise.all([this.prisma.user.findUniqueOrThrow({ where: { id: userId }, include: { profile: true } }), this.photos.find(userId)]);
+    return { phone, googleEmail, name: profile?.fullName ?? null, email: profile?.contactEmail ?? null, photoUrl, canAddPhoto: this.photos.isConnected };
   }
 
   async saveProfile(userId: string, { name, email }: SaveProfileDto): Promise<ProfileResponse> {

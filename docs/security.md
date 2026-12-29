@@ -19,6 +19,8 @@ How the brief's requirements are met, what the Phase 8 review changed, and what 
 | Payments | The server computes every price. A payment counts after a valid signature and after asking Razorpay. Card details never reach us |
 | Webhooks | Signature checked over the exact bytes; repeats do nothing |
 | Secrets | Only in environment variables. The API refuses to start in production with mock payments or logged codes |
+| Staff role | Looks at orders and changes nothing: the guard refuses every change unless a route says otherwise, so a new route is closed by default |
+| Customer photos | Uploaded straight to Cloudinary with a signature for one place, derived from the customer with a secret. No other address can be saved |
 | Audit | Every change by staff is written to `audit_logs` in the same transaction |
 | Logs | Method, path and status only: no query strings, headers, bodies or codes |
 | Old data | Codes, ended sessions, visitors' carts and the addresses of callback requests are deleted by themselves (`health/housekeeping.service.ts`) |

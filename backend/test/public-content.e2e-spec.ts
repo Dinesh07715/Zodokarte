@@ -31,7 +31,7 @@ describe('catering menus', () => {
 
   it('returns prices as strings, the effective guest limit, and dishes in course order', async () => {
     const menu = await get<MenuResponse>('/catering/menus/classic-andhra-thali');
-    expect(menu).toMatchObject({ pricePerPerson: '180.00', minGuests: 10, maxGuests: 200, image: null });
+    expect(menu).toMatchObject({ pricePerPerson: '180.00', minGuests: 10, maxGuests: 2000, image: null });
     expect(menu.dishes.map((d) => d.name)).toEqual(['White Rice', 'Pappu (Dal)', 'Veg Curry', 'Rasam / Sambar', 'Sweet', 'Curd', 'Papad']);
     expect(menu).not.toHaveProperty('id');
   });

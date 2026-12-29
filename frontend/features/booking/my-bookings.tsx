@@ -39,8 +39,10 @@ export const MyBookings = () => (
   </CustomerOnly>
 );
 
+export const useMyBookings = (options: { refetchInterval?: number } = {}) => useQuery({ queryKey: ["bookings"], queryFn: () => request(z.array(bookingSummary), "GET", "/bookings"), ...options });
+
 function BookingList() {
-  const query = useQuery({ queryKey: ["bookings"], queryFn: () => request(z.array(bookingSummary), "GET", "/bookings") });
+  const query = useMyBookings();
   if (!query.data) {
     return (
       <LoadState query={query} label="your bookings">

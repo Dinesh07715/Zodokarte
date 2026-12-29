@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import Image from "next/image";
 import { useState } from "react";
 import { Button, Checkbox, ErrorNotice, Select, TextField } from "@/components/form";
 import { TextLink } from "@/components/section";
@@ -8,6 +9,7 @@ import { request } from "@/lib/browser-api";
 import { AdminTitle } from "./admin-shell";
 import { adminDishes, useChange, type AdminDish } from "./api";
 import { useGroups } from "./category-field";
+import { useDraft } from "./use-draft";
 import { PhotoField } from "./photo-field";
 import { LoadState } from "@/components/loading";
 import { SimpleRowsSkeleton } from "@/components/skeletons";
@@ -19,7 +21,9 @@ export function DishesPage() {
   const query = useDishes();
   const [search, setSearch] = useState("");
   /** The dish being changed, or "new". */
-  const [open, setOpen] = useState<string | null>(null);
+  const place = useDraft<{ open: string | null }>("dishes-open", { open: null });
+  const { open } = place.draft;
+  const setOpen = (id: string | null) => place.setDraft({ open: id });
   const found = query.data?.filter((dish) => `${dish.name} ${dish.course}`.toLowerCase().includes(search.trim().toLowerCase()));
   return (
     <div className="max-w-4xl">
@@ -53,7 +57,8 @@ export function DishesPage() {
                   <DishForm dish={dish} onClose={() => setOpen(null)} />
                 ) : (
                   <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-                    <div>
+                    {dish.imageUrl && <Image src={dish.imageUrl} alt="" width={64} height={64} className="size-16 rounded-md object-cover" />}
+                    <div className="min-w-0 flex-1 basis-60">
                       <p className="text-lg font-medium">{dish.name}</p>
                       <p className="text-muted">
                         {[!dish.isActive && "Hidden", dish.isPremium && "Premium", dish.isFeatured && "On the home page", dish.rotatesDaily && "Changes daily", dish.menus.length > 0 ? `On ${dish.menus.join(", ")}` : "On no menu"].filter(Boolean).join(". ")}
@@ -76,7 +81,7 @@ export function DishesPage() {
 function DishForm({ dish, onClose }: { dish?: AdminDish; onClose: () => void }) {
   const courses = useGroups("courses");
   const change = useChange(adminDishes, DISHES_KEY);
-  const [draft, setDraft] = useState({
+  const { draft, setDraft, forget, notice } = useDraft(`dish-${dish?.id ?? "new"}`, {
     name: dish?.name ?? "",
     description: dish?.description ?? "",
     categoryId: dish?.categoryId ?? "",
@@ -86,6 +91,10 @@ function DishForm({ dish, onClose }: { dish?: AdminDish; onClose: () => void }) 
     isActive: dish?.isActive ?? true,
     imageUrl: dish?.imageUrl ?? "",
   });
+  const close = () => {
+    forget();
+    onClose();
+  };
   return (
     <form
       aria-label={dish ? `Change ${dish.name}` : "New catering product"}
@@ -93,9 +102,10 @@ function DishForm({ dish, onClose }: { dish?: AdminDish; onClose: () => void }) 
       onSubmit={(event) => {
         event.preventDefault();
         const body = { ...draft, imageUrl: draft.imageUrl || null };
-        change.mutate(dish ? { method: "PUT", path: `/admin/dishes/${dish.id}`, body } : { method: "POST", path: "/admin/dishes", body }, { onSuccess: onClose });
+        change.mutate(dish ? { method: "PUT", path: `/admin/dishes/${dish.id}`, body } : { method: "POST", path: "/admin/dishes", body }, { onSuccess: close });
       }}
     >
+      <div className="empty:hidden sm:col-span-2">{notice}</div>
       <TextField label="Name" required maxLength={100} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
       <Select label="Category" required value={draft.categoryId} onChange={(e) => setDraft({ ...draft, categoryId: e.target.value })}>
         <option value="">Choose…</option>
@@ -119,7 +129,7 @@ function DishForm({ dish, onClose }: { dish?: AdminDish; onClose: () => void }) 
         <Button type="submit" busy={change.isPending}>
           {dish ? "Save product" : "Add product"}
         </Button>
-        <Button variant="secondary" onClick={onClose}>
+        <Button variant="secondary" onClick={close}>
           Close
         </Button>
         <TextLink href="/admin/menus#dish-categories">Change the categories</TextLink>

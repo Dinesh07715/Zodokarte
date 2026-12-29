@@ -2,6 +2,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { z } from "zod";
 import { apiGet } from "@/lib/api";
 import { imageSchema } from "@/lib/image";
+import { offers, savedEvents } from "./schemas";
 
 const dayHours = z.object({ start: z.string(), end: z.string() }).nullable();
 /** Monday first. `null` for a day: closed. */
@@ -15,6 +16,10 @@ const publicSettings = z
     "business.logoUrl": z.string().nullable(),
     "business.heroImage": imageSchema.nullable(),
     "website.categoryPhotos": z.record(z.string(), z.url()).default({}),
+    // Missing in the answers of an older API.
+    "website.offers": offers.default([]),
+    "website.showTodaysMenu": z.boolean().default(true),
+    "catering.events": savedEvents.default([]),
     "business.phone": z.string().nullable(),
     "business.whatsapp": z.string().nullable(),
     "business.hours": hours.nullable(),
@@ -40,6 +45,9 @@ const publicSettings = z
     heroImage: s["business.heroImage"],
     /** By `CategoryTile.key`. */
     categoryPhotos: s["website.categoryPhotos"],
+    offers: s["website.offers"].filter(({ isActive }) => isActive),
+    showTodaysMenu: s["website.showTodaysMenu"],
+    events: s["catering.events"],
     phone: s["business.phone"],
     whatsapp: s["business.whatsapp"],
     hours: s["business.hours"],

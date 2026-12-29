@@ -10,6 +10,7 @@ import { CategoryField, useProductCategoryChoice } from "./category-field";
 import { FreshForm, useFreshAfter } from "./fresh-form";
 import { addPacks, hasPack, PackSizes, SIZES, type Packs } from "./pack-sizes";
 import { PhotoField } from "./photo-field";
+import { useDraft } from "./use-draft";
 import { PackagingField } from "./product-page";
 
 /** Everything a product needs to be sold, on one page. More packs and photographs are added on its own page. */
@@ -18,18 +19,27 @@ export const NewProductPage = () => <FreshForm form={NewProduct} />;
 function NewProduct({ onLeave }: { onLeave: () => void }) {
   const router = useRouter();
   const category = useProductCategoryChoice();
-  const [draft, setDraft] = useState({ name: "", category: "", description: "", packs: {} as Packs, imageUrl: "", packaging: [] as AdminProduct["packaging"] });
+  const { draft, setDraft, forget, notice } = useDraft("product-new", {
+    name: "",
+    category: "",
+    description: "",
+    packs: {} as Packs,
+    imageUrl: "",
+    packaging: [] as AdminProduct["packaging"],
+    /** Made, though a later step may have failed. What it has by then is not sent twice. */
+    made: null as AdminProduct | null,
+  });
+  const { made } = draft;
   const [isAsked, setIsAsked] = useState(false);
-  /** Made, though a later step may have failed. What it has by then is not sent twice. */
-  const [made, setMade] = useState<AdminProduct | null>(null);
   const create = useMutation({
     mutationFn: async (isShown: boolean) => {
       const { name, description, packaging, packs } = draft;
       let product = made;
       const send = async (...args: ["POST" | "PATCH", `/${string}`, object]) => {
-        product = await requestChange(adminProduct, ...args);
-        setMade(product);
-        return product;
+        const answer = await requestChange(adminProduct, ...args);
+        product = answer;
+        setDraft((now) => ({ ...now, made: answer }));
+        return answer;
       };
       product ??= await send("POST", "/admin/products", { name, description, packaging, categoryId: await category.save(draft.category), isFeatured: false, sortOrder: 0 });
       const path = `/admin/products/${product.id}` as const;
@@ -38,12 +48,16 @@ function NewProduct({ onLeave }: { onLeave: () => void }) {
       if (isShown) product = await send("PATCH", `${path}/status`, { status: "ACTIVE" });
       return product.id;
     },
-    onSuccess: (id) => router.push(`/admin/products/${id}`),
+    onSuccess: (id) => {
+      forget();
+      router.push(`/admin/products/${id}`);
+    },
   });
   useFreshAfter(create.isSuccess, onLeave);
   return (
     <div className="max-w-3xl">
       <AdminTitle title="Add product" />
+      {notice}
       <form
         aria-label="Add product"
         className="space-y-10"

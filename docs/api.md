@@ -40,6 +40,7 @@ Base path `/api/v1`. Swagger UI is at `/docs` on the API host (off in production
 | `GET /snacks/products?search&category&packaging&inStock&sort&featured` | Published snacks that have a price |
 | `GET /snacks/products/:slug`, `/snacks/categories` | One snack with its packs; categories in use |
 | `GET`, `PUT /account/profile`; `GET /account/payments` | The signed-in customer's name and email, and their payments. The phone number cannot be edited |
+| `POST /account/photo/upload`; `PUT`, `DELETE /account/photo` | One photo of the customer. The first signs one upload to Cloudinary, to a place only this customer has; the second accepts no other address. `canAddPhoto` in the profile is false while Cloudinary is not connected |
 | `GET`, `POST /account/addresses`; `PUT`, `DELETE /account/addresses/:id`; `PUT /account/addresses/:id/default` | Saved addresses, at most ten. Every change answers with the whole list, default first |
 | `POST /cart/reorder` | Puts an earlier order's items in the cart at today's prices, and names those that could not be added in full |
 | `GET /cart`; `POST /cart/items`; `PUT /cart/items/:variantId`, `/cart/pincode` | The visitor's cart, with current prices, stock and delivery. Every change answers with the whole cart |
@@ -83,3 +84,7 @@ Base path `/api/v1`. Swagger UI is at `/docs` on the API host (off in production
 - `POST /bookings` and `POST /orders` take the total the customer saw. The server works out its own price and answers `PRICE_CHANGED` if they differ. Repeating an `idempotencyKey` returns the first booking or order.
 - `POST /orders` sends no items: they come from the cart in the database. An item that cannot be ordered answers `ITEM_UNAVAILABLE`, `ITEM_OUT_OF_STOCK`, `ITEM_NOT_ENOUGH_STOCK` or `ITEM_CANNOT_TRAVEL`.
 - Money is sent as a decimal string (`"149.00"`), instants as ISO 8601 UTC, calendar days as `YYYY-MM-DD`. Lists take `page` and `pageSize`.
+
+The role **Staff** only looks: every request of theirs that would change something is answered with 403 `VIEW_ONLY`, unless the route has `@StaffMayChange()` (their own password).
+
+Settings that hold lists or switches: `website.offers`, `catering.events` (one with the `slug` of a built-in event changes it, others are added; its `minGuests` counts on the website only) and `website.showTodaysMenu`.

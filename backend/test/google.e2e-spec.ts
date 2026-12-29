@@ -167,7 +167,7 @@ describe('connecting Google to an existing customer', () => {
     const later = t.agent();
     await signIn(later);
     expect(await t.prisma.user.findFirstOrThrow()).toMatchObject({ id, phone: PHONE });
-    expect((await later.get(`${V1}/account/profile`)).body).toEqual({ name: 'Asha', email: 'typed@example.com', phone: PHONE, googleEmail: 'asha@example.com' });
+    expect((await later.get(`${V1}/account/profile`)).body).toEqual({ name: 'Asha', email: 'typed@example.com', phone: PHONE, googleEmail: 'asha@example.com', photoUrl: null, canAddPhoto: false });
     expect((await later.get(`${V1}/account/addresses`)).body).toHaveLength(1);
     // The mobile number still works as well.
     await t.prisma.otpVerification.deleteMany();

@@ -14,6 +14,7 @@ for (const path of ["/cart", "/checkout", "/profile", "/track", "/catering/book?
         const url = input instanceof Request ? input.url : String(input);
         if (url.endsWith("/auth/session")) return Promise.resolve(Response.json({ user }));
         if (url.endsWith("/api/v1/cart")) return Promise.resolve(Response.json(cart));
+        if (/\/api\/v1\/(orders|bookings)$/.test(url)) return Promise.resolve(Response.json([]));
         return real(input, init);
       };
     });

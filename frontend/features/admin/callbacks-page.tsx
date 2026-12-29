@@ -13,7 +13,7 @@ import { callback, REASON_NAMES } from "@/features/contact/api";
 import { request } from "@/lib/browser-api";
 import { dateTime, phoneNumber, whatsappLink } from "@/lib/format";
 import { AdminTitle } from "./admin-shell";
-import { useChange } from "./api";
+import { useChange, useMayChange } from "./api";
 import { ListFilter, NoteList, Pager, toQuery } from "./list-parts";
 import { LoadState } from "@/components/loading";
 import { RecordSkeleton, RowsSkeleton } from "./skeletons";
@@ -73,6 +73,7 @@ export function AdminCallbackPage({ params }: { params: Promise<{ id: string }> 
   const path = `/admin/callbacks/${encodeURIComponent(id)}` as const;
   const queryKey = ["admin", "callback", id];
   const query = useQuery({ queryKey, queryFn: () => request(detail, "GET", path) });
+  const mayChange = useMayChange();
   const status = useChange(detail, queryKey);
   const note = useChange(detail, queryKey);
   if (!query.data) {
@@ -113,7 +114,7 @@ export function AdminCallbackPage({ params }: { params: Promise<{ id: string }> 
             <WhatsAppIcon /> WhatsApp customer
           </ButtonLink>
         </div>
-        <section aria-label="Change status" className="space-y-4 rounded-lg bg-sand p-6">
+        {mayChange && <section aria-label="Change status" className="space-y-4 rounded-lg bg-sand p-6">
           <div className="flex flex-wrap gap-3">
             {c.nextStatuses.map((next) => (
               <Button key={next} variant={next === "CANCELLED" ? "danger" : "primary"} busy={status.isPending} onClick={() => status.mutate({ method: "PATCH", path, body: { status: next } })}>
@@ -122,7 +123,7 @@ export function AdminCallbackPage({ params }: { params: Promise<{ id: string }> 
             ))}
           </div>
           <ErrorNotice error={status.error} />
-        </section>
+        </section>}
         <NoteList notes={c.notes} busy={note.isPending} error={note.error} onAdd={(body, done) => note.mutate({ method: "POST", path: `${path}/notes`, body: { body } }, { onSuccess: done })} />
       </div>
     </>

@@ -20,7 +20,7 @@ test("every new admin page loads and is accessible", async ({ page }) => {
   await expect(page).toHaveURL(/\/admin\/dashboard$/);
   for (const [path, heading] of [
     ["dashboard", "Dashboard"], ["reports", "Reports"], ["dishes", "Catering products"], ["daily-menu", "Daily menu"], ["categories/photos", "Category photos"], ["snack-categories", "Snack categories"], ["menus/new", "Add menu"], ["products/new", "Add product"],
-    ["customers", "Customers"], ["staff", "Staff"], ["profile", "My profile"], ["reviews", "Reviews"],
+    ["customers", "Customers"], ["staff", "Staff"], ["profile", "My profile"], ["reviews", "Reviews"], ["offers", "Offers"], ["events", "Types of events"],
   ] as const) {
     await page.goto(`/admin/${path}`);
     await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
@@ -49,6 +49,12 @@ test("a new menu is seen by visitors at once, and gone at once when hidden", asy
   await form.getByRole("button", { name: "Add dish" }).click();
   await expect(form.getByLabel(dish, { exact: true })).toBeChecked();
   await expect(form.getByRole("heading", { name: "2. Dishes, 3 chosen" })).toBeVisible();
+  // A reload loses nothing of it.
+  await page.reload();
+  await expect(page.getByText("We kept what you had typed.")).toBeVisible();
+  await expect(form.getByLabel("Name", { exact: true })).toHaveValue(name);
+  await expect(form.getByLabel("New category")).toHaveValue(category);
+  await expect(form.getByLabel(dish, { exact: true })).toBeChecked();
   await expectAccessible(page);
   await form.getByRole("button", { name: "Add menu to the website" }).click();
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();

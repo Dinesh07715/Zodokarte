@@ -21,7 +21,7 @@ beforeEach(async () => {
   await loadDemoData(t.prisma);
   await setting('payments.reviewBookingsFirst', false);
   customer = await t.signInCustomer('+919000000061');
-  staff = await t.signInStaff('STAFF');
+  staff = await t.signInStaff('ADMIN');
 });
 afterAll(async () => {
   await t.reset();

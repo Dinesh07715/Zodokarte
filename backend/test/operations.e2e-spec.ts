@@ -23,10 +23,11 @@ describe('every route', () => {
     /^(get|post|put) \/(cart|places)/,
   ];
 
-  it('refuses visitors unless it is listed as open, and keeps customers out of the admin', async () => {
+  it('refuses visitors unless it is listed as open, keeps customers out of the admin, and lets staff change nothing there', async () => {
     const docs = await t.agent().get('/docs-json').expect(200);
     const { paths } = docs.body as { paths: Record<string, Record<string, unknown>> };
     const customer = await t.signInCustomer('90000 00001');
+    const staff = await t.signInStaff('STAFF');
     const wrong: string[] = [];
     let checked = 0;
     for (const [path, methods] of Object.entries(paths)) {
@@ -39,6 +40,10 @@ describe('every route', () => {
         if (path.includes('/admin/') || path.includes('/staff/password')) {
           const asCustomer = await customer[method](url).send();
           if (asCustomer.status !== 403) wrong.push(`${name}: customer got ${asCustomer.status}`);
+        }
+        if (path.includes('/admin/') && method !== 'get') {
+          const asStaff = await staff[method](url).send();
+          if (asStaff.status !== 403) wrong.push(`${name}: staff got ${asStaff.status}`);
         }
         checked++;
       }

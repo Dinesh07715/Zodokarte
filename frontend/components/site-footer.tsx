@@ -6,7 +6,7 @@ import { describeHours } from "@/features/contact/hours";
 import type { Settings } from "@/features/settings/api";
 import { KITCHEN, KITCHEN_LOGO } from "@/lib/brand";
 import { phoneNumber } from "@/lib/format";
-import { ACCOUNT_LINKS, NAV_LINKS, POLICY_LINKS } from "@/lib/navigation";
+import { ACCOUNT_LINKS, navLinks, POLICY_LINKS } from "@/lib/navigation";
 
 const linkClass = "inline-block py-1.5 hover:underline";
 
@@ -42,7 +42,7 @@ export function SiteFooter({ settings }: { settings: Settings }) {
           <ContactRows />
         </div>
         <Column title="Explore">
-          <Links links={[...NAV_LINKS, ...ACCOUNT_LINKS]} />
+          <Links links={[...navLinks(settings), ...ACCOUNT_LINKS]} />
         </Column>
         <Column title="Policies">
           <Links links={POLICY_LINKS} />

@@ -10,6 +10,14 @@ For the owner and staff. Everything here is done at **your-website/admin**, on a
 4. **Callbacks:** call back at the time the customer chose, then mark it as done.
 5. **Daily menu:** choose today's dishes and publish. When something runs out, mark it as sold out.
 
+## What staff can do
+
+People with the role **Staff** can look and print, and change nothing. To accept orders, take payments or change the menu, a person needs the role **Admin**.
+
+1. Under **Staff**, a super admin adds the person with their email, a first password and the role Staff.
+2. They sign in at **your-website/admin** and change the password under the round account button.
+3. Under **Catering, Bookings** and **Snacks, Snack orders** they open an order and press **Print for the kitchen**. The slip shows guests, day, delivery time, dishes and food instructions, without prices. It says so clearly if the order is not confirmed yet.
+
 ## When something changes
 
 | You want to | Go to |
@@ -17,6 +25,10 @@ For the owner and staff. Everything here is done at **your-website/admin**, on a
 | Change a price, a dish list or a photograph of a menu | Menus |
 | Add a dish, or show it on the homepage | Dishes |
 | Close a day, or a whole holiday week | Dates |
+| Tell customers about an offer | Offers. It is an announcement: change the prices under Menus or Products |
+| Add a type of event, or set its fewest guests | Catering, Events |
+| Show or hide today's menu on the website | Catering, Daily menu |
+| Change the “Starting from” price | Settings, Your business |
 | Add a snack, change its price, count its stock | Products |
 | Change what delivery costs, for catering or for snacks | Delivery Settings. Each has its own minimum, maximum and charge per kilometre |
 | Change how far catering or snacks go, minimum orders or a road distance | Delivery Settings |
@@ -30,7 +42,7 @@ Changes show on the website at once. They never alter bookings and orders alread
 
 ## Good habits
 
-- Give each person their own account. Use **Staff** for those who only handle orders, and remove accounts when people leave.
+- Give each person their own account. Use **Staff** for those who only need to see and print orders, and remove accounts when people leave.
 - While online payment is off, customers with something to pay see the text under **Settings**, "How to pay without online payment". If it is empty, they read that you will contact them.
 - Record cash and bank transfers under **Payments** on the booking or order. Otherwise the balance and the reports are wrong.
 - Never ask a customer for their sign-in code or card details.

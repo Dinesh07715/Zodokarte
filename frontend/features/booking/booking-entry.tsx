@@ -31,8 +31,14 @@ const toMenu = (own: OwnDishes, menus: BookableMenu[], rules: BookingRules): Boo
 });
 
 /** The online form while booking is open; otherwise a callback request that starts with the same details. */
-export function BookingEntry({ menus, rules, whatsapp }: { menus: BookableMenu[]; rules: BookingRules; whatsapp: string | null }) {
-  const initialMenu = useSearchParams().get("menu");
+export function BookingEntry({ events, whatsapp, ...general }: { menus: BookableMenu[]; rules: BookingRules; events: { slug: string; name: string; minGuests: number }[]; whatsapp: string | null }) {
+  const params = useSearchParams();
+  const initialMenu = params.get("menu");
+  // The kind of event the menu was found under. The owner can set a minimum for each.
+  const event = events.find(({ slug }) => slug === params.get("event"));
+  const atLeast = <T extends { minGuests: number; maxGuests: number }>(limits: T): T => ({ ...limits, minGuests: Math.min(Math.max(limits.minGuests, event?.minGuests ?? 0), limits.maxGuests) });
+  const menus = general.menus.map(atLeast);
+  const rules = { ...atLeast(general.rules), event: event && { slug: event.slug, name: event.name } };
   const query = useQuery({ queryKey: ["booking-window"], queryFn: () => request(bookingWindow, "GET", "/bookings/window") });
   const { callbacks, requestCallback } = useContact();
   const { data } = query;

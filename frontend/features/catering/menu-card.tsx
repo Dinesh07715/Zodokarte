@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ButtonLink } from "@/components/button-link";
 import { rupees } from "@/lib/format";
+import { bookPath } from "@/lib/navigation";
 import type { Menu } from "./api";
 import { LeafMeal } from "./leaf-meal";
 
@@ -12,7 +13,9 @@ export function MenuPicture({ menu, sizes, preload }: { menu: Menu; sizes: strin
   return <LeafMeal dishes={menu.dishes} label={`Drawing of the ${menu.name} served on a banana leaf`} className="absolute inset-0 size-full p-4" />;
 }
 
-export function MenuCard({ menu, heading: Heading = "h3" }: { menu: Menu; heading?: "h2" | "h3" }) {
+/** `event`: the kind of event it was found under, which can have its own minimum of guests. */
+export function MenuCard({ menu, heading: Heading = "h3", event }: { menu: Menu; heading?: "h2" | "h3"; event?: string }) {
+  const page = `/catering/${menu.slug}${event ? `?${new URLSearchParams({ event })}` : ""}`;
   return (
     <article className="flex flex-col overflow-hidden rounded-lg border border-line bg-white">
       <div className="relative aspect-[11/6] bg-sand">
@@ -20,7 +23,7 @@ export function MenuCard({ menu, heading: Heading = "h3" }: { menu: Menu; headin
       </div>
       <div className="flex grow flex-col p-6">
         <Heading className="text-2xl text-green">
-          <Link href={`/catering/${menu.slug}`} className="hover:underline">
+          <Link href={page} className="hover:underline">
             {menu.name}
           </Link>
         </Heading>
@@ -31,10 +34,10 @@ export function MenuCard({ menu, heading: Heading = "h3" }: { menu: Menu; headin
         {menu.category && <p className="mt-1 text-muted">{menu.category}</p>}
         {menu.description && <p className="mt-3 text-muted">{menu.description}</p>}
         <div className="mt-auto grid grid-cols-2 gap-3 pt-6">
-          <ButtonLink href={`/catering/${menu.slug}`} variant="secondary" className="px-3">
+          <ButtonLink href={page} variant="secondary" className="px-3">
             View Menu<span className="sr-only">: {menu.name}</span>
           </ButtonLink>
-          <ButtonLink href={`/catering/book?menu=${menu.slug}`} className="px-3">
+          <ButtonLink href={bookPath(menu.slug, event)} className="px-3">
             Book Now<span className="sr-only">: {menu.name}</span>
           </ButtonLink>
         </div>
@@ -43,11 +46,11 @@ export function MenuCard({ menu, heading: Heading = "h3" }: { menu: Menu; headin
   );
 }
 
-export function MenuGrid({ menus, heading }: { menus: Menu[]; heading?: "h2" | "h3" }) {
+export function MenuGrid({ menus, heading, event }: { menus: Menu[]; heading?: "h2" | "h3"; event?: string }) {
   return (
     <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
       {menus.map((menu) => (
-        <MenuCard key={menu.slug} menu={menu} heading={heading} />
+        <MenuCard key={menu.slug} menu={menu} heading={heading} event={event} />
       ))}
     </div>
   );
