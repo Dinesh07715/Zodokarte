@@ -136,6 +136,46 @@ test("a new menu is seen by visitors at once, and gone at once when hidden", asy
   await remove(dish);
 });
 
+test("a breakfast menu is made on one page and has its own place on the website", async ({ page, isMobile }) => {
+  test.skip(isMobile, "The dishes with one press have fixed names, so two runs at once would clash");
+  const name = unique("breakfast");
+  await openAdmin(page, "/admin/menus");
+  await page.getByRole("link", { name: "Add breakfast menu" }).click();
+  await expect(page.getByRole("heading", { name: "Add breakfast menu", level: 1 })).toBeVisible();
+  const form = page.getByRole("form", { name: "Add menu" });
+  await expect(form.getByLabel("Breakfast (tiffin)", { exact: true })).toBeChecked();
+  await expect(form.getByLabel("Lunch", { exact: true })).not.toBeChecked();
+  await form.getByLabel("Name", { exact: true }).fill(name);
+  await form.getByLabel("Price per person, in rupees").fill("60");
+  await form.getByLabel("Fewest guests").fill("10");
+  const tiffin = form.getByRole("group", { name: "Tiffin dishes" });
+  for (const dish of ["Idli", "Vada"]) {
+    await tiffin.getByRole("button", { name: dish, exact: true }).click();
+    await expect(form.getByLabel(dish, { exact: true })).toBeChecked();
+  }
+  await expectAccessible(page);
+  await form.getByRole("button", { name: "Add menu to the website" }).click();
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+  const visitor = await page.context().newPage();
+  await expect(async () => {
+    await visitor.goto("/catering");
+    await expect(visitor.locator("section", { has: visitor.getByRole("heading", { name: "Breakfast and tiffin menus" }) }).getByRole("heading", { name })).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await expectAccessible(visitor);
+  // Everything goes again, so that the next run finds the same.
+  const remove = async (what: string) => {
+    await page.getByRole("button", { name: `Delete ${what}`, exact: true }).click();
+    await page.getByRole("button", { name: "Yes, delete it" }).click();
+    await expect(page.getByLabel(`Delete ${what}`, { exact: true })).toHaveCount(0);
+  };
+  await page.goto("/admin/menus");
+  await remove(name);
+  await page.goto("/admin/dishes");
+  for (const dish of ["Idli", "Vada"]) await remove(dish);
+  await page.goto("/admin/menus");
+  await remove("Tiffin");
+});
+
 test("a review is shown to visitors, and gone when deleted", async ({ page }) => {
   const words = unique("review");
   await openAdmin(page, "/admin/reviews");

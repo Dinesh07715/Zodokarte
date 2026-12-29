@@ -23,6 +23,7 @@ People with the role **Staff** can look and print, and change nothing. To accept
 | You want to | Go to |
 |---|---|
 | Change a price, a dish list or a photograph of a menu | Menus |
+| Add a breakfast menu | Menus, Add breakfast menu |
 | Add a dish, or show it on the homepage | Dishes |
 | Change any other picture | Where the thing itself is: Events, Products, Snack categories, Offers. The logo and the large home page photograph are in Settings. Upload it from your device, or paste its link |
 | Set the times for tiffin, lunch and dinner | Settings |
