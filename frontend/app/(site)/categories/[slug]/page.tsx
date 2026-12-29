@@ -1,3 +1,4 @@
+import { ButtonLink } from "@/components/button-link";
 import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
@@ -29,7 +30,7 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/categories/[slug]">): Promise<Metadata> {
   const category = await find(params);
   if (!category) return { title: "Category not found", robots: { index: false } };
-  return pageMetadata(`/categories/${category.slug}`, `${category.name}: vegetarian catering menus`, `${count(category.menus.length)} for ${category.name} from our vegetarian kitchen in Hyderabad, with the price per person.`);
+  return pageMetadata(`/categories/${category.slug}`, `${category.name}: vegetarian catering menus`, category.menus.length > 0 ? `${count(category.menus.length)} for ${category.name} from our vegetarian kitchen in Hyderabad, with the price per person.` : `Vegetarian catering for ${category.name} from our kitchen in Hyderabad.`);
 }
 
 export default async function CategoryPage({ params }: PageProps<"/categories/[slug]">) {
@@ -52,8 +53,17 @@ export default async function CategoryPage({ params }: PageProps<"/categories/[s
           </div>
         )}
         <DishPhotos dishes={dishes} />
-        <h2 className="mb-6 text-2xl text-green">{dishes.length > 0 ? `${count(menus.length)} with ${name.toLowerCase()}` : count(menus.length)}</h2>
-        <MenuGrid menus={menus} event={event?.slug} />
+        {menus.length > 0 ? (
+          <>
+            <h2 className="mb-6 text-2xl text-green">{dishes.length > 0 ? `${count(menus.length)} with ${name.toLowerCase()}` : count(menus.length)}</h2>
+            <MenuGrid menus={menus} event={event?.slug} />
+          </>
+        ) : (
+          <>
+            <p className="mb-5 text-lg">Choose every dish yourself. We check your list and tell you the price before you pay.</p>
+            <ButtonLink href="/catering/make-your-own">Make your own menu</ButtonLink>
+          </>
+        )}
       </div>
       <Section title="Other categories" tone="sand">
         <CategoryCards except={slug} />

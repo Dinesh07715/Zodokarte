@@ -31,7 +31,7 @@ export async function CategoryCards({ except }: { except?: string }) {
               menus={menus}
               href={`/categories/${slug}`}
               link={<>See menus<span className="sr-only"> for {name.toLowerCase()}</span></>}
-              picture={photo ? <Photo {...photo} /> : <LeafMeal dishes={menus[0]!.dishes} label={`Drawing of the ${menus[0]!.name} served on a banana leaf`} className="size-full" />}
+              picture={photo ? <Photo {...photo} /> : <LeafMeal dishes={menus[0]?.dishes ?? variety} label={menus[0] ? `Drawing of the ${menus[0].name} served on a banana leaf` : "Drawing of many dishes on a banana leaf"} className="size-full" />}
             />
           );
         })}
@@ -72,7 +72,7 @@ function Card({ icon: Icon, name, text, menus, href, link, picture, isWide }: { 
       <div className={`flex grow flex-col p-6 ${isWide ? "sm:justify-center sm:p-8" : ""}`}>
         <h3 className="text-2xl text-green">{name}</h3>
         {text && <p className="mt-2">{text}</p>}
-        {menus && (
+        {!!menus?.length && (
           <ul className="mt-4 list-disc space-y-1 pl-5 text-muted marker:text-terracotta">
             {menus.slice(0, 4).map((menu) => (
               <li key={menu.slug}>
