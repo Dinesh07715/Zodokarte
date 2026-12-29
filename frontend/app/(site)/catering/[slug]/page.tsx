@@ -16,7 +16,9 @@ import { pageMetadata } from "@/lib/metadata";
 export const instant = false;
 
 export async function generateStaticParams() {
-  return (await getMenus()).map(({ slug }) => ({ slug }));
+  const menus = await getMenus();
+  // Next.js needs at least one page to build. While no menu is on sale, this one is "not found".
+  return menus.length > 0 ? menus.map(({ slug }) => ({ slug })) : [{ slug: "none-yet" }];
 }
 
 export async function generateMetadata({ params }: PageProps<"/catering/[slug]">): Promise<Metadata> {

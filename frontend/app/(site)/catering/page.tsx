@@ -19,7 +19,7 @@ export const metadata = pageMetadata(
 
 export default async function CateringPage() {
   const [menus, settings, deliverySlots] = await Promise.all([getMenus(), getSettings(), getDeliverySlots()]);
-  const meals = SLOTS.filter((meal) => deliverySlots[meal].length > 0 && menus.some((menu) => menu.meals.includes(meal)));
+  const meals = SLOTS.filter((meal) => deliverySlots[meal].length > 0 && (menus.length === 0 || menus.some((menu) => menu.meals.includes(meal))));
   return (
     <>
       <BreadcrumbData trail={[["Catering", "/catering"]]} />
