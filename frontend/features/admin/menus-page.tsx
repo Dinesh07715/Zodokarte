@@ -342,7 +342,7 @@ function DetailsForm({ menu, busy, onSave }: { menu: AdminMenu; busy: boolean; o
           <p className="text-muted">Customers can book this menu only for these meals. Tick at least one. The times are in Settings.</p>
         </fieldset>
       )}
-      <Checkbox label="Show on the home page" checked={draft.isFeatured} onChange={(e) => setDraft({ ...draft, isFeatured: e.target.checked })} />
+      <Checkbox label="Put it first on the home page" checked={draft.isFeatured} onChange={(e) => setDraft({ ...draft, isFeatured: e.target.checked })} />
       <div className="space-y-4 sm:col-span-2">
         <PhotoField label="Photograph" folder="menus" value={draft.imageUrl} onChange={(imageUrl) => setDraft((now) => ({ ...now, imageUrl }))} />
         <p className="text-muted">Without one, the website draws this menu on a banana leaf.</p>

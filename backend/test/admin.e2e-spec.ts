@@ -333,7 +333,13 @@ describe('deleting', () => {
     const again = await add('courses', { name: 'Test course', sortOrder: 90 });
     await add('dishes', { ...dish, name: 'Test one', categoryId: again });
     expect((await owner.post(`${V}/menus`).send({ ...menu, name: 'Test feast' }).expect(201)).body).toMatchObject({ slug: 'test-feast' });
-    expect(await t.prisma.auditLog.count({ where: { action: { endsWith: '.deleted' } } })).toBe(5);
+    // The same name again is refused, and says why. One that another menu had before gets an address of its own.
+    const twice = await owner.post(`${V}/menus`).send({ ...menu, name: 'test Feast' }).expect(409);
+    expect((twice.body as { error: object }).error).toMatchObject({ code: 'NAME_TAKEN', message: expect.stringContaining('You already have a menu called “Test feast”') as string });
+    await owner.put(`${V}/menus/test-feast`).send({ ...menu, name: 'Renamed feast' }).expect(200);
+    expect((await owner.post(`${V}/menus`).send({ ...menu, name: 'Test feast' }).expect(201)).body).toMatchObject({ slug: 'test-feast-2' });
+    await owner.delete(`${V}/menus/test-feast-2`).expect(204);
+    expect(await t.prisma.auditLog.count({ where: { action: { endsWith: '.deleted' } } })).toBe(6);
   });
 
   it('leaves the booking of a deleted menu as it was, and deletes a booking only when cancelled and without payment', async () => {

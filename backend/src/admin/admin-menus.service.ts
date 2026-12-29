@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import type { AuthUser } from '../auth/access.js';
-import { retired, slugOf } from '../common/reference.js';
+import { freeSlug, retired } from '../common/reference.js';
 import { mealsOf, type Meal } from '../common/meals.js';
 import type { CateringMenu, Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -22,13 +22,13 @@ export class AdminMenusService {
   /** New menus start hidden: they have no dishes yet. */
   async create(actor: AuthUser, dto: SaveMenuDto): Promise<string> {
     checkGuests(dto);
-    const slug = slugOf(dto.name);
-    await this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction(async (tx) => {
+      const slug = await freeSlug(dto.name, 'menu', (slug) => tx.cateringMenu.findUnique({ where: { slug }, select: { name: true } }));
       const row = await tx.cateringMenu.create({ data: { ...toData(dto), slug, isActive: false } });
       await this.audit.record(tx, actor, { action: 'menu.added', entityType: 'menu', entityId: slug, after: row });
       await this.saveMeals(tx, actor, row.id, dto.meals);
+      return slug;
     });
-    return slug;
   }
 
   /** The web address stays, because links to it may exist. Bookings already made keep their name and price. */
