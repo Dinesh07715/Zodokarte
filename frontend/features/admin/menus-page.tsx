@@ -1,9 +1,10 @@
 "use client";
 
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useState, type SetStateAction } from "react";
+import type { z } from "zod";
 import { ButtonLink } from "@/components/button-link";
 import { Button, Checkbox, ErrorNotice, Select, TextArea, TextField } from "@/components/form";
 import { TextLink } from "@/components/section";
@@ -35,6 +36,7 @@ export function MenusPage() {
       <div className="flex flex-wrap items-start justify-between gap-x-4 max-sm:mb-8">
         <AdminTitle title="Menus">
           <p>Your set menus and their prices. Changes show on the website at once; bookings already made keep their price.</p>
+          <p>Customers do not see a hidden menu. Press Show to put it on the website.</p>
           <TextLink href="#dish-categories">Go to dish categories</TextLink>
         </AdminTitle>
         <ButtonLink href="/admin/menus/new">Add menu</ButtonLink>
@@ -57,6 +59,7 @@ export function MenusPage() {
                   </p>
                 </div>
                 <span className={`ml-auto ${menu.isActive ? "text-muted" : "font-semibold text-terracotta"}`}>{menu.isActive ? "On the website" : "Hidden"}</span>
+                <VisibilityButton menu={menu} />
                 <DeleteButton name={menu.name} path={`/admin/menus/${encodeURIComponent(menu.slug)}`}>{MENU_DELETED}</DeleteButton>
               </li>
             ))}
@@ -65,6 +68,28 @@ export function MenusPage() {
       ))}
       <MenuCategories />
     </div>
+  );
+}
+
+function VisibilityButton({ menu }: { menu: z.output<typeof menuList>[number] }) {
+  const client = useQueryClient();
+  const change = useMutation({
+    mutationFn: () => requestChange(adminMenu, "PATCH", `/admin/menus/${encodeURIComponent(menu.slug)}/status`, { isActive: !menu.isActive }),
+    onSettled: () => client.invalidateQueries({ queryKey: ["admin"] }),
+  });
+  if (!menu.isActive && menu.dishCount === 0) return <p className="text-muted">Add dishes to show it</p>;
+  const label = menu.isActive ? "Hide" : "Show";
+  return (
+    <>
+      <Button variant={menu.isActive ? "secondary" : "primary"} busy={change.isPending} aria-label={`${label} ${menu.name}`} onClick={() => change.mutate()}>
+        {label}
+      </Button>
+      {change.error && (
+        <div className="order-last w-full">
+          <ErrorNotice error={change.error} />
+        </div>
+      )}
+    </>
   );
 }
 

@@ -14,7 +14,7 @@ export interface Category {
 /** Whether it is a kind of event or a menu category of the owner, and not a course. */
 export const isForMenus = ({ dishes }: Category) => dishes.length === 0;
 
-/** Kinds of event, the owner's other menu categories, then the courses. Only those that lead to a menu on sale. */
+/** Kinds of event, the owner's other menu categories, then the courses. A category without a menu on sale is left out, but an event stays: a menu of one's own can be asked for. */
 export async function getCategories(): Promise<Category[]> {
   const [menus, dishes, settings] = await Promise.all([getMenus(), getDishes(), getSettings()]);
   const courses = [...Map.groupBy(dishes, (dish) => dish.course.slug)].map(([slug, own]) => ({
@@ -42,5 +42,6 @@ export async function getCategories(): Promise<Category[]> {
     taken.add(slug);
     return { slug, name, dishes: [], menus: own };
   });
-  return [...events, ...others, ...courses].filter((category) => category.menus.length > 0);
+  const isOnSale = ({ menus }: Category) => menus.length > 0;
+  return [...events, ...others.filter(isOnSale), ...courses.filter(isOnSale)];
 }

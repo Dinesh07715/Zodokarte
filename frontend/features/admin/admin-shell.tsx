@@ -62,7 +62,6 @@ const ITEMS: Item[] = [
     ],
   },
   { label: "Offers", tabs: [{ href: "/admin/offers", label: "Offers", for: OWNERS }] },
-  { label: "Photos", tabs: [{ href: "/admin/photos", label: "Photos", for: OWNERS }] },
   { label: "Reviews", tabs: [{ href: "/admin/reviews", label: "Reviews", for: OWNERS }] },
   {
     label: "Settings",
