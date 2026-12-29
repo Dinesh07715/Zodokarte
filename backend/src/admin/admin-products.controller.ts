@@ -33,6 +33,13 @@ export class AdminProductsController {
     return this.products.saveCategory(user, id, dto);
   }
 
+  @Delete('product-categories/:id')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Delete a category. Its products stay.' })
+  removeCategory(@CurrentUser() user: AuthUser, @Id() id: string): Promise<void> {
+    return this.products.removeCategory(user, id);
+  }
+
   @StaffOnly()
   @Get('products')
   @ApiOkResponse({ type: [AdminProductResponse] })
@@ -60,6 +67,13 @@ export class AdminProductsController {
     return this.products.save(user, id, dto);
   }
 
+  @Delete('products/:id')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Delete a product. Orders of it stay as they are.' })
+  remove(@CurrentUser() user: AuthUser, @Id() id: string): Promise<void> {
+    return this.products.remove(user, id);
+  }
+
   @Patch('products/:id/status')
   @ApiOperation({ summary: 'Publish, unpublish or archive' })
   @ApiOkResponse({ type: AdminProductResponse })
@@ -77,6 +91,13 @@ export class AdminProductsController {
   @ApiOkResponse({ type: AdminProductResponse })
   saveVariant(@CurrentUser() user: AuthUser, @Id() id: string, @Id('variantId') variantId: string, @Body() dto: SaveVariantDto): Promise<AdminProductResponse> {
     return this.products.saveVariant(user, id, variantId, dto);
+  }
+
+  @Delete('products/:id/variants/:variantId')
+  @HttpCode(200)
+  @ApiOkResponse({ type: AdminProductResponse })
+  removeVariant(@CurrentUser() user: AuthUser, @Id() id: string, @Id('variantId') variantId: string): Promise<AdminProductResponse> {
+    return this.products.removeVariant(user, id, variantId);
   }
 
   @StaffOnly()

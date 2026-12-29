@@ -1,6 +1,6 @@
-import { Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import type { AuthUser } from '../auth/access.js';
-import { slugOf } from '../common/reference.js';
+import { retired, slugOf } from '../common/reference.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AuditService } from './audit.service.js';
@@ -48,6 +48,44 @@ export class AdminDishesService {
       await this.audit.record(tx, actor, { action: before ? 'dish.changed' : 'dish.added', entityType: 'dish', entityId: row.id, before: before && toDish(before), after: toDish(row) });
     });
     return this.list();
+  }
+
+  /** Gone from every menu and every day. Bookings keep the names of their dishes. */
+  async remove(actor: AuthUser, id: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const before = await tx.dish.findFirst({ where: { id, deletedAt: null }, include });
+      if (!before) throw new NotFoundException({ code: 'DISH_NOT_FOUND', message: 'This dish does not exist.' });
+      await this.checkMenusSurvive(tx, id);
+      await tx.menuCustomizationOption.deleteMany({ where: { replacementDishId: id } });
+      await tx.menuItem.deleteMany({ where: { dishId: id } });
+      await tx.dailyMenuItem.deleteMany({ where: { dishId: id } });
+      await tx.dish.update({ where: { id }, data: { deletedAt: new Date(), isActive: false, isFeatured: false, slug: retired(before.slug, id) } });
+      await this.audit.record(tx, actor, { action: 'dish.deleted', entityType: 'dish', entityId: id, before: toDish(before) });
+    });
+  }
+
+  /** Every dish has a course, so only an empty one can go. */
+  async removeCourse(actor: AuthUser, id: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const before = await tx.dishCategory.findUniqueOrThrow({ where: { id }, include: { dishes: { where: { deletedAt: null }, select: { name: true }, orderBy: { name: 'asc' } } } });
+      if (before.dishes.length > 0) {
+        throw new ConflictException({ code: 'CATEGORY_IN_USE', message: `${before.name} still has ${before.dishes.map(({ name }) => name).join(', ')}. Delete these, or give them another category, under Catering, Products.` });
+      }
+      // Deleted dishes, which old bookings point to, need some course too.
+      const other = await tx.dishCategory.findFirst({ where: { id: { not: id } } });
+      if (other) await tx.dish.updateMany({ where: { categoryId: id }, data: { categoryId: other.id } });
+      else if ((await tx.dish.count({ where: { categoryId: id } })) > 0) throw new ConflictException({ code: 'CATEGORY_IN_USE', message: 'This is the last category. Add another one first.' });
+      await tx.dishCategory.delete({ where: { id } });
+      await this.audit.record(tx, actor, { action: 'course.deleted', entityType: 'course', entityId: id, before });
+    });
+  }
+
+  /** Its menus stay, without a category. */
+  async removeMenuCategory(actor: AuthUser, id: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const before = await tx.menuCategory.delete({ where: { id } });
+      await this.audit.record(tx, actor, { action: 'menu_category.deleted', entityType: 'menu_category', entityId: id, before });
+    });
   }
 
   /** A hidden dish vanishes from menus. No menu on sale may end up without any. */

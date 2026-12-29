@@ -10,11 +10,13 @@ import { rupees } from "@/lib/format";
 import { AdminTitle } from "./admin-shell";
 import { adminProduct, type AdminProduct } from "./api";
 import { useCategories } from "./category-field";
+import { DeleteButton } from "./delete-button";
 import { LoadState } from "@/components/loading";
 import { SimpleRowsSkeleton } from "@/components/skeletons";
 
 export const PRODUCT_STATUS_NAMES: Record<AdminProduct["status"], string> = { DRAFT: "Hidden", ACTIVE: "On the website", ARCHIVED: "Archived, hidden" };
 
+export const PRODUCT_DELETED = "Orders already made stay, with their packs and prices.";
 const NO_CATEGORY = "No category";
 
 export function ProductsPage() {
@@ -49,7 +51,8 @@ export function ProductsPage() {
                     </Link>
                     {p.variants.length > 0 && <p>{p.variants.map((v) => `${v.label}: ${rupees(v.price)}, ${v.quantity - v.reserved} to sell`).join(". ")}</p>}
                   </div>
-                  <span className={p.status === "ACTIVE" ? "text-muted" : "font-semibold text-terracotta"}>{PRODUCT_STATUS_NAMES[p.status]}</span>
+                  <span className={`ml-auto ${p.status === "ACTIVE" ? "text-muted" : "font-semibold text-terracotta"}`}>{PRODUCT_STATUS_NAMES[p.status]}</span>
+                  {isOwner && <DeleteButton name={p.name} path={`/admin/products/${p.id}`}>{PRODUCT_DELETED}</DeleteButton>}
                 </li>
               ))}
             </ul>

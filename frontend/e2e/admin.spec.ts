@@ -105,12 +105,25 @@ test("a new menu is seen by visitors at once, and gone at once when hidden", asy
   await page.goto(address);
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
   await expect(page.getByRole("contentinfo")).toBeVisible();
-  // Out of use again, so that it does not pile up in the lists.
+  // Deleted again, after a second press.
+  const remove = async (what: string) => {
+    await page.getByRole("button", { name: `Delete ${what}`, exact: true }).click();
+    await page.getByRole("button", { name: "Keep it" }).click();
+    await page.getByRole("button", { name: `Delete ${what}`, exact: true }).click();
+    await expectAccessible(page);
+    await page.getByRole("button", { name: "Yes, delete it" }).click();
+    await expect(page.getByRole("button", { name: `Delete ${what}`, exact: true })).toHaveCount(0);
+  };
+  await page.goto("/admin/menus");
+  await page.getByRole("button", { name: "Delete Rice", exact: true }).click();
+  await page.getByRole("button", { name: "Yes, delete it" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Rice still has" })).toBeVisible();
+  await page.getByRole("button", { name: "Keep it" }).click();
+  await remove(category);
+  await expect(page.getByRole("link", { name })).toBeVisible();
+  await remove(name);
   await page.goto("/admin/dishes");
-  await page.getByRole("button", { name: `Change ${dish}` }).click();
-  await page.getByLabel(/^In use/).uncheck();
-  await page.getByRole("button", { name: "Save product" }).click();
-  await expect(page.getByRole("button", { name: `Change ${dish}` })).toBeVisible();
+  await remove(dish);
 });
 
 test("a review is shown to visitors, and gone when deleted", async ({ page }) => {

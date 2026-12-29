@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import type { AuthUser } from '../auth/access.js';
-import { newReference, slugOf } from '../common/reference.js';
+import { newReference, retired, slugOf } from '../common/reference.js';
 import { money } from '../common/response.js';
 import type { Prisma, ProductStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -78,6 +78,15 @@ export class AdminProductsService {
       if (photo !== undefined) await this.savePhoto(tx, actor, snackPhotoKey(row.slug), photo);
     });
     return this.listCategories();
+  }
+
+  /** Its products stay, without a category. */
+  async removeCategory(actor: AuthUser, id: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const before = await tx.productCategory.delete({ where: { id } });
+      await this.savePhoto(tx, actor, snackPhotoKey(before.slug), null);
+      await this.audit.record(tx, actor, { action: 'category.deleted', entityType: 'category', entityId: id, before });
+    });
   }
 
   /** Category photos are one setting, so the others in it are kept. */
@@ -163,6 +172,25 @@ export class AdminProductsService {
         UPDATE inventory SET quantity = quantity + ${change}, updated_at = now()
         WHERE variant_id = ${variantId}::uuid AND quantity + ${change} >= reserved`;
       if (changed === 0) throw new ConflictException({ code: 'STOCK_PROMISED', message: 'That would leave fewer packs than orders are waiting for.' });
+    });
+  }
+
+  /** Gone for everyone. Orders keep it, and those under way can still be packed or cancelled. */
+  async remove(actor: AuthUser, id: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const before = await this.load(tx, id);
+      await tx.cartItem.deleteMany({ where: { variant: { productId: id } } });
+      await tx.product.update({ where: { id }, data: { deletedAt: new Date(), status: 'ARCHIVED', isFeatured: false, slug: retired(before.slug, id) } });
+      await this.audit.record(tx, actor, { action: 'product.deleted', entityType: 'product', entityId: id, before: toProduct(before) });
+    });
+  }
+
+  removeVariant(actor: AuthUser, id: string, variantId: string): Promise<AdminProductResponse> {
+    return this.change(actor, id, 'product.pack_deleted', async (tx, before) => {
+      const variant = before.variants.find((one) => one.id === variantId);
+      if (!variant) throw new NotFoundException();
+      await tx.cartItem.deleteMany({ where: { variantId } });
+      await tx.productVariant.update({ where: { id: variantId }, data: { deletedAt: new Date(), isActive: false, label: retired(variant.label, variantId) } });
     });
   }
 

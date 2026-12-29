@@ -14,6 +14,7 @@ import { request } from "@/lib/browser-api";
 import { dateTime, phoneNumber, whatsappLink } from "@/lib/format";
 import { AdminTitle } from "./admin-shell";
 import { useChange, useMayChange } from "./api";
+import { DeleteButton } from "./delete-button";
 import { ListFilter, NoteList, Pager, toQuery } from "./list-parts";
 import { LoadState } from "@/components/loading";
 import { RecordSkeleton, RowsSkeleton } from "./skeletons";
@@ -121,6 +122,7 @@ export function AdminCallbackPage({ params }: { params: Promise<{ id: string }> 
                 {ACTIONS[next]}
               </Button>
             ))}
+            <DeleteButton name={`the request of ${c.name}`} path={path} backTo="/admin/callbacks">Your notes on it go too.</DeleteButton>
           </div>
           <ErrorNotice error={status.error} />
         </section>}

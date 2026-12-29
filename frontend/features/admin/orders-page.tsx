@@ -11,6 +11,7 @@ import { OrderDetails } from "@/features/orders/order-details";
 import { request } from "@/lib/browser-api";
 import { dateTime, mapLink, phoneNumber, rupees } from "@/lib/format";
 import { AdminTitle } from "./admin-shell";
+import { DeleteButton } from "./delete-button";
 import { adminOrder, orderList, useChange, useMayChange } from "./api";
 import { OrderSlip } from "./kitchen-slip";
 import { PaymentsFor } from "./payments-page";
@@ -98,6 +99,13 @@ export function AdminOrderPage({ params }: { params: Promise<{ number: string }>
         {order.status === "PLACED" && "Not paid yet. The packs are set aside; accept it only once you have agreed the payment with the customer."}
         {order.status === "READY_FOR_DISPATCH" && "Sending it out takes the packs out of your stock."}
       </StatusChange>
+      {mayChange && order.status === "CANCELLED" && (
+        <div className="mb-8 flex">
+          <DeleteButton name={`order ${order.orderNumber}`} path={path} backTo="/admin/orders">
+            The customer no longer sees it either. An order with a payment cannot be deleted: it belongs to your records.
+          </DeleteButton>
+        </div>
+      )}
       <OrderSlip order={order} />
       <ContactCustomer {...order.contact} about={`order ${order.orderNumber}`} />
       <OrderDetails order={order} />

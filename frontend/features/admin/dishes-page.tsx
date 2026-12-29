@@ -9,6 +9,7 @@ import { request } from "@/lib/browser-api";
 import { AdminTitle } from "./admin-shell";
 import { adminDishes, useChange, type AdminDish } from "./api";
 import { useGroups } from "./category-field";
+import { DeleteButton } from "./delete-button";
 import { useDraft } from "./use-draft";
 import { PhotoField } from "./photo-field";
 import { LoadState } from "@/components/loading";
@@ -56,7 +57,7 @@ export function DishesPage() {
                 {open === dish.id ? (
                   <DishForm dish={dish} onClose={() => setOpen(null)} />
                 ) : (
-                  <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                     {dish.imageUrl && <Image src={dish.imageUrl} alt="" width={64} height={64} className="size-16 rounded-md object-cover" />}
                     <div className="min-w-0 flex-1 basis-60">
                       <p className="text-lg font-medium">{dish.name}</p>
@@ -67,6 +68,9 @@ export function DishesPage() {
                     <Button variant="secondary" aria-label={`Change ${dish.name}`} onClick={() => setOpen(dish.id)}>
                       Change
                     </Button>
+                    <DeleteButton name={dish.name} path={`/admin/dishes/${dish.id}`}>
+                      {dish.menus.length > 0 && `It also goes from ${dish.menus.join(", ")}. `}Bookings already made stay as they are.
+                    </DeleteButton>
                   </div>
                 )}
               </li>

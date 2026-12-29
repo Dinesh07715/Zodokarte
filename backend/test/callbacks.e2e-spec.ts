@@ -72,6 +72,8 @@ describe('handling callbacks', () => {
     expect(JSON.stringify(done.body)).not.toMatch(/ipAddress/);
     expect(await t.prisma.auditLog.count({ where: { action: 'callback.status_changed' } })).toBe(2);
     await staff.get(`${V1}/admin/callbacks/${randomUUID()}`).expect(404);
+    await staff.delete(path).expect(204);
+    await staff.get(path).expect(404);
   });
 
   it('is closed to visitors and customers', async () => {

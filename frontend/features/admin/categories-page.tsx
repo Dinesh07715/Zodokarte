@@ -13,6 +13,7 @@ import { AdminTitle } from "./admin-shell";
 import { adminCategories, groups, menuList, useChange } from "./api";
 import { useCategories, useGroups } from "./category-field";
 import { CategoryPhotos, type Picture } from "./category-photos";
+import { DeleteButton } from "./delete-button";
 import { useDishes } from "./dishes-page";
 import { PhotoField } from "./photo-field";
 
@@ -64,7 +65,7 @@ export function SnackCategoriesPage() {
   return (
     <div className="max-w-3xl space-y-14">
       <AdminTitle title="Snack categories">
-        <p>You choose one when you add a product. Hiding a category also hides its products.</p>
+        <p>You choose one when you add a product. Hiding a category also hides its products. Deleting it does not: they stay, without a category.</p>
       </AdminTitle>
       <CategoryList path="product-categories" query={query} rows={query.data?.map(({ productCount, ...row }) => ({ ...row, count: productCount }))} title="Your categories" one="category" noun={["product", "products"]} />
       <section>
@@ -143,7 +144,7 @@ function CategoryList({ path, query, rows, title, one, noun, help }: ListProps) 
             {open === row.id ? (
               <RowForm path={path} row={row} onClose={() => setOpen(null)} />
             ) : (
-              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                 {row.photo && <Image src={row.photo} alt="" width={64} height={64} className="size-16 rounded-full object-cover" />}
                 <div className="min-w-0 flex-1 basis-60">
                   <p className="text-lg font-medium">{row.name}</p>
@@ -156,6 +157,9 @@ function CategoryList({ path, query, rows, title, one, noun, help }: ListProps) 
                 <Button variant="secondary" aria-label={`Change ${row.name}`} onClick={() => setOpen(row.id)}>
                   Change
                 </Button>
+                <DeleteButton name={row.name} path={`/admin/${path}/${row.id}`}>
+                  {path === "courses" ? "Only an empty category can go, because every dish needs one." : row.count > 0 && `Its ${row.count === 1 ? noun[0] : noun[1]} will stay, without a category.`}
+                </DeleteButton>
               </div>
             )}
           </li>

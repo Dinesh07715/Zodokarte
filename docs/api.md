@@ -28,13 +28,14 @@ Base path `/api/v1`. Swagger UI is at `/docs` on the API host (off in production
 | `GET /admin/availability` | **Staff.** Load and blocks by date |
 | `PUT /admin/availability/:date/:slot`; `POST /admin/availability` | **Admin.** Close or limit a date; close or open many at once |
 | `GET`, `PATCH /admin/settings` | **Admin.** Business settings; `null` is pending configuration |
-| `/admin/menus`, `/admin/menus/:slug`, `…/status`, `…/dishes`, `…/swaps`, `…/addons` | **Admin.** Menus, their dishes and prices, swaps and extras |
-| `/admin/dishes`, `/admin/courses`, `/admin/menu-categories` | **Admin** (staff may list dishes). Every change answers with the whole list |
+| `/admin/menus`, `/admin/menus/:slug`, `…/status`, `…/dishes`, `…/swaps`, `…/addons` | **Admin.** Menus, their dishes and prices, swaps and extras. `DELETE` keeps the bookings of the menu |
+| `/admin/dishes`, `/admin/courses`, `/admin/menu-categories` | **Admin** (staff may list dishes). Every change answers with the whole list, except `DELETE`. A course with dishes cannot be deleted |
 | `GET /admin/daily-menus?from&days`; `PUT`, `DELETE …/:date` | **Staff.** What is cooked each day |
 | `GET /admin/dashboard`, `/admin/attention`, `/admin/search?q` | **Staff.** Figures (money only for admins), what waits, finding things |
 | `GET /admin/reports?from&to` | **Admin.** Revenue by day and month, sales, popular menus and snacks, open payments |
 | `GET /admin/customers`, `…/:id`; `PATCH …/:id/status` | **Staff.** Customers and their history. **Admin.** Suspend or reactivate |
-| `/admin/staff`, `…/:id`, `…/:id/password`; `POST /auth/staff/password` | **Super admin.** Staff accounts. **Staff.** Change their own password |
+| `/admin/staff`, `…/:id`, `…/:id/password`; `POST /auth/staff/password` | **Super admin.** Staff accounts, also deleting them. **Staff.** Change their own password |
+| `DELETE /admin/bookings/:number`, `/admin/orders/:number`, `/admin/callbacks/:id` | **Admin.** Bookings and orders only when cancelled and without any payment |
 | `/admin/reviews` | **Admin.** What customers told the owner |
 | `GET`, `POST /admin/uploads` | **Admin.** Permission to send one photograph to Cloudinary |
 | `GET /snacks/products?search&category&packaging&inStock&sort&featured` | Published snacks that have a price |
@@ -47,7 +48,7 @@ Base path `/api/v1`. Swagger UI is at `/docs` on the API host (off in production
 | `POST /orders`; `GET /orders`, `/orders/:number`; `POST /orders/:number/cancel` | **Customer.** Order what is in the cart, follow it, cancel it before it is accepted |
 | `GET /admin/orders`, `/admin/orders/:number`; `PATCH …/status`; `PUT …/delivery` | **Staff.** Handle snack orders, correct the delivery details |
 | `GET /admin/products`, `/admin/product-categories`; `POST …/variants/:id/stock` | **Staff.** See products and count stock |
-| `/admin/products`, `…/status`, `…/variants`, `…/images`, `/admin/product-categories` | **Admin.** Change products, packs, prices and categories |
+| `/admin/products`, `…/status`, `…/variants`, `…/images`, `/admin/product-categories` | **Admin.** Change or delete products, packs, prices and categories |
 | `GET /admin/delivery`; `PUT …/catering`, `…/snacks`; `PUT …/zones`; `PUT`, `DELETE …/pincodes/:pincode` | **Admin.** Delivery charges of catering and of snacks, each saved by itself; distance bands and minimum orders for snacks; road distances, and today's requests to Google Maps |
 | `POST /admin/bookings/:number/delivery-charge` | **Staff.** Set the delivery charge of a booking whose distance was not known, once and before payment |
 | `GET /delivery/zones` | Snack delivery bands |

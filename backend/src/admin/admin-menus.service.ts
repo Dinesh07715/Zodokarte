@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import type { AuthUser } from '../auth/access.js';
-import { slugOf } from '../common/reference.js';
+import { retired, slugOf } from '../common/reference.js';
 import type { CateringMenu, Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AuditService } from './audit.service.js';
@@ -52,6 +52,16 @@ export class AdminMenusService {
       for (const [sortOrder, dishId] of dishIds.entries()) {
         await tx.menuItem.upsert({ where: { menuId_dishId: { menuId: menu.id, dishId } }, create: { menuId: menu.id, dishId, sortOrder }, update: { sortOrder } });
       }
+    });
+  }
+
+  /** Gone for everyone. Its bookings keep it, with the name, dishes and price they were made with. */
+  async remove(actor: AuthUser, slug: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const before = await tx.cateringMenu.findFirst({ where: { slug, deletedAt: null } });
+      if (!before) throw new NotFoundException({ code: 'MENU_NOT_FOUND', message: 'This menu does not exist.' });
+      await tx.cateringMenu.update({ where: { id: before.id }, data: { deletedAt: new Date(), isActive: false, categoryId: null, slug: retired(slug, before.id) } });
+      await this.audit.record(tx, actor, { action: 'menu.deleted', entityType: 'menu', entityId: slug, before });
     });
   }
 

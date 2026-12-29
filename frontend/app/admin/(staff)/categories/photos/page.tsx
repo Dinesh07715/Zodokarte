@@ -8,5 +8,5 @@ export const metadata = { title: "Category photos" };
 export default async function Page() {
   const { events } = await getSettings();
   const others = (await getCategories()).filter((category) => isForMenus(category) && !category.event);
-  return <CategoryPhotosPage pictures={[...[...allEvents(events), ...others].map(({ slug, name }) => ({ key: slug, name })), OWN_MENU_CARD]} />;
+  return <CategoryPhotosPage pictures={[...[...allEvents(events).filter(({ isDeleted }) => !isDeleted), ...others].map(({ slug, name }) => ({ key: slug, name })), OWN_MENU_CARD]} />;
 }

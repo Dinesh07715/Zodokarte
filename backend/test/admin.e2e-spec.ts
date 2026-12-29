@@ -298,6 +298,115 @@ describe('dashboard and reports', () => {
   });
 });
 
+describe('deleting', () => {
+  const V = `${V1}/admin`;
+  type Row = { id: string; name: string };
+  const add = async (path: string, body: object) => ((await owner.post(`${V}/${path}`).send(body).expect(201)).body as Row[]).find((row) => row.name === (body as Row).name)!.id;
+  const dish = { isPremium: false, isFeatured: false, rotatesDaily: false, isActive: true, imageUrl: null };
+  const menu = { categoryId: null, pricePerPerson: '199.50', minGuests: 20, maxGuests: null, isFeatured: false, sortOrder: 90, imageUrl: null };
+
+  it('takes dishes, menus and their categories away, and gives their names back', async () => {
+    const course = await add('courses', { name: 'Test course', sortOrder: 90 });
+    const kind = await add('menu-categories', { name: 'Test kind', sortOrder: 90 });
+    const [first, second] = [await add('dishes', { ...dish, name: 'Test one', categoryId: course }), await add('dishes', { ...dish, name: 'Test two', categoryId: course })];
+    await owner.post(`${V}/menus`).send({ ...menu, name: 'Test feast', categoryId: kind }).expect(201);
+    await owner.put(`${V}/menus/test-feast/dishes`).send({ dishIds: [first, second] }).expect(200);
+    await owner.patch(`${V}/menus/test-feast/status`).send({ isActive: true }).expect(200);
+    await owner.put(`${V}/daily-menus/${today}`).send({ note: 'test', isPublished: true, items: [{ dishId: first, isAvailable: true }] }).expect(200);
+
+    await owner.delete(`${V}/dishes/${first}`).expect(204);
+    await owner.delete(`${V}/dishes/${first}`).expect(404);
+    expect((await t.agent().get(`${V1}/catering/menus/test-feast`).expect(200)).text).not.toContain('Test one');
+    expect((await owner.get(`${V}/daily-menus?from=${today}&days=1`).expect(200)).text).not.toContain('Test one');
+    // The last dish of a menu on sale, and a course with dishes, have to stay.
+    expect(code(await owner.delete(`${V}/dishes/${second}`).expect(422))).toBe('MENU_EMPTY');
+    expect(code(await owner.delete(`${V}/courses/${course}`).expect(409))).toBe('CATEGORY_IN_USE');
+
+    await owner.delete(`${V}/menu-categories/${kind}`).expect(204);
+    expect((await owner.get(`${V}/menus/test-feast`).expect(200)).body).toMatchObject({ category: null, isActive: true });
+    await owner.delete(`${V}/menus/test-feast`).expect(204);
+    await t.agent().get(`${V1}/catering/menus/test-feast`).expect(404);
+    expect((await owner.get(`${V}/menus`).expect(200)).text).not.toContain('Test feast');
+    await owner.delete(`${V}/dishes/${second}`).expect(204);
+    await owner.delete(`${V}/courses/${course}`).expect(204);
+
+    const again = await add('courses', { name: 'Test course', sortOrder: 90 });
+    await add('dishes', { ...dish, name: 'Test one', categoryId: again });
+    expect((await owner.post(`${V}/menus`).send({ ...menu, name: 'Test feast' }).expect(201)).body).toMatchObject({ slug: 'test-feast' });
+    expect(await t.prisma.auditLog.count({ where: { action: { endsWith: '.deleted' } } })).toBe(5);
+  });
+
+  it('leaves the booking of a deleted menu as it was, and deletes a booking only when cancelled and without payment', async () => {
+    const number = await book();
+    const before = (await customer.get(`${V1}/bookings/${number}`).expect(200)).body as object;
+    const { id: menuId, slug } = await t.prisma.cateringMenu.findUniqueOrThrow({ where: { slug: 'festive-veg-spread' } });
+    try {
+      await owner.delete(`${V}/menus/${slug}`).expect(204);
+      const after = (await customer.get(`${V1}/bookings/${number}`).expect(200)).body as { price: object };
+      expect(after).toMatchObject({ price: (before as { price: object }).price, bookingNumber: number });
+      expect(code(await owner.delete(`${V}/bookings/${number}`).expect(409))).toBe('NOT_DELETABLE');
+      await owner.patch(`${V}/bookings/${number}/status`).send({ status: 'CANCELLED', note: 'A test' }).expect(200);
+      await owner.delete(`${V}/bookings/${number}`).expect(204);
+      await customer.get(`${V1}/bookings/${number}`).expect(404);
+    } finally {
+      await t.prisma.cateringMenu.update({ where: { id: menuId }, data: { slug, deletedAt: null, isActive: true } });
+    }
+  });
+
+  it('takes products, packs and snack categories away, but not from orders under way', async () => {
+    const number = await order();
+    const { productId, id: packId } = await t.prisma.productVariant.findUniqueOrThrow({ where: { sku: 'sample-dry-mixture-250 g' } });
+    await owner.post(`${V}/products/${productId}/variants`).send({ label: 'Test pack', price: '10.00', isActive: true }).expect(201);
+    await customer.post(`${V1}/cart/items`).send({ variantId: packId, quantity: 1 }).expect(200);
+    const left = (await owner.delete(`${V}/products/${productId}/variants/${packId}`).expect(200)).body as { variants: { id: string }[] };
+    expect(left.variants.map((v) => v.id)).not.toContain(packId);
+    expect((await customer.get(`${V1}/cart`).expect(200)).text).not.toContain(packId);
+    await owner.delete(`${V}/products/${productId}`).expect(204);
+    await owner.get(`${V}/products/${productId}`).expect(404);
+    await t.agent().get(`${V1}/snacks/products/sample-dry-mixture`).expect(404);
+
+    expect((await customer.get(`${V1}/orders/${number}`).expect(200)).text).toContain('250 g');
+    const stock = () => t.prisma.inventory.findUniqueOrThrow({ where: { variantId: packId } });
+    expect((await stock()).reserved).toBe(2);
+    expect(code(await owner.delete(`${V}/orders/${number}`).expect(409))).toBe('NOT_DELETABLE');
+    await owner.patch(`${V}/orders/${number}/status`).send({ status: 'CANCELLED', note: 'A test' }).expect(200);
+    expect((await stock()).reserved).toBe(0);
+    await owner.delete(`${V}/orders/${number}`).expect(204);
+    await customer.get(`${V1}/orders/${number}`).expect(404);
+
+    const kind = await add('product-categories', { name: 'Test sweets', sortOrder: 90, isActive: true, photo: PHOTO });
+    await owner.delete(`${V}/product-categories/${kind}`).expect(204);
+    expect((await t.agent().get(`${V1}/settings/public`).expect(200)).text).not.toContain('test-sweets');
+  });
+
+  it('never deletes a booking or an order with a payment', async () => {
+    const numbers = { bookings: await book(), orders: await order() };
+    for (const [kind, number] of Object.entries(numbers)) {
+      const { balanceAmount } = (await owner.get(`${V}/${kind}/${number}`).expect(200)).body as { balanceAmount: string };
+      await pay(number, balanceAmount);
+      await owner.patch(`${V}/${kind}/${number}/status`).send({ status: 'CANCELLED', note: 'A test' }).expect(200);
+      expect(code(await owner.delete(`${V}/${kind}/${number}`).expect(409))).toBe('NOT_DELETABLE');
+    }
+  });
+
+  it('shuts a deleted member of staff out, and lets them be added again', async () => {
+    const person = { name: 'Ravi', email: 'ravi@example.com', role: 'ADMIN', password: STAFF_PASSWORD };
+    const find = (body: unknown) => (body as { id: string; email: string }[]).find(({ email }) => email === person.email);
+    const { id: personId } = find((await superAdmin.post(`${V}/staff`).send(person).expect(201)).body)!;
+    const ravi = t.agent();
+    const login = { email: person.email, password: person.password };
+    await ravi.post(`${V1}/auth/staff/login`).send(login).expect(204);
+    await owner.delete(`${V}/staff/${personId}`).expect(403);
+    expect(find((await superAdmin.delete(`${V}/staff/${personId}`).expect(200)).body)).toBeUndefined();
+    await ravi.get(`${V}/menus`).expect(401);
+    await t.agent().post(`${V1}/auth/staff/login`).send(login).expect(401);
+    expect(find((await superAdmin.post(`${V}/staff`).send({ ...person, role: 'STAFF' }).expect(201)).body)).toMatchObject({ id: personId, role: 'STAFF', status: 'ACTIVE' });
+    await ravi.post(`${V1}/auth/staff/login`).send(login).expect(204);
+    const me = await t.prisma.user.findUniqueOrThrow({ where: { email: 'super_admin@example.com' } });
+    expect(code(await superAdmin.delete(`${V}/staff/${me.id}`).expect(422))).toBe('OWN_ACCOUNT');
+  });
+});
+
 describe('photographs', () => {
   it('get a signature without the secret', async () => {
     const res = await owner.post(`${V1}/admin/uploads`).send({ folder: 'menus' }).expect(200);

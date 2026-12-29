@@ -1,8 +1,8 @@
-import { Body, ConflictException, Controller, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, ConflictException, Controller, Delete, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
-import { CurrentUser, StaffOnly, type AuthUser } from '../auth/access.js';
+import { CurrentUser, Roles, StaffOnly, type AuthUser } from '../auth/access.js';
 import { NEXT_CALLBACK_STATUSES } from '../callbacks/callback-rules.js';
 import { AdminCallbackSummary } from '../callbacks/callbacks.dto.js';
 import { toCallback } from '../callbacks/callbacks.service.js';
@@ -83,6 +83,17 @@ export class AdminCallbacksController {
       await this.audit.record(tx, user, { action: 'callback.status_changed', entityType: 'callback', entityId: id, before: { status: before.status }, after: { status } });
     });
     return this.get(id);
+  }
+
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Delete(':id')
+  @HttpCode(204)
+  async remove(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    const { status, preferredAt } = await this.get(id);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.callbackRequest.delete({ where: { id } });
+      await this.audit.record(tx, user, { action: 'callback.deleted', entityType: 'callback', entityId: id, before: { status, preferredAt } });
+    });
   }
 
   @Post(':id/notes')
