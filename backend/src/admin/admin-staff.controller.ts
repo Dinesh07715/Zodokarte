@@ -1,4 +1,4 @@
-import { Body, ConflictException, Controller, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Patch, Post, UnprocessableEntityException } from '@nestjs/common';
+import { Body, ConflictException, Controller, Delete, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Patch, Post, UnprocessableEntityException } from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsEmail, IsEnum, IsIn, IsNotEmpty, MaxLength } from 'class-validator';
@@ -50,10 +50,15 @@ export class AdminStaffController {
   @Post()
   @ApiCreatedResponse({ type: [StaffResponse] })
   async add(@CurrentUser() actor: AuthUser, @Body() { name, email, role, password }: AddStaffDto): Promise<StaffResponse[]> {
-    if (await this.prisma.user.findUnique({ where: { email } })) throw new ConflictException({ code: 'EMAIL_TAKEN', message: 'There is already an account with this email.' });
+    const known = await this.prisma.user.findUnique({ where: { email } });
+    if (known && !known.deletedAt) throw new ConflictException({ code: 'EMAIL_TAKEN', message: 'There is already an account with this email.' });
     const passwordHash = await hashPassword(password);
     await this.prisma.$transaction(async (tx) => {
-      const { id } = await tx.user.create({ data: { email, role, passwordHash, profile: { create: { fullName: name } } } });
+      const fresh = { role, passwordHash, status: 'ACTIVE' as const, deletedAt: null, failedLoginAttempts: 0, lockedUntil: null };
+      // Somebody who was deleted and comes back keeps the notes they wrote.
+      const { id } = known
+        ? await tx.user.update({ where: { id: known.id }, data: { ...fresh, profile: { upsert: { create: { fullName: name }, update: { fullName: name } } } } })
+        : await tx.user.create({ data: { ...fresh, email, profile: { create: { fullName: name } } } });
       await this.audit.record(tx, actor, { action: 'staff.added', entityType: 'user', entityId: id, after: { email, role } });
     });
     return this.list();
@@ -72,6 +77,14 @@ export class AdminStaffController {
   @ApiOperation({ summary: 'Give someone a new password when they have lost theirs' })
   async setPassword(@CurrentUser() actor: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() { password }: SetPasswordDto): Promise<void> {
     await this.update(actor, id, 'staff.password_reset', { passwordHash: await hashPassword(password), failedLoginAttempts: 0, lockedUntil: null }, undefined);
+  }
+
+  @Delete(':id')
+  @ApiOperation({ summary: 'Delete an account. What they did stays on record.' })
+  @ApiOkResponse({ type: [StaffResponse] })
+  async remove(@CurrentUser() actor: AuthUser, @Param('id', ParseUUIDPipe) id: string): Promise<StaffResponse[]> {
+    await this.update(actor, id, 'staff.deleted', { deletedAt: new Date(), status: 'SUSPENDED' }, undefined);
+    return this.list();
   }
 
   private async update(actor: AuthUser, id: string, action: string, data: Prisma.UserUpdateInput, after: object | undefined): Promise<void> {

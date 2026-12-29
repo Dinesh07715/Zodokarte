@@ -14,6 +14,7 @@ import { AdminTitle } from "./admin-shell";
 import { adminDishes, adminMenu, menuList, requestChange, useChange, type AdminMenu } from "./api";
 import { MenuCategories } from "./categories-page";
 import { CategoryField, useGroups, useMenuCategoryChoice } from "./category-field";
+import { DeleteButton } from "./delete-button";
 import { DishPicker, type PickableDish } from "./dish-picker";
 import { DISHES_KEY, useDishes } from "./dishes-page";
 import { FreshForm, useFreshAfter } from "./fresh-form";
@@ -24,6 +25,7 @@ import { SimpleRowsSkeleton } from "@/components/skeletons";
 import { EditorSkeleton } from "./skeletons";
 
 const NO_CATEGORY = "No category";
+const MENU_DELETED = "Bookings already made stay, with their dishes and price.";
 
 export function MenusPage() {
   const query = useQuery({ queryKey: ["admin", "menus"], queryFn: () => request(menuList, "GET", "/admin/menus"), refetchOnMount: "always" });
@@ -54,7 +56,8 @@ export function MenusPage() {
                     {rupees(menu.pricePerPerson)} per person, {menu.dishCount} {menu.dishCount === 1 ? "dish" : "dishes"}
                   </p>
                 </div>
-                <span className={menu.isActive ? "text-muted" : "font-semibold text-terracotta"}>{menu.isActive ? "On the website" : "Hidden"}</span>
+                <span className={`ml-auto ${menu.isActive ? "text-muted" : "font-semibold text-terracotta"}`}>{menu.isActive ? "On the website" : "Hidden"}</span>
+                <DeleteButton name={menu.name} path={`/admin/menus/${encodeURIComponent(menu.slug)}`}>{MENU_DELETED}</DeleteButton>
               </li>
             ))}
           </ul>
@@ -77,7 +80,10 @@ function NewMenu({ onLeave }: { onLeave: () => void }) {
     /** Made, though a later step may have failed. Sent again it would be a second menu. */
     made: null as string | null,
   });
-  const { details: draft, chosen, made } = kept;
+  const { details: draft, made } = kept;
+  const dishes = useDishes();
+  // A dish may have been deleted since it was ticked.
+  const chosen = dishes.data ? kept.chosen.filter((id) => dishes.data.some((dish) => dish.id === id)) : kept.chosen;
   const setDraft = (next: SetStateAction<typeof draft>) => keep((now) => ({ ...now, details: typeof next === "function" ? next(now.details) : next }));
   const setChosen = (next: string[]) => keep((now) => ({ ...now, chosen: next }));
   const [isAsked, setIsAsked] = useState(false);
@@ -240,9 +246,10 @@ export function MenuPage({ params }: { params: Promise<{ slug: string }> }) {
         <ErrorNotice error={change.error} />
       </div>
       <div className="mb-10 flex flex-wrap items-center gap-4">
-        <Button variant={menu.isActive ? "danger" : "primary"} disabled={!menu.isActive && menu.items.length === 0} busy={change.isPending} onClick={() => change.mutate({ method: "PATCH", path: `${path}/status`, body: { isActive: !menu.isActive } })}>
+        <Button variant={menu.isActive ? "secondary" : "primary"} disabled={!menu.isActive && menu.items.length === 0} busy={change.isPending} onClick={() => change.mutate({ method: "PATCH", path: `${path}/status`, body: { isActive: !menu.isActive } })}>
           {menu.isActive ? "Hide menu" : "Show menu"}
         </Button>
+        <DeleteButton name={menu.name} path={path} backTo="/admin/menus">{MENU_DELETED}</DeleteButton>
         {menu.items.length === 0 && <p>Add dishes before showing this menu.</p>}
       </div>
 

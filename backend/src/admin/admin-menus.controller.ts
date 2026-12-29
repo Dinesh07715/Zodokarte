@@ -170,6 +170,13 @@ export class AdminMenusController {
     return this.get(slug);
   }
 
+  @Delete(':slug')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Delete a menu. Bookings of it stay as they are.' })
+  remove(@CurrentUser() user: AuthUser, @Param('slug') slug: string): Promise<void> {
+    return this.menus.remove(user, slug);
+  }
+
   @Patch(':slug/status')
   @ApiOperation({ summary: 'Show or hide a menu' })
   @ApiOkResponse({ type: AdminMenuResponse })

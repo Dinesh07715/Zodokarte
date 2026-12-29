@@ -13,7 +13,8 @@ import { adminProduct, useChange, useMayChange, type AdminProduct } from "./api"
 import { AddMissingSizes } from "./pack-sizes";
 import { PhotoField } from "./photo-field";
 import { CategoryField, useProductCategoryChoice } from "./category-field";
-import { PRODUCT_STATUS_NAMES } from "./products-page";
+import { DeleteButton } from "./delete-button";
+import { PRODUCT_DELETED, PRODUCT_STATUS_NAMES } from "./products-page";
 import { LoadState } from "@/components/loading";
 import { EditorSkeleton } from "./skeletons";
 
@@ -70,11 +71,7 @@ export function ProductPage({ params }: { params: Promise<{ id: string }> }) {
                   Hide
                 </Button>
               )}
-              {product.status !== "ARCHIVED" && (
-                <Button variant="danger" busy={change.isPending} onClick={() => setStatus("ARCHIVED")}>
-                  Archive
-                </Button>
-              )}
+              <DeleteButton name={product.name} path={path} backTo="/admin/products">{PRODUCT_DELETED}</DeleteButton>
             </div>
           </section>
           <DetailsForm product={product} busy={change.isPending} onSave={(body) => change.mutate({ method: "PUT", path, body })} />
@@ -94,6 +91,7 @@ export function ProductPage({ params }: { params: Promise<{ id: string }> }) {
                 </p>
               )}
               <StockForm variant={variant} path={path} change={change} />
+              {isOwner && <DeleteButton name={`${variant.label} of ${product.name}`} path={`${path}/variants/${variant.id}`}>{PRODUCT_DELETED}</DeleteButton>}
             </li>
           ))}
         </ul>

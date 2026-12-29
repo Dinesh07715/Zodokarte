@@ -49,7 +49,7 @@ type Choice = ReturnType<typeof useCategoryChoice>;
 
 export function useMenuCategoryChoice() {
   const { value = [] } = useSetting("catering.events", savedEvents);
-  return useCategoryChoice("menu-categories", useGroups("menu-categories"), [{ title: "Events", names: allEvents(value).map(({ name }) => name) }]);
+  return useCategoryChoice("menu-categories", useGroups("menu-categories"), [{ title: "Events", names: allEvents(value).filter(({ isDeleted }) => !isDeleted).map(({ name }) => name) }]);
 }
 /** Snacks have their own categories, apart from those of catering. */
 export const useProductCategoryChoice = () => useCategoryChoice("product-categories", useCategories(), []);

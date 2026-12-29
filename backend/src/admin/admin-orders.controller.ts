@@ -1,8 +1,8 @@
-import { BadRequestException, Body, ConflictException, Controller, Get, Param, Patch, Put, Query } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, Param, Patch, Put, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
-import { CurrentUser, StaffOnly, type AuthUser } from '../auth/access.js';
+import { CurrentUser, Roles, StaffOnly, type AuthUser } from '../auth/access.js';
 import { Paginated } from '../common/response.js';
 import { IsIndianMobile, OptionalText, Text } from '../common/validators.js';
 import { OrderStatus, type Prisma } from '../generated/prisma/client.js';
@@ -83,6 +83,24 @@ export class AdminOrdersController {
   @ApiOkResponse({ type: AdminOrderResponse })
   async get(@Param('orderNumber') orderNumber: string): Promise<AdminOrderResponse> {
     return toAdminOrder(await this.orders.find({ orderNumber }));
+  }
+
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Delete(':orderNumber')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Delete a cancelled order for which no payment was ever started' })
+  async remove(@CurrentUser() user: AuthUser, @Param('orderNumber') orderNumber: string): Promise<void> {
+    const { id, status } = await this.orders.find({ orderNumber });
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.snackOrder.deleteMany({ where: { id, status: 'CANCELLED', payments: { none: {} } } });
+      if (count === 0) {
+        throw new ConflictException({
+          code: 'NOT_DELETABLE',
+          message: status === 'CANCELLED' ? 'Payments belong to this order, so it has to stay in your records.' : 'Cancel this order first. Then you can delete it.',
+        });
+      }
+      await this.audit.record(tx, user, { action: 'order.deleted', entityType: 'order', entityId: orderNumber, before: { status } });
+    });
   }
 
   @Put(':orderNumber/delivery')

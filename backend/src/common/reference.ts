@@ -14,6 +14,9 @@ export const newReference = (prefix: string) => `${prefix}-${Array.from({ length
 
 export const slugify = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
+/** Something deleted gives its address, or its name among others, back for a new one. */
+export const retired = (name: string, id: string) => `${name}~${id}`;
+
 /** The web address of something the owner names. */
 export function slugOf(name: string): string {
   const slug = slugify(name);

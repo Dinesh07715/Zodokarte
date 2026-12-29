@@ -35,6 +35,8 @@ People with the role **Staff** can look and print, and change nothing. To accept
 | Set the delivery charge of a booking whose distance was not known | Bookings, then the booking. Do this before you ask for payment |
 | Change phone numbers, hours, policies, or stop taking orders | Settings |
 | Give someone access, or take it away | Staff |
+| Delete a menu, dish, product, pack, category or event | **Delete** beside it in its list, then **Yes, delete it**. There is no way back; choose **Hide** if you may want it again |
+| Delete an old test booking or order | Open it, cancel it, then **Delete**. One with a payment stays, for your records |
 | Change what a message says, or switch it off | Messages |
 | Give money back | Payments, then the payment |
 

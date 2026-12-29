@@ -8,6 +8,7 @@ import { request, send } from "@/lib/browser-api";
 import { dateTime } from "@/lib/format";
 import { AdminTitle, ROLE_NAMES } from "./admin-shell";
 import { STAFF_ROLES, staffList, useChange, type StaffMember } from "./api";
+import { DeleteButton } from "./delete-button";
 import { LoadState } from "@/components/loading";
 import { SimpleRowsSkeleton } from "@/components/skeletons";
 
@@ -78,7 +79,7 @@ function Person({ person, isMe }: { person: StaffMember; isMe: boolean }) {
               Save role
             </Button>
           )}
-          <Button variant={isSuspended ? "secondary" : "danger"} busy={change.isPending} onClick={() => save({ status: isSuspended ? "ACTIVE" : "SUSPENDED" })}>
+          <Button variant="secondary" busy={change.isPending} onClick={() => save({ status: isSuspended ? "ACTIVE" : "SUSPENDED" })}>
             {isSuspended ? "Let in again" : "Suspend"}
           </Button>
           {!isResetting && (
@@ -86,6 +87,9 @@ function Person({ person, isMe }: { person: StaffMember; isMe: boolean }) {
               New password
             </Button>
           )}
+          <DeleteButton name={person.name ?? person.email ?? "this account"} path={`/admin/staff/${person.id}`}>
+            They are signed out at once and cannot come back in. What they did stays on record.
+          </DeleteButton>
         </div>
       )}
       {isResetting && <ResetPassword person={person} onDone={() => setIsResetting(false)} />}

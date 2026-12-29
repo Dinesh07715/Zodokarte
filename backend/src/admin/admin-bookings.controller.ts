@@ -1,8 +1,8 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
-import { CurrentUser, StaffOnly, type AuthUser } from '../auth/access.js';
+import { CurrentUser, Roles, StaffOnly, type AuthUser } from '../auth/access.js';
 import { toBooking, toSummary, type BookingRow } from '../bookings/booking.mapper.js';
 import { NEXT_STATUSES } from '../bookings/booking-rules.js';
 import { BookingResponse, BookingSummaryResponse, DecideMenuRequestDto } from '../bookings/bookings.dto.js';
@@ -95,6 +95,24 @@ export class AdminBookingsController {
   @ApiOkResponse({ type: AdminBookingResponse })
   async get(@Param('bookingNumber') bookingNumber: string): Promise<AdminBookingResponse> {
     return this.withNotes(await this.bookings.find({ bookingNumber }));
+  }
+
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @Delete(':bookingNumber')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Delete a cancelled booking for which no payment was ever started' })
+  async remove(@CurrentUser() user: AuthUser, @Param('bookingNumber') bookingNumber: string): Promise<void> {
+    const { id, status } = await this.bookings.find({ bookingNumber });
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.booking.deleteMany({ where: { id, status: 'CANCELLED', payments: { none: {} } } });
+      if (count === 0) {
+        throw new ConflictException({
+          code: 'NOT_DELETABLE',
+          message: status === 'CANCELLED' ? 'Payments belong to this booking, so it has to stay in your records.' : 'Cancel this booking first. Then you can delete it.',
+        });
+      }
+      await this.audit.record(tx, user, { action: 'booking.deleted', entityType: 'booking', entityId: bookingNumber, before: { status } });
+    });
   }
 
   @Patch(':bookingNumber/status')

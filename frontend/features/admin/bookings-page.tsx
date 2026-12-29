@@ -12,6 +12,7 @@ import { FoodInstructions } from "@/features/booking/food-instructions";
 import { request } from "@/lib/browser-api";
 import { longDate, mapLink, phoneNumber, rupees } from "@/lib/format";
 import { AdminTitle } from "./admin-shell";
+import { DeleteButton } from "./delete-button";
 import { BookingSlip } from "./kitchen-slip";
 import { MenuDecision } from "./menu-decision";
 import { PaymentsFor } from "./payments-page";
@@ -166,6 +167,13 @@ export function AdminBookingPage({ params }: { params: Promise<{ number: string 
         {booking.status === "PENDING" && !booking.isMenuWaiting && "Ask for payment, and the booking is confirmed as soon as it is paid. Or confirm without it. Confirming checks the date and the price again."}
         {booking.status === "AWAITING_PAYMENT" && "The payment confirms this booking by itself. If it is paid and still waiting, the date was closed meanwhile."}
       </StatusChange>
+      {mayChange && booking.status === "CANCELLED" && (
+        <div className="mb-8 flex">
+          <DeleteButton name={`booking ${booking.bookingNumber}`} path={path} backTo="/admin/bookings">
+            The customer no longer sees it either. A booking with a payment cannot be deleted: it belongs to your records.
+          </DeleteButton>
+        </div>
+      )}
       <BookingSlip booking={booking} />
       <ContactCustomer {...booking.contact} about={`booking ${booking.bookingNumber}`} />
       {isDeliveryOpen && <DeliveryCharge busy={delivery.isPending} error={delivery.error} onSave={(charge) => delivery.mutate({ method: "POST", path: `${path}/delivery-charge`, body: { charge } })} />}

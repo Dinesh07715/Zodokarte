@@ -22,6 +22,8 @@ export interface CateredEvent {
   /** The owner's own minimum for this kind of event, beside that of each menu. */
   minGuests?: number | null;
   isActive?: boolean;
+  /** One of those below that the owner does not want to see again. */
+  isDeleted?: boolean;
 }
 
 export const EVENTS: CateredEvent[] = [

@@ -58,6 +58,8 @@ const cateredEvent = z.object({
   /** null: only the minimum of each menu counts. */
   minGuests: guests.max(100_000).nullable(),
   isActive: z.boolean(),
+  /** One the website knows by itself, which the owner does not want to see again. */
+  isDeleted: z.boolean().optional(),
 });
 const unique = <T>(list: T[], key: (item: T) => string) => new Set(list.map(key)).size === list.length;
 

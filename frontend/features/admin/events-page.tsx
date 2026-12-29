@@ -12,6 +12,7 @@ import { savedEvents, type SavedEvent } from "@/features/settings/schemas";
 import { request } from "@/lib/browser-api";
 import { AdminTitle } from "./admin-shell";
 import { menuList } from "./api";
+import { ConfirmDelete } from "./delete-button";
 import { PhotoField } from "./photo-field";
 import { useDraft } from "./use-draft";
 import { TOO_OLD, useSetting } from "./use-setting";
@@ -26,7 +27,14 @@ export function EventsPage() {
   const place = useDraft<{ open: string | null }>("events-open", { open: null });
   const { open } = place.draft;
   const setOpen = (slug: string | null) => place.setDraft({ open: slug });
-  const events = setting.value && allEvents(setting.value);
+  const events = setting.value && allEvents(setting.value).filter(({ isDeleted }) => !isDeleted);
+  const remove = ({ slug, name }: CateredEvent) => {
+    const others = (setting.value ?? []).filter((one) => one.slug !== slug);
+    const { [slug]: photo, ...otherPhotos } = photosOf(setting);
+    // The website knows some by itself, so it has to remember that these are not wanted.
+    const gone: SavedEvent = { slug, name, text: "", menus: [], minGuests: null, isActive: false, isDeleted: true };
+    setting.save(EVENTS.some((one) => one.slug === slug) ? [...others, gone] : others, { onSuccess: () => setOpen(null), others: photo ? { [PHOTOS]: otherPhotos } : {} });
+  };
   return (
     <div className="max-w-3xl">
       <div className="flex flex-wrap items-start justify-between gap-x-4 mb-8">
@@ -53,7 +61,7 @@ export function EventsPage() {
               {open === event.slug ? (
                 <EventForm event={event} events={events} setting={setting} onClose={() => setOpen(null)} />
               ) : (
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
                   {photo && <Image src={photo.src} alt="" width={96} height={72} className="h-18 w-24 rounded-md object-cover" />}
                   <div className="min-w-0 flex-1 basis-60">
                     <p className="text-lg font-medium">{event.name}</p>
@@ -66,6 +74,9 @@ export function EventsPage() {
                   <Button variant="secondary" aria-label={`Change ${event.name}`} onClick={() => setOpen(event.slug)}>
                     Change
                   </Button>
+                  <ConfirmDelete name={event.name} busy={setting.isSaving} error={setting.error} onConfirm={() => remove(event)}>
+                    Its menus stay.
+                  </ConfirmDelete>
                 </div>
               )}
             </li>
@@ -87,14 +98,12 @@ function EventForm({ event, events, setting, onClose }: { event?: CateredEvent; 
     photo: (event && photos[event.slug]) ?? "",
     isActive: event?.isActive ?? true,
   });
-  const [isSure, setIsSure] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const close = () => {
     forget();
     onClose();
   };
   const saved = setting.value ?? [];
-  const others = saved.filter(({ slug }) => slug !== event?.slug);
   const save = () => {
     const slug = event?.slug ?? slugOf(draft.name);
     const name = draft.name.trim().toLowerCase();
@@ -103,7 +112,7 @@ function EventForm({ event, events, setting, onClose }: { event?: CateredEvent; 
     // Menus deleted since then are left out.
     const known = menus.data ? draft.menus.filter((menu) => menus.data.some((one) => one.slug === menu)) : draft.menus;
     const changed: SavedEvent = { slug, name: draft.name.trim(), text: draft.text.trim(), menus: known, minGuests: draft.minGuests ? Number(draft.minGuests) : null, isActive: draft.isActive };
-    const list = event && saved.some((one) => one.slug === slug) ? saved.map((one) => (one.slug === slug ? changed : one)) : [...saved, changed];
+    const list = saved.some((one) => one.slug === slug) ? saved.map((one) => (one.slug === slug ? changed : one)) : [...saved, changed];
     const { [slug]: before = "", ...otherPhotos } = photos;
     setting.save(list, { onSuccess: close, others: draft.photo === before ? {} : { [PHOTOS]: draft.photo ? { ...otherPhotos, [slug]: draft.photo } : otherPhotos } });
   };
@@ -146,11 +155,6 @@ function EventForm({ event, events, setting, onClose }: { event?: CateredEvent; 
         <Button variant="secondary" onClick={close}>
           Close
         </Button>
-        {event && !isBuiltIn(event) && (
-          <Button variant="danger" busy={setting.isSaving} onClick={() => (isSure ? setting.save(others, { onSuccess: close }) : setIsSure(true))}>
-            {isSure ? "Yes, delete it" : "Delete"}
-          </Button>
-        )}
         {event && isBuiltIn(event) && event.isActive !== false && <TextLink href={`/categories/${event.slug}`}>See it on the site</TextLink>}
       </div>
       {problem && <p role="alert" className="font-medium text-terracotta">{problem}</p>}

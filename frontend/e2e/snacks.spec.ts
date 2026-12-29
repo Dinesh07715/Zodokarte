@@ -373,8 +373,15 @@ test("the owner adds a product under a snack category, and customers find it the
   await expect(page.getByLabel("Name", { exact: true }).filter({ visible: true })).toBeEnabled();
   await page.getByRole("navigation", { name: "Snacks pages" }).getByRole("link", { name: "Products" }).click();
   await page.getByRole("link", { name, exact: true }).click();
-  await page.getByRole("button", { name: "Archive" }).click();
-  await expect(page.getByText("Archived, hidden.")).toBeVisible();
+  await page.getByRole("button", { name: `Delete 1 kg of ${name}` }).click();
+  await page.getByRole("button", { name: "Yes, delete it" }).click();
+  await expect(page.getByRole("group", { name: "Stock of 1 kg" })).toHaveCount(0);
+  await page.getByRole("button", { name: `Delete ${name}`, exact: true }).click();
+  await page.mouse.move(0, 0);
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Yes, delete it" }).click();
+  await expect(page.getByRole("heading", { name: "Snack products", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name, exact: true })).toHaveCount(0);
   expect((await page.request.get(`/api/v1/snacks/products/${slug}`)).status()).toBe(404);
 });
 

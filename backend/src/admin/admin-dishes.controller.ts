@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put } from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, Roles, StaffOnly, type AuthUser } from '../auth/access.js';
 import { AdminDishesService } from './admin-dishes.service.js';
@@ -32,6 +32,13 @@ export class AdminDishesController {
     return this.dishes.save(user, id, dto);
   }
 
+  @Delete('dishes/:id')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Delete a dish, also from every menu' })
+  remove(@CurrentUser() user: AuthUser, @Id() id: string): Promise<void> {
+    return this.dishes.remove(user, id);
+  }
+
   @Get('courses')
   @ApiOperation({ summary: 'Rice, dal, curries… in serving order' })
   @ApiOkResponse({ type: [GroupResponse] })
@@ -51,6 +58,13 @@ export class AdminDishesController {
     return this.dishes.saveCourse(user, id, dto);
   }
 
+  @Delete('courses/:id')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Delete a course without dishes' })
+  removeCourse(@CurrentUser() user: AuthUser, @Id() id: string): Promise<void> {
+    return this.dishes.removeCourse(user, id);
+  }
+
   @Get('menu-categories')
   @ApiOkResponse({ type: [GroupResponse] })
   menuCategories(): Promise<GroupResponse[]> {
@@ -67,5 +81,12 @@ export class AdminDishesController {
   @ApiOkResponse({ type: [GroupResponse] })
   saveMenuCategory(@CurrentUser() user: AuthUser, @Id() id: string, @Body() dto: SaveGroupDto): Promise<GroupResponse[]> {
     return this.dishes.saveMenuCategory(user, id, dto);
+  }
+
+  @Delete('menu-categories/:id')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Delete a category. Its menus stay.' })
+  removeMenuCategory(@CurrentUser() user: AuthUser, @Id() id: string): Promise<void> {
+    return this.dishes.removeMenuCategory(user, id);
   }
 }

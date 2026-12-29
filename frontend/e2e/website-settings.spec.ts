@@ -106,10 +106,24 @@ test("the owner adds a type of event, and its guests start at its own minimum", 
   await visitor.goto("/catering/book?menu=festive-veg-spread");
   await expect(guests).not.toHaveValue("50");
 
-  await page.getByRole("button", { name: `Change ${name}` }).click();
-  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: `Delete ${name}` }).click();
   await page.getByRole("button", { name: "Yes, delete it" }).click();
   await expect(page.getByRole("button", { name: `Change ${name}` })).toHaveCount(0);
+
+  // One the website knows by itself goes as well, and can be added again.
+  await page.getByRole("button", { name: "Delete Housewarmings" }).click();
+  await page.getByRole("button", { name: "Yes, delete it" }).click();
+  await expect(page.getByRole("button", { name: "Change Housewarmings" })).toHaveCount(0);
+  const housewarmings = visitor.getByRole("link", { name: "See menus for housewarmings" });
+  await expect(async () => {
+    await visitor.goto("/");
+    await expect(visitor.getByRole("link", { name: "See menus for weddings" })).toBeVisible({ timeout: 1000 });
+    await expect(housewarmings).toHaveCount(0, { timeout: 1000 });
+  }).toPass();
+  await page.getByRole("button", { name: "Add event" }).click();
+  await form.getByLabel("Name").fill("Housewarmings");
+  await form.getByRole("button", { name: "Add event" }).click();
+  await expect(page.getByRole("button", { name: "Change Housewarmings" })).toHaveCount(1);
 });
 
 test("today's menu is switched off and on", async ({ page, browser }) => {
