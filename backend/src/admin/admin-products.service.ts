@@ -150,8 +150,12 @@ export class AdminProductsService {
     });
   }
 
-  addImage(actor: AuthUser, id: string, dto: AddImageDto): Promise<AdminProductResponse> {
-    return this.change(actor, id, 'product.image_added', async (tx, before) => {
+  addImage(actor: AuthUser, id: string, { replaces, ...dto }: AddImageDto): Promise<AdminProductResponse> {
+    return this.change(actor, id, replaces ? 'product.image_replaced' : 'product.image_added', async (tx, before) => {
+      if (replaces) {
+        await tx.productImage.update({ where: { id: replaces, productId: id }, data: dto });
+        return;
+      }
       const last = before.images.at(-1);
       await tx.productImage.create({ data: { ...dto, productId: id, sortOrder: last ? last.sortOrder + 1 : 0 } });
     });

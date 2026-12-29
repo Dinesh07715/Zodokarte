@@ -25,7 +25,8 @@ export const adminBooking = booking.extend({
 
 export const ledger = z.object({
   date: z.iso.date(),
-  slot: z.enum(SLOTS),
+  /** Half a day: see HALVES. */
+  slot: z.enum(["LUNCH", "DINNER"]),
   isBlocked: z.boolean(),
   isHoliday: z.boolean(),
   reason: z.string().optional(),
@@ -36,17 +37,16 @@ export const ledger = z.object({
 });
 export type Ledger = z.output<typeof ledger>;
 
-const menuSummary = z.object({ slug: z.string(), name: z.string(), pricePerPerson: z.string(), isActive: z.boolean(), isFeatured: z.boolean(), dishCount: z.number(), /** Missing in older answers of the API. */ category: z.string().nullish() });
+const menuSummary = z.object({ slug: z.string(), name: z.string(), pricePerPerson: z.string(), isActive: z.boolean(), isFeatured: z.boolean(), /** Missing in older answers of the API. */ imageUrl: z.string().nullish(), dishCount: z.number(), /** Missing in older answers of the API. */ category: z.string().nullish() });
 export const menuList = z.array(menuSummary);
 export const adminMenu = menuSummary.extend({
   description: z.string().nullable(),
   categoryId: z.string().nullable(),
   minGuests: z.number(),
-  /** Only from an API that offers breakfast. Another one refuses them when the menu is saved. */
+  /** Only from an API that offers tiffin. Another one refuses them when the menu is saved. */
   meals: z.array(z.enum(SLOTS)).optional(),
   maxGuests: z.number().nullable(),
   sortOrder: z.number(),
-  imageUrl: z.string().nullable(),
   imageAlt: z.string().nullable(),
   items: z.array(z.object({ id: z.string(), dishId: z.string(), isActive: z.boolean(), name: z.string(), course: z.string() })),
 });

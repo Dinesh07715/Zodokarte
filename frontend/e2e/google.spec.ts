@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
-import { chooseSlot, continueBooking, fillCheckout } from "./forms";
+import { chooseMeal, chooseSlot, continueBooking, fillCheckout } from "./forms";
 import { canSignIn, enterCode, newPhone } from "./sign-in";
 
 /** Needs the API started with its stand-in for Google; see "Checks" in the root README. */
@@ -37,7 +37,7 @@ test("a customer signs in with Google in the middle of a booking, and nothing th
   await standInForGoogle(page, person);
   await page.goto("/catering/book?menu=festive-veg-spread");
   await page.getByLabel("Number of guests").fill("20");
-  await page.getByLabel("Meal").selectOption("Dinner");
+  await chooseMeal(page, "Dinner");
   await chooseSlot(page, "Dinner");
   for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Next month" }).click();
   const dates = page.getByRole("group", { name: /20\d\d/ }).getByRole("button", { disabled: false });

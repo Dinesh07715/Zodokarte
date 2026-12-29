@@ -8,14 +8,9 @@ export const isLoaded = (page: Page) => expect(page.locator("[data-loading]").fi
 export async function chooseSlot(page: Page, meal: "Lunch" | "Dinner" = "Lunch") {
   await page.getByRole("radio", { name: meal === "Lunch" ? "12:00 pm to 12:30 pm" : "7:00 pm to 8:00 pm" }).check();
 }
+export const chooseMeal = (page: Page, meal: string) => page.getByRole("group", { name: "Meal", exact: true }).getByRole("radio", { name: meal }).check();
 /** From the event details to the next step. */
 export const continueBooking = (page: Page) => page.getByRole("button", { name: "Continue", exact: true }).click();
-
-/** Whether the API offers breakfast. The same version packs large orders in boxes. */
-export async function hasBreakfast(page: Page): Promise<boolean> {
-  const { deliverySlots } = (await (await page.request.get("/api/v1/bookings/window")).json()) as { deliverySlots: object };
-  return "BREAKFAST" in deliverySlots;
-}
 
 /** The checkout form, for somebody who is not signed in. */
 export async function fillCheckout(page: Page, phone: string) {

@@ -36,7 +36,6 @@ export interface BookableMenu {
 export interface BookingRules {
   minGuests: number;
   maxGuests: number;
-  breakfastNoticeHours: number;
   policy: string | null;
   /** The kind of event chosen before coming here. */
   event?: { slug: string; name: string };

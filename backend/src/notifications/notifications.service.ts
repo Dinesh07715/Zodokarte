@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { PolicySnapshot } from '../bookings/booking.mapper.js';
 import { isPriceOpen, menuRequestOf, wishesText } from '../bookings/menu-request.js';
+import { MEAL_WORDS, mealOf } from '../common/meals.js';
 import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
 import { Prisma, type NotificationChannel } from '../generated/prisma/client.js';
@@ -100,7 +101,7 @@ export class NotificationsService {
         name: b.contactName,
         reference: b.bookingNumber,
         date: b.eventDate.toLocaleDateString('en-IN', { timeZone: 'UTC', dateStyle: 'full' }),
-        meal: b.slot === 'LUNCH' ? 'lunch' : 'dinner',
+        meal: MEAL_WORDS[mealOf(b)],
         menu: b.menuName,
         guests: String(b.guestCount),
         total: isPriceOpen(b) ? 'not set yet, because we price your own menu first' : rupees(b.totalAmount),

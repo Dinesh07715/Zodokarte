@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MEALS } from '../common/meals.js';
 
 interface Definition<T extends z.ZodType> {
   schema: T;
@@ -72,8 +73,10 @@ export const snackPhotoKey = (slug: string) => `snacks-${slug}`;
  * `null` means the owner has not decided yet. Features must handle that openly
  * (hide the phone link, refuse advance payment) and never substitute a guess.
  */
+const KITCHEN = 'Three Womens Kitchen';
 export const SETTINGS = {
-  'business.name': define(true, text, 'Zodokarte'),
+  /** The website was called Zodokarte first. Where that was saved, the kitchen's name takes its place. */
+  'business.name': define(true, text.transform((name) => (name === 'Zodokarte' ? KITCHEN : name)), KITCHEN),
   'business.tagline': define(true, text, 'Delicious catering & snacks, made with love and tradition.'),
   'business.logoUrl': define(true, photo.nullable(), null),
   /** Homepage photograph. Until set, the site draws the featured menu on a banana leaf. */
@@ -105,8 +108,12 @@ export const SETTINGS = {
   /** "Above 100 guests" in the brief. */
   'catering.customizationMinGuests': define(true, guests, 101),
   /** Delivery windows. null: that meal is not offered. */
+  'catering.breakfastWindow': define(true, window.nullable(), { start: '07:00', end: '10:00' }),
   'catering.lunchWindow': define(true, window.nullable(), null),
+  'catering.eveningWindow': define(true, window.nullable(), { start: '16:00', end: '18:00' }),
   'catering.dinnerWindow': define(true, window.nullable(), null),
+  /** What each menu can be booked for, by its id. A menu that is missing here suits every meal. */
+  'catering.menuMeals': define(false, z.record(z.uuid(), z.array(z.enum(MEALS)).min(1)), {}),
   /** How far ahead the calendar goes. */
   'catering.bookingHorizonDays': define(true, z.int().min(1).max(730), 180),
   /** The owner's switch. Booking also needs limits, an advance and a cancellation policy: see booking-rules.ts. */

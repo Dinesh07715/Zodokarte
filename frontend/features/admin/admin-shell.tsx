@@ -16,8 +16,6 @@ interface Tab {
   /** Who sees it. Default: everyone. The API decides who may use it. */
   for?: Role[];
   waiting?: keyof Attention;
-  /** Further addresses that belong to it. */
-  also?: string[];
 }
 /** One line of the sidebar. Everything that belongs to it is in tabs on the page. */
 interface Item {
@@ -40,7 +38,7 @@ const ITEMS: Item[] = [
     tabs: [
       { href: "/admin/bookings", label: "Bookings", waiting: "bookings" },
       { href: "/admin/availability", label: "Dates" },
-      { href: "/admin/menus", label: "Menus", for: OWNERS, also: ["/admin/categories"] },
+      { href: "/admin/menus", label: "Menus", for: OWNERS },
       { href: "/admin/events", label: "Events", for: OWNERS },
       { href: "/admin/dishes", label: "Products", for: OWNERS },
       { href: "/admin/daily-menu", label: "Daily menu" },
@@ -64,6 +62,7 @@ const ITEMS: Item[] = [
     ],
   },
   { label: "Offers", tabs: [{ href: "/admin/offers", label: "Offers", for: OWNERS }] },
+  { label: "Photos", tabs: [{ href: "/admin/photos", label: "Photos", for: OWNERS }] },
   { label: "Reviews", tabs: [{ href: "/admin/reviews", label: "Reviews", for: OWNERS }] },
   {
     label: "Settings",
@@ -81,7 +80,7 @@ const itemsFor = (role: Role) => ITEMS.map((item) => ({ ...item, tabs: item.tabs
 /** The tab of an address: "/admin/products/new" is not one of "/admin/products". */
 function tabAt(pathname: string): Tab | undefined {
   const fits = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
-  const length = (tab: Tab) => Math.max(0, ...[tab.href, ...(tab.also ?? [])].filter(fits).map((href) => href.length));
+  const length = (tab: Tab) => (fits(tab.href) ? tab.href.length : 0);
   const best = ITEMS.flatMap(({ tabs }) => tabs).reduce((a, b) => (length(b) > length(a) ? b : a));
   return length(best) > 0 ? best : undefined;
 }

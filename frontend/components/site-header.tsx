@@ -12,15 +12,14 @@ export function SiteHeader({ name, logoUrl, links }: { name: string; logoUrl: st
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-cream">
       <div className="container-page flex h-18 items-center justify-between gap-2 max-[24.3rem]:gap-1 sm:gap-4 lg:gap-3">
-        <Link href="/" aria-label={`${name} by ${KITCHEN}`} className="leading-none">
+        <Link href="/" aria-label={name} className="shrink-0 leading-none">
           {logoUrl ? (
             <span className="relative block h-14 w-36">
               <Image src={logoUrl} alt={name} fill sizes="144px" preload className="object-contain object-left" />
             </span>
           ) : (
             <>
-              <span className="block font-display text-xl text-green max-[24.3rem]:text-lg sm:text-2xl lg:text-xl">{name}</span>
-              <span className="mt-1 hidden text-sm whitespace-nowrap text-muted sm:block lg:hidden">by {KITCHEN}</span>
+              <span className="block max-w-24 font-display text-lg leading-5 text-green max-[24.3rem]:text-sm max-[24.3rem]:leading-4 md:max-lg:max-w-none md:max-lg:text-2xl">{name}</span>
             </>
           )}
         </Link>

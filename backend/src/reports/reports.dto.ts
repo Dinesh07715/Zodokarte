@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsNotEmpty, MaxLength, MinLength } from 'class-validator';
 import { IsDay, Text } from '../common/validators.js';
-import { MealSlot } from '../generated/prisma/client.js';
+import { MEALS, type Meal } from '../common/meals.js';
 
 export class ReportQuery {
   @ApiProperty({ example: '2026-12-01' }) @IsDay() from!: string;
@@ -21,7 +21,7 @@ export class AttentionResponse {
 export class EventResponse {
   @ApiProperty() bookingNumber!: string;
   @ApiProperty() date!: string;
-  @ApiProperty({ enum: MealSlot }) slot!: MealSlot;
+  @ApiProperty({ enum: MEALS }) slot!: Meal;
   @ApiProperty() guestCount!: number;
   @ApiProperty() menuName!: string;
   @ApiProperty() contactName!: string;

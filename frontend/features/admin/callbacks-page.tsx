@@ -17,6 +17,7 @@ import { useChange, useMayChange } from "./api";
 import { DeleteButton } from "./delete-button";
 import { ListFilter, NoteList, Pager, toQuery } from "./list-parts";
 import { LoadState } from "@/components/loading";
+import { KITCHEN } from "@/lib/brand";
 import { RecordSkeleton, RowsSkeleton } from "./skeletons";
 
 const STATUSES = ["NEW", "CONTACTED", "COMPLETED", "CANCELLED"] as const;
@@ -111,7 +112,7 @@ export function AdminCallbackPage({ params }: { params: Promise<{ id: string }> 
           <ButtonLink href={`tel:${c.phone}`}>
             <Phone aria-hidden size={20} /> Call customer
           </ButtonLink>
-          <ButtonLink href={whatsappLink(c.phone, `Hello ${c.name}, this is Zodokarte. You asked us to call you.`)} variant="secondary">
+          <ButtonLink href={whatsappLink(c.phone, `Hello ${c.name}, this is ${KITCHEN}. You asked us to call you.`)} variant="secondary">
             <WhatsAppIcon /> WhatsApp customer
           </ButtonLink>
         </div>

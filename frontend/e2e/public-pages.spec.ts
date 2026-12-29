@@ -137,7 +137,7 @@ test("the header fits small phones", async ({ page }) => {
 test("every customer page carries the kitchen's name and its logo, undistorted", async ({ page }) => {
   for (const path of ["/", "/login", "/snacks"]) {
     await page.goto(path);
-    await expect(page.getByRole("banner").getByRole("link", { name: "Zodokarte by Three Womens Kitchen" })).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("link", { name: "Three Womens Kitchen" })).toBeVisible();
     await page.getByRole("contentinfo").scrollIntoViewIfNeeded();
     for (const logo of [page.getByRole("banner").locator("img"), page.getByRole("contentinfo").getByRole("img", { name: "Three Womens Kitchen logo" })]) {
       await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
@@ -149,7 +149,13 @@ test("every customer page carries the kitchen's name and its logo, undistorted",
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Authentic South Indian Flavours for Every Celebration");
   await expect(page.getByRole("main").getByText("by Three Womens Kitchen", { exact: true })).toBeVisible();
-  await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute("content", "Zodokarte by Three Womens Kitchen");
+  await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute("content", "Three Womens Kitchen");
+});
+
+test("the catering page says when each meal is delivered", async ({ page }) => {
+  await page.goto("/catering");
+  const times = page.locator("section", { has: page.getByRole("heading", { name: "Delivery times" }) });
+  for (const text of ["Breakfast (tiffin)", "7:00 am to 10:00 am", "Lunch", "Evening tiffin", "4:00 pm to 6:00 pm", "Dinner"]) await expect(times.getByText(text, { exact: true })).toBeVisible();
 });
 
 test("the header fits a small laptop", async ({ page, isMobile }) => {

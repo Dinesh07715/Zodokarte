@@ -2,10 +2,12 @@ import { Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Pars
 import { ApiOkResponse, ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { IsBoolean, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import { CurrentUser, Roles, type AuthUser } from '../auth/access.js';
+import { MEALS, mealsOf, type Meal } from '../common/meals.js';
 import { money } from '../common/response.js';
 import { IsMoney, OptionalText, Text } from '../common/validators.js';
 import { ChargeType } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { SettingsService } from '../settings/settings.service.js';
 import { AdminMenusService } from './admin-menus.service.js';
 import { AuditService } from './audit.service.js';
 import { SaveMenuDto, SetMenuActiveDto, SetMenuDishesDto } from './menus.dto.js';
@@ -34,6 +36,7 @@ class NamedResponse {
   @ApiProperty() name!: string;
 }
 class AdminMenuSummaryResponse {
+  @ApiProperty({ type: String, nullable: true }) imageUrl!: string | null;
   @ApiProperty() slug!: string;
   @ApiProperty() name!: string;
   @ApiProperty() pricePerPerson!: string;
@@ -61,10 +64,10 @@ class AdminAddonResponse extends NamedResponse {
 class AdminMenuResponse extends AdminMenuSummaryResponse {
   @ApiProperty({ type: String, nullable: true }) description!: string | null;
   @ApiProperty({ type: String, nullable: true }) categoryId!: string | null;
+  @ApiProperty({ enum: MEALS, isArray: true, description: 'What it can be booked for' }) meals!: Meal[];
   @ApiProperty() minGuests!: number;
   @ApiProperty({ type: Number, nullable: true }) maxGuests!: number | null;
   @ApiProperty() sortOrder!: number;
-  @ApiProperty({ type: String, nullable: true }) imageUrl!: string | null;
   @ApiProperty({ type: String, nullable: true }) imageAlt!: string | null;
   @ApiProperty({ type: Number, nullable: true }) customizationMinGuests!: number | null;
   @ApiProperty({ type: [AdminMenuItemResponse] }) items!: AdminMenuItemResponse[];
@@ -81,6 +84,7 @@ export class AdminMenusController {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly menus: AdminMenusService,
+    private readonly settings: SettingsService,
   ) {}
 
   @Get()
@@ -98,6 +102,7 @@ export class AdminMenusController {
       slug: menu.slug,
       name: menu.name,
       pricePerPerson: money(menu.pricePerPerson),
+      imageUrl: menu.coverImageUrl,
       isActive: menu.isActive,
       isFeatured: menu.isFeatured,
       dishCount: menu.items.length,
@@ -121,11 +126,13 @@ export class AdminMenusController {
       },
     });
     if (!menu) throw new NotFoundException();
-    const [addons, dishes] = await Promise.all([
+    const [addons, dishes, meals] = await Promise.all([
       this.prisma.menuAddon.findMany({ where: { OR: [{ menuId: menu.id }, { menuId: null }] }, orderBy: { name: 'asc' } }),
       this.prisma.dish.findMany({ where: { isActive: true, deletedAt: null }, orderBy: [{ category: { sortOrder: 'asc' } }, { name: 'asc' }], include: { category: true } }),
+      this.settings.get('catering.menuMeals'),
     ]);
     return {
+      meals: mealsOf(meals, menu.id),
       slug: menu.slug,
       name: menu.name,
       description: menu.description,

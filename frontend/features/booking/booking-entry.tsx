@@ -10,7 +10,7 @@ import { BookingFormSkeleton } from "@/components/site-skeletons";
 import { useContact } from "@/features/contact/contact-provider";
 import { request } from "@/lib/browser-api";
 import { whatsappLink } from "@/lib/format";
-import { bookingWindow } from "./api";
+import { bookingWindow, SLOTS } from "./api";
 import { BookingWizard, type BookableMenu, type BookingRules } from "./booking-wizard";
 import { OWN_MENU, useMenuWishes, type OwnDishes } from "./menu-wishes";
 
@@ -23,7 +23,7 @@ const toMenu = (own: OwnDishes, menus: BookableMenu[], rules: BookingRules): Boo
   pricePerPerson: null,
   minGuests: Math.max(rules.minGuests, Math.min(...menus.map((menu) => menu.minGuests), rules.maxGuests)),
   maxGuests: rules.maxGuests,
-  meals: ["LUNCH", "DINNER"],
+  meals: [...SLOTS],
   courses: [
     ...[...Map.groupBy(own.dishes, (dish) => dish.course)].map(([name, dishes]) => ({ name, dishes: dishes.map((dish) => dish.name) })),
     ...(own.others.length > 0 ? [{ name: "Other dishes", dishes: own.others }] : []),

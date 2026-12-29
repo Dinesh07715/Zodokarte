@@ -132,7 +132,7 @@ Before, both went by the charges in `delivery_zones`. A category without a tarif
 
 **Delivery slots.** Customers choose a meal and one of its fixed slots (`DELIVERY_SLOTS` in `booking-rules.ts`), offered only inside the owner's delivery times; `GET /bookings/window` lists them. The slot is kept in `event_starts_at` and `event_ends_at`, and its start in `delivery_at`. Older bookings also have `function_starts_at`, `serving_at` and `setup_at`, or none of these; they are shown as they were agreed. So are their floor, lift and parking, which are no longer asked.
 
-**Breakfast** is offered once a menu on sale has `BREAKFAST` among its `meals`; it has its own notice (`catering.breakfastNoticeHours`). For more than 10 guests (`BOXED_ABOVE_GUESTS`) a booking is marked `is_boxed`. Neither changes the price, and delivery is included in it.
+**Tiffin.** Besides lunch and dinner there are breakfast, also called morning tiffin (`BREAKFAST`), and evening tiffin (`EVENING`), each with its own delivery window in the settings. The database knows only two slots, `LUNCH` and `DINNER`: they are the halves of a day in which places are counted and dates closed, and tiffin shares the half of the meal beside it (`HALF_OF` in `common/meals.ts`). The meal itself is in `policy_snapshot.meal`, absent on older bookings. So this needed no migration. A menu suits every meal unless the setting `catering.menuMeals` says otherwise.
 
 **The invoice** is part of the email that says "delivered". It is fixed when the message is queued. An email address is required for new bookings and orders.
 

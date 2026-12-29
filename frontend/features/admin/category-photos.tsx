@@ -1,28 +1,33 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
-import { Button, ErrorNotice } from "@/components/form";
+import type { StaticImageData } from "next/image";
 import { LoadState } from "@/components/loading";
 import { SimpleRowsSkeleton } from "@/components/skeletons";
 import { request } from "@/lib/browser-api";
-import { settings, useChange } from "./api";
-import { PhotoField } from "./photo-field";
+import { requestChange, settings } from "./api";
+import { PhotoCard } from "./photo-card";
 
-const SETTINGS_KEY = ["admin", "settings"];
 const PHOTOS = "website.categoryPhotos";
 
 export interface Picture {
   key: string;
   name: string;
+  example?: StaticImageData;
 }
 
 /** The pictures of the categories on the website. */
 export function CategoryPhotos({ pictures, help }: { pictures: Picture[]; help: string }) {
-  const query = useQuery({ queryKey: SETTINGS_KEY, queryFn: () => request(settings, "GET", "/admin/settings") });
+  const query = useQuery({ queryKey: ["admin", "settings"], queryFn: () => request(settings, "GET", "/admin/settings") });
   const saved = query.data?.values[PHOTOS] as Record<string, string> | undefined;
   // An older API could not save them.
   if (query.data && !saved) return null;
+  const save = async (key: string, url: string) => {
+    // They are saved as a whole, so with what the others are by now.
+    const now = (await request(settings, "GET", "/admin/settings")).values[PHOTOS] as Record<string, string>;
+    const photos = Object.fromEntries(Object.entries({ ...now, [key]: url }).filter(([, photo]) => photo));
+    return requestChange(settings, "PATCH", "/admin/settings", { values: { [PHOTOS]: photos } });
+  };
   return (
     <section>
       <p className="mb-5 text-lg text-muted">{help}</p>
@@ -31,37 +36,11 @@ export function CategoryPhotos({ pictures, help }: { pictures: Picture[]; help: 
       </LoadState>
       {saved && (
         <ul className="grid gap-4 sm:grid-cols-2">
-          {pictures.map((picture) => (
-            <PhotoCard key={`${picture.key} ${saved[picture.key]}`} picture={picture} saved={saved} />
+          {pictures.map(({ key, name, example }) => (
+            <PhotoCard key={`${key} ${saved[key]}`} name={name} folder="site" current={saved[key] ?? ""} example={example} onSave={(url) => save(key, url)} />
           ))}
         </ul>
       )}
     </section>
-  );
-}
-
-function PhotoCard({ picture: { key, name }, saved }: { picture: Picture; saved: Record<string, string> }) {
-  const [url, setUrl] = useState(saved[key] ?? "");
-  const change = useChange(settings, SETTINGS_KEY);
-  const { [key]: current = "", ...others } = saved;
-  return (
-    <li>
-      <form
-        aria-label={`Photo for ${name}`}
-        className="h-full space-y-4 rounded-lg border border-line bg-white p-5"
-        onSubmit={(event) => {
-          event.preventDefault();
-          change.mutate({ method: "PATCH", path: "/admin/settings", body: { values: { [PHOTOS]: url ? { ...others, [key]: url } : others } } });
-        }}
-      >
-        <PhotoField label={name} folder="site" value={url} onChange={setUrl} />
-        {url !== current && (
-          <Button type="submit" busy={change.isPending} aria-label={`Save the photo for ${name}`}>
-            Save
-          </Button>
-        )}
-        <ErrorNotice error={change.error} />
-      </form>
-    </li>
   );
 }

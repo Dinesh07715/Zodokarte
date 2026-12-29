@@ -3,7 +3,7 @@ import { LoadingArea } from "@/components/loading";
 import { PageHeader } from "@/components/section";
 import { BookingFormSkeleton } from "@/components/site-skeletons";
 import { BookingEntry } from "@/features/booking/booking-entry";
-import { byCourse, getMenus, noticeText } from "@/features/catering/api";
+import { byCourse, getMenus } from "@/features/catering/api";
 import { allEvents } from "@/features/catering/events";
 import { ContactButtons } from "@/features/contact/contact-buttons";
 import { getSettings } from "@/features/settings/api";
@@ -17,7 +17,7 @@ export default async function BookPage() {
   return (
     <>
       <PageHeader title="Book an event">
-        <p>Please book at least {noticeText(menus, settings)}. Your booking is final once we confirm it.</p>
+        <p>Please book at least {settings.noticeHours} hours ahead. Your booking is final once we confirm it.</p>
       </PageHeader>
       <div className="container-page pb-20">
         <Suspense fallback={<LoadingArea label="the booking form"><BookingFormSkeleton /></LoadingArea>}>
@@ -34,7 +34,7 @@ export default async function BookPage() {
               courses: byCourse(dishes).map((course) => ({ name: course.name, dishes: course.dishes.map((d) => (d.rotatesDaily ? `${d.name} (changes daily)` : d.name)) })),
             }))}
             events={allEvents(settings.events).filter(({ isActive }) => isActive !== false).map(({ slug, name, minGuests }) => ({ slug, name, minGuests: minGuests ?? 0 }))}
-            rules={{ minGuests: settings.minGuests, maxGuests: settings.maxGuests, breakfastNoticeHours: settings.breakfastNoticeHours, policy: settings.cancellationPolicy }}
+            rules={{ minGuests: settings.minGuests, maxGuests: settings.maxGuests, policy: settings.cancellationPolicy }}
             whatsapp={settings.whatsapp}
           />
         </Suspense>

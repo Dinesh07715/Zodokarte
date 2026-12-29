@@ -36,6 +36,7 @@ export class AddImageDto {
   @ApiProperty({ example: 'https://res.cloudinary.com/…' })
   @IsPhotoUrl() url!: string;
   @ApiProperty({ description: 'What the photograph shows, for people who cannot see it' }) @Text() @IsNotEmpty() @MaxLength(200) alt!: string;
+  @ApiPropertyOptional({ description: 'The photograph it takes the place of' }) @IsOptional() @IsUUID() replaces?: string;
 }
 
 export class AdminCategoryResponse extends SaveCategoryDto {

@@ -12,9 +12,10 @@ import { DeliveryBands } from "@/features/snacks/delivery-bands";
 import { ProductGrid } from "@/features/snacks/product-grid";
 import { SnackSearch } from "@/features/snacks/snack-search";
 import { whatsappLink } from "@/lib/format";
+import { SITE_NAME } from "@/lib/brand";
 import { pageMetadata } from "@/lib/metadata";
 
-export const metadata = pageMetadata("/snacks", "South Indian snacks from our kitchen in Hyderabad", "Traditional South Indian snacks from Zodokarte's kitchen in Hyderabad, and how far each kind can travel.");
+export const metadata = pageMetadata("/snacks", "South Indian snacks from our kitchen in Hyderabad", `Traditional South Indian snacks from ${SITE_NAME} in Hyderabad, and how far each kind can travel.`);
 
 export default async function SnacksPage() {
   const [products, categories, zones, settings] = await Promise.all([getProducts(), getSnackCategories(), getDeliveryZones(), getSettings()]);

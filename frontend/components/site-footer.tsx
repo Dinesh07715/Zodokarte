@@ -37,7 +37,6 @@ export function SiteFooter({ settings }: { settings: Settings }) {
         <div>
           {!logoUrl && <Image src={KITCHEN_LOGO} alt={`${KITCHEN} logo`} width={128} height={128} className="mb-5 size-32" />}
           <p className="font-display text-2xl">{name}</p>
-          <p>by {KITCHEN}</p>
           <p className="mt-2 mb-4 max-w-xs">{tagline}</p>
           <ContactRows />
         </div>

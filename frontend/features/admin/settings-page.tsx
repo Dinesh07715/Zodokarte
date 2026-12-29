@@ -9,6 +9,7 @@ import { settings, useChange } from "./api";
 import { PhotoField } from "./photo-field";
 import { PointPicker } from "./point-picker";
 import { LoadState } from "@/components/loading";
+import { SimpleRowsSkeleton } from "@/components/skeletons";
 import { SettingsSkeleton } from "./skeletons";
 
 type Kind = "number" | "text" | "longText" | "window" | "location" | "hours" | "switch" | "logo" | "photo";
@@ -25,11 +26,12 @@ const GROUPS: { title: string; settings: Setting[] }[] = [
   {
     title: "Needed before online booking can open",
     settings: [
-      { key: "catering.maxBookingsPerSlot", label: "Bookings per meal", help: "How many events you can serve at one lunch or dinner.", kind: "number", optional: true },
-      { key: "catering.maxGuestsPerSlot", label: "Guests per meal", help: "How many guests you can serve in total at one lunch or dinner.", kind: "number", optional: true },
+      { key: "catering.maxBookingsPerSlot", label: "Bookings per meal", help: "How many events you can serve in one half of the day. Breakfast and lunch count together, and so do evening tiffin and dinner.", kind: "number", optional: true },
+      { key: "catering.maxGuestsPerSlot", label: "Guests per meal", help: "How many guests you can serve in total in one half of the day, counted the same way.", kind: "number", optional: true },
       { key: "payments.cancellationPolicy", label: "Cancellation and refund policy", help: "Customers must accept this text. Each booking keeps the version it was made under.", kind: "longText", optional: true },
-      { key: "catering.breakfastWindow", label: "Breakfast delivery time", help: "Customers choose a slot inside it: 7:00 to 8:00 or 8:00 to 9:00. Breakfast is offered once a menu is marked for it under Menus. Leave both empty if you do not serve breakfast.", kind: "window", optional: true },
+      { key: "catering.breakfastWindow", label: "Breakfast (tiffin) delivery time", help: "Customers choose a slot inside it: 7:00 to 8:00, 8:00 to 9:00 or 9:00 to 10:00. Leave both empty if you do not serve breakfast.", kind: "window", optional: true },
       { key: "catering.lunchWindow", label: "Lunch delivery time", help: "Customers choose a slot inside it: 11:30 to 12:00, 12:00 to 12:30 or 12:30 to 1:00. Leave both empty if you do not serve lunch.", kind: "window", optional: true },
+      { key: "catering.eveningWindow", label: "Evening tiffin delivery time", help: "Customers choose a slot inside it: 4:00 to 5:00 or 5:00 to 6:00. Leave both empty if you do not serve evening tiffin.", kind: "window", optional: true },
       { key: "catering.dinnerWindow", label: "Dinner delivery time", help: "Customers choose a slot inside it: 6:00 to 7:00 or 7:00 to 8:00. Leave both empty if you do not serve dinner.", kind: "window", optional: true },
     ],
   },
@@ -38,8 +40,7 @@ const GROUPS: { title: string; settings: Setting[] }[] = [
     settings: [
       { key: "catering.minGuests", label: "Fewest guests", help: "For any menu.", kind: "number" },
       { key: "catering.maxGuests", label: "Most guests", help: "For one booking. “Guests per meal” above must be at least as high, or large bookings are refused.", kind: "number" },
-      { key: "catering.advanceNoticeHours", label: "Notice in hours, lunch and dinner", help: "Counted to the start of the delivery time.", kind: "number" },
-      { key: "catering.breakfastNoticeHours", label: "Notice in hours, breakfast", help: "Counted to the start of the delivery time.", kind: "number" },
+      { key: "catering.advanceNoticeHours", label: "Notice in hours", help: "Counted to the start of the delivery time.", kind: "number" },
       { key: "catering.bookingHorizonDays", label: "Days the calendar is open ahead", help: "Later dates cannot be booked yet.", kind: "number" },
     ],
   },
@@ -150,6 +151,20 @@ export function SettingsPage() {
   );
 }
 
+/** The logo and the large photograph, also among the other photos. */
+export function PhotoSettings() {
+  const query = useQuery({ queryKey: KEY, queryFn: () => request(settings, "GET", "/admin/settings") });
+  const values = query.data?.values;
+  return (
+    <>
+      <LoadState query={query} label="photos">
+        <SimpleRowsSkeleton count={2} />
+      </LoadState>
+      {values && GROUPS.flatMap((group) => group.settings).filter(({ kind }) => kind === "photo" || kind === "logo").map((setting) => <SettingRow key={`${setting.key} ${JSON.stringify(values[setting.key])}`} setting={setting} value={values[setting.key]} />)}
+    </>
+  );
+}
+
 function useSave() {
   const change = useChange(settings, KEY);
   const details = (change.error as RequestError | null)?.details?.flatMap((d) => d.messages) ?? [];
@@ -171,7 +186,7 @@ function OpenSwitch({ name, settingKey, isOpen, missing }: { name: string; setti
           <p>Before it can open, please decide:</p>
           <ul className="mt-1 list-disc pl-5 marker:text-terracotta">
             {missing.map((key) => (
-              <li key={key}>{key === "catering.lunchWindow" ? "A delivery time for lunch or dinner" : LABELS.get(key)}</li>
+              <li key={key}>{key === "catering.lunchWindow" ? "A delivery time for at least one meal" : LABELS.get(key)}</li>
             ))}
           </ul>
         </div>

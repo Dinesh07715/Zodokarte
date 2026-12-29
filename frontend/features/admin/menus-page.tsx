@@ -314,7 +314,7 @@ function DetailsForm({ menu, busy, onSave }: { menu: AdminMenu; busy: boolean; o
               <Checkbox key={meal} label={SLOT_NAMES[meal]} checked={meals.includes(meal)} onChange={(e) => setDraft({ ...draft, meals: SLOTS.filter((m) => (m === meal ? e.target.checked : meals.includes(m))) })} />
             ))}
           </div>
-          <p className="text-muted">Customers can book this menu only for these meals. Breakfast appears on the website once a menu for it is shown.</p>
+          <p className="text-muted">Customers can book this menu only for these meals. Tick at least one. The times are in Settings.</p>
         </fieldset>
       )}
       <Checkbox label="Show on the home page" checked={draft.isFeatured} onChange={(e) => setDraft({ ...draft, isFeatured: e.target.checked })} />

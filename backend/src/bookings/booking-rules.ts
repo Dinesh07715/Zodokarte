@@ -1,5 +1,6 @@
 import { addDays, businessDay, businessInstant } from '../common/business-time.js';
-import type { BookingStatus, MealSlot } from '../generated/prisma/client.js';
+import type { Meal } from '../common/meals.js';
+import type { BookingStatus } from '../generated/prisma/client.js';
 import type { AllSettings } from '../settings/settings.service.js';
 
 /** Settings without which online booking must stay closed. Never replace one with a guess. */
@@ -17,7 +18,7 @@ export const CUSTOMER_SIGN_IN = 'customerSignIn';
 
 export function missingForBooking(settings: AllSettings, canSignIn: boolean): string[] {
   const missing: string[] = REQUIRED.filter((key) => settings[key] === null);
-  if (!settings['catering.lunchWindow'] && !settings['catering.dinnerWindow']) missing.push('catering.lunchWindow');
+  if (Object.values(WINDOWS).every((key) => !settings[key])) missing.push('catering.lunchWindow');
   if (!canSignIn) missing.push(CUSTOMER_SIGN_IN);
   return missing;
 }
@@ -39,31 +40,40 @@ export interface Ledger {
 
 /** When catering is delivered, on the kitchen's clock. Customers choose one of these; no other time is accepted. */
 export const DELIVERY_SLOTS = {
+  BREAKFAST: ['07:00-08:00', '08:00-09:00', '09:00-10:00'],
   LUNCH: ['11:30-12:00', '12:00-12:30', '12:30-13:00'],
+  EVENING: ['16:00-17:00', '17:00-18:00'],
   DINNER: ['18:00-19:00', '19:00-20:00'],
-} as const satisfies Record<MealSlot, readonly string[]>;
-export type DeliverySlot = (typeof DELIVERY_SLOTS)[MealSlot][number];
+} as const satisfies Record<Meal, readonly string[]>;
+export type DeliverySlot = (typeof DELIVERY_SLOTS)[Meal][number];
 export const ALL_DELIVERY_SLOTS: readonly DeliverySlot[] = Object.values(DELIVERY_SLOTS).flat();
 
 const ends = (slot: DeliverySlot) => slot.split('-') as [start: string, end: string];
-const mealWindow = (settings: AllSettings, meal: MealSlot) => settings[meal === 'LUNCH' ? 'catering.lunchWindow' : 'catering.dinnerWindow'];
+/** When each meal is delivered, as the owner has set it. */
+const WINDOWS = {
+  BREAKFAST: 'catering.breakfastWindow',
+  LUNCH: 'catering.lunchWindow',
+  EVENING: 'catering.eveningWindow',
+  DINNER: 'catering.dinnerWindow',
+} as const satisfies Record<Meal, keyof AllSettings>;
+const mealWindow = (settings: AllSettings, meal: Meal) => settings[WINDOWS[meal]];
 
 /** The slots of a meal that lie inside the delivery times the owner has set. None: the meal is not offered. */
-export function deliverySlots(settings: AllSettings, meal: MealSlot): DeliverySlot[] {
+export function deliverySlots(settings: AllSettings, meal: Meal): DeliverySlot[] {
   const window = mealWindow(settings, meal);
   if (!window) return [];
   return DELIVERY_SLOTS[meal].filter((slot) => ends(slot)[0] >= window.start && ends(slot)[1] <= window.end);
 }
 
 /** The instants a delivery slot begins and ends on a day, or null if it does not belong to the meal. */
-export function deliveryTimes(settings: AllSettings, day: string, meal: MealSlot, slot: DeliverySlot): { startsAt: Date; endsAt: Date } | null {
+export function deliveryTimes(settings: AllSettings, day: string, meal: Meal, slot: DeliverySlot): { startsAt: Date; endsAt: Date } | null {
   if (!deliverySlots(settings, meal).includes(slot)) return null;
   const [startsAt, endsAt] = ends(slot).map((time) => businessInstant(settings['business.timezone'], day, time)) as [Date, Date];
   return { startsAt, endsAt };
 }
 
 /** Time rules only: these cannot change between two requests in the way that capacity can. */
-export function timeStatus(settings: AllSettings, day: string, slot: MealSlot, now: Date): SlotStatus {
+export function timeStatus(settings: AllSettings, day: string, slot: Meal, now: Date): SlotStatus {
   const window = mealWindow(settings, slot);
   if (!window || deliverySlots(settings, slot).length === 0) return 'NOT_OFFERED';
   if (businessInstant(settings['business.timezone'], day, window.start).getTime() - now.getTime() < settings['catering.advanceNoticeHours'] * 3_600_000) return 'TOO_SOON';
@@ -71,7 +81,7 @@ export function timeStatus(settings: AllSettings, day: string, slot: MealSlot, n
   return 'AVAILABLE';
 }
 
-export function slotStatus(settings: BookingSettings, day: string, slot: MealSlot, guests: number, ledger: Ledger | undefined, now: Date): SlotStatus {
+export function slotStatus(settings: BookingSettings, day: string, slot: Meal, guests: number, ledger: Ledger | undefined, now: Date): SlotStatus {
   const byTime = timeStatus(settings, day, slot, now);
   if (byTime !== 'AVAILABLE') return byTime;
   if (ledger?.isBlocked || ledger?.isHoliday) return 'CLOSED';

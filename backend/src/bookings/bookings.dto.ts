@@ -3,12 +3,13 @@ import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize, ArrayUnique, Equals, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateIf, ValidateNested,
 } from 'class-validator';
+import { MEALS, type Meal } from '../common/meals.js';
 import { ContactDto, VenueDto } from '../common/contact.dto.js';
 import { IsCoordinate, IsDay, IsMoney, IsPincode, IsPlaceId, OptionalText, Text } from '../common/validators.js';
 import { ALL_DELIVERY_SLOTS, DELIVERY_SLOTS, type DeliverySlot } from './booking-rules.js';
 import { MENU_REQUEST_STATES, type MenuRequestState } from './menu-request.js';
 import { ONION_PREFERENCES, type OnionPreference } from './booking.mapper.js';
-import { BookingStatus, ChargeType, CustomizationType, MealSlot } from '../generated/prisma/client.js';
+import { BookingStatus, ChargeType, CustomizationType } from '../generated/prisma/client.js';
 
 export class AvailabilityQuery {
   @ApiProperty({ example: '2026-12-28' }) @IsDay() from!: string;
@@ -48,7 +49,7 @@ export class ReachDto {
 
 export class CheckEventDto {
   @ApiProperty({ example: '2026-12-28' }) @IsDay() eventDate!: string;
-  @ApiProperty({ enum: MealSlot }) @IsEnum(MealSlot) slot!: MealSlot;
+  @ApiProperty({ enum: MEALS }) @IsIn(MEALS) slot!: Meal;
   @ApiProperty() @IsInt() @Min(1) @Max(100_000) guestCount!: number;
   @ApiProperty({ example: '500050' }) @IsPincode() pincode!: string;
   @ApiPropertyOptional({ description: 'The suggestion the customer chose; see /places' }) @IsOptional() @IsPlaceId() placeId?: string;
@@ -94,7 +95,7 @@ export class DecideMenuRequestDto extends MenuWishesDto {
 export class CreateBookingDto extends QuoteDto {
   @ApiProperty({ description: 'New for each booking attempt; repeating it returns the same booking' }) @IsUUID() idempotencyKey!: string;
   @ApiProperty({ example: '2026-12-28' }) @IsDay() eventDate!: string;
-  @ApiProperty({ enum: MealSlot }) @IsEnum(MealSlot) slot!: MealSlot;
+  @ApiProperty({ enum: MEALS }) @IsIn(MEALS) slot!: Meal;
   @ApiProperty({ enum: ALL_DELIVERY_SLOTS, description: 'When the food is delivered. Belongs to the meal; see /bookings/window' }) @IsDeliverySlot() deliverySlot!: DeliverySlot;
   @ApiPropertyOptional({ deprecated: true, description: 'No longer used. Accepted from pages opened before it was removed, and ignored.' }) @IsOptional() eventType?: unknown;
   @ApiProperty({ type: ContactDto }) @ValidateNested() @Type(() => ContactDto) @IsNotEmpty() contact!: ContactDto;
@@ -108,7 +109,7 @@ export class CreateBookingDto extends QuoteDto {
 }
 
 export class SlotResponse {
-  @ApiProperty({ enum: MealSlot }) slot!: MealSlot;
+  @ApiProperty({ enum: MEALS }) slot!: Meal;
   @ApiProperty({ enum: ['AVAILABLE', 'FULL', 'CLOSED', 'TOO_SOON', 'TOO_FAR', 'NOT_OFFERED'] }) status!: string;
 }
 export class DayResponse {
@@ -118,7 +119,7 @@ export class DayResponse {
 export class BookingWindowResponse {
   @ApiProperty() isOpen!: boolean;
   @ApiProperty({ description: 'Today in the business time zone' }) today!: string;
-  @ApiProperty({ example: DELIVERY_SLOTS, description: 'The delivery slots offered for each meal, on the kitchen’s clock' }) deliverySlots!: Record<MealSlot, DeliverySlot[]>;
+  @ApiProperty({ example: DELIVERY_SLOTS, description: 'The delivery slots offered for each meal, on the kitchen’s clock' }) deliverySlots!: Record<Meal, DeliverySlot[]>;
   @ApiProperty({ description: 'Always true: delivery is charged by itself, and /bookings/quote takes the address' }) chargesDelivery!: boolean;
   @ApiProperty({ description: 'Always true: a booking may say whether the food is cooked with onions' }) takesOnionPreference!: boolean;
   @ApiProperty({ description: 'Always true: a booking may ask for changes to the menu' }) takesMenuRequests!: boolean;
@@ -175,7 +176,7 @@ export class BookingSummaryResponse {
   @ApiProperty() bookingNumber!: string;
   @ApiProperty({ enum: BookingStatus }) status!: BookingStatus;
   @ApiProperty() eventDate!: string;
-  @ApiProperty({ enum: MealSlot }) slot!: MealSlot;
+  @ApiProperty({ enum: MEALS }) slot!: Meal;
   @ApiProperty({ type: DeliverySlotResponse, nullable: true, description: 'Instants. null: booked before customers chose a slot' }) deliverySlot!: DeliverySlotResponse | null;
   @ApiProperty() guestCount!: number;
   @ApiProperty() menuName!: string;
