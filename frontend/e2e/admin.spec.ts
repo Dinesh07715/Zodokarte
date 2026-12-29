@@ -104,6 +104,14 @@ test("a new menu is seen by visitors at once, and gone at once when hidden", asy
   await page.goto(address);
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
   await expect(page.getByRole("contentinfo")).toBeVisible();
+  // Shown and hidden from the list too.
+  await page.goto("/admin/menus");
+  await page.getByRole("button", { name: `Show ${name}`, exact: true }).click();
+  await expect(page.getByRole("button", { name: `Hide ${name}`, exact: true })).toBeVisible();
+  await expect(async () => expect((await page.request.get(address)).status()).toBe(200)).toPass({ timeout: 8000 });
+  await page.getByRole("button", { name: `Hide ${name}`, exact: true }).click();
+  await expect(page.getByRole("button", { name: `Show ${name}`, exact: true })).toBeVisible();
+  await expect(async () => expect((await page.request.get(address)).status()).toBe(404)).toPass({ timeout: 8000 });
   // Deleted again, after a second press.
   const remove = async (what: string) => {
     await page.getByRole("button", { name: `Delete ${what}`, exact: true }).click();
@@ -169,12 +177,22 @@ test("a dish is added with a photograph that goes straight to Cloudinary", async
   await page.getByRole("button", { name: "Add product" }).click();
   await page.getByLabel("Name", { exact: true }).fill(name);
   await page.getByLabel("Category").selectOption("Sweets");
-  await page.getByLabel("Choose a photograph").setInputFiles({ name: "notes.pdf", mimeType: "application/pdf", buffer: Buffer.from("x") });
+  await page.getByLabel("Upload from device").setInputFiles({ name: "notes.pdf", mimeType: "application/pdf", buffer: Buffer.from("x") });
   await expect(page.getByText("Choose a JPG, PNG or WebP photograph.")).toBeVisible();
-  await page.getByLabel("Choose a photograph").setInputFiles({ name: "dish.jpg", mimeType: "image/jpeg", buffer: Buffer.from("photo bytes") });
+  await page.getByLabel("Upload from device").setInputFiles({ name: "dish.jpg", mimeType: "image/jpeg", buffer: Buffer.from("photo bytes") });
   await expect(page.getByAltText("The chosen photograph")).toBeVisible();
   expect(sent).toContain("signed");
   expect(sent).toContain("photo bytes");
+  // A link does as well: Cloudinary fetches the picture. Pressing Enter does not send the form.
+  await page.getByRole("button", { name: "Remove photograph" }).click();
+  const link = page.getByLabel("Or paste the link of a picture");
+  await link.fill("a picture");
+  await page.getByRole("button", { name: "Use link" }).click();
+  await expect(page.getByText("Paste the whole link of the picture.")).toBeVisible();
+  await link.fill("https://example.com/dish.jpg");
+  await link.press("Enter");
+  await expect(page.getByAltText("The chosen photograph")).toBeVisible();
+  expect(sent).toContain("https://example.com/dish.jpg");
   await expectAccessible(page);
   await page.getByRole("button", { name: "Add product" }).click();
   await page.getByRole("searchbox", { name: "Find a product" }).fill(name);
@@ -198,10 +216,10 @@ test.describe("photos of categories", () => {
     );
     await page.route("https://api.cloudinary.com/**", (route) => route.fulfill({ json: { secure_url: url }, headers: { "Access-Control-Allow-Origin": "*" } }));
     await page.route("**/_next/image?*", (route) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }));
-    await openAdmin(page, "/admin/photos");
-    for (const [name, link] of [["Weddings", "See menus for weddings"], ["Make your own menu", "Choose your dishes"]] as const) {
+    await openAdmin(page, "/admin/menus");
+    for (const [name, link] of [["Make your own menu", "Choose your dishes"]] as const) {
       const card = page.getByRole("form", { name: `Photo for ${name}` });
-      await card.getByLabel("Choose a photograph").setInputFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer: Buffer.from("photo bytes") });
+      await card.getByLabel("Upload from device").setInputFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer: Buffer.from("photo bytes") });
       await expect(card.getByAltText("The chosen photograph")).toBeVisible();
       const refreshed = page.waitForResponse("**/refresh-content");
       await card.getByRole("button", { name: `Save the photo for ${name}` }).click();
@@ -223,22 +241,6 @@ test.describe("photos of categories", () => {
       }).toPass();
       await visitor.close();
     }
-    // Every other picture is changed in the same place: of a menu, a dish and a snack.
-    for (const name of ["Everyday Veg Meal", "Kaddu Kheer", "Sample dry mixture"]) {
-      const card = page.getByRole("form", { name: `Photo for ${name}` });
-      await card.getByLabel("Choose a photograph").setInputFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer: Buffer.from("photo bytes") });
-      await card.getByRole("button", { name: `Save the photo for ${name}` }).click();
-      await expect(card.getByRole("button", { name: /^Save/ })).toHaveCount(0);
-      // Saved, and not only chosen.
-      await page.reload();
-      await expect(card.getByAltText("The chosen photograph")).toBeVisible();
-      await card.getByRole("button", { name: "Remove photograph" }).click();
-      await card.getByRole("button", { name: `Save the photo for ${name}` }).click();
-      await expect(card.getByRole("button", { name: /^Save/ })).toHaveCount(0);
-      await page.reload();
-      await expect(card.getByLabel("Choose a photograph")).toBeAttached();
-      await expect(card.getByAltText("The chosen photograph")).toHaveCount(0);
-    }
   });
 
   test("a new snack category with a photo is seen by customers at once", async ({ page, isMobile }) => {
@@ -252,7 +254,7 @@ test.describe("photos of categories", () => {
     await page.context().route("**/_next/image?*", (route) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }));
     await openAdmin(page, "/admin/snack-categories");
     await page.getByLabel("New category").fill(name);
-    await page.getByLabel("Choose a photograph").first().setInputFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer: Buffer.from("photo bytes") });
+    await page.getByLabel("Upload from device").first().setInputFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer: Buffer.from("photo bytes") });
     await expect(page.getByAltText("The chosen photograph")).toBeVisible();
     await expectAccessible(page);
     await page.getByRole("button", { name: "Add category" }).click();

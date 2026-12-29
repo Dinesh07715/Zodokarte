@@ -7,6 +7,7 @@ import { Button, Checkbox, ErrorNotice, TextField } from "@/components/form";
 import { LoadState } from "@/components/loading";
 import { SimpleRowsSkeleton } from "@/components/skeletons";
 import { TextLink } from "@/components/section";
+import { OWN_MENU_CARD, slugOf } from "@/features/catering/events";
 import { ALL_SNACKS_PHOTO } from "@/features/snacks/example-photos";
 import { ALL_SNACKS } from "@/features/snacks/photo-keys";
 import { request } from "@/lib/browser-api";
@@ -55,8 +56,11 @@ export function MenuCategories() {
       </div>
       <div>
       <CategoryList path="menu-categories" query={menus} rows={menuRows} title="Menu categories" one="menu category" noun={["menu", "menus"]} help="Such as Weddings or Office lunches. You choose one when you add a menu." />
-        <TextLink href="/admin/photos">Change the photos on the home page</TextLink>
       </div>
+      <section>
+        <h2 className="mb-2 text-2xl text-green">Photos of the menu categories</h2>
+        <CategoryPhotos pictures={[...(menus.data ?? []).map(({ name }) => ({ key: slugOf(name), name })), OWN_MENU_CARD]} help="Shown under “Shop by categories” on the home page. The photo of an event is under Events." />
+      </section>
     </div>
   );
 }

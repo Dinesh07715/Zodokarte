@@ -25,6 +25,8 @@ export async function send(method: Method, path: `/${string}`, body?: unknown): 
   try {
     res = await fetch(`/api/v1${path}`, {
       method,
+      // A copy the browser kept may be damaged, or no longer true.
+      cache: "no-store",
       headers: body === undefined ? undefined : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(20_000),

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ButtonLink } from "@/components/button-link";
 import { JsonLd } from "@/components/json-ld";
 import { Section, TextLink } from "@/components/section";
-import { getMenus, getPopularDishes, type Menu } from "@/features/catering/api";
+import { byCourse, getDishes, getMenus, getPopularDishes, type Dish, type Menu } from "@/features/catering/api";
 import { CategoryCards } from "@/features/catering/category-cards";
 import { LeafMeal } from "@/features/catering/leaf-meal";
 import { MenuGrid } from "@/features/catering/menu-card";
@@ -43,12 +43,13 @@ export default async function HomePage() {
   ]);
   // Until the owner has marked some, the first ones on sale.
   const menus = featured.length > 0 ? featured : allMenus.slice(0, 3);
+  const menu = menus.at(-1);
   return (
     <>
       <Offers offers={settings.offers} />
       <JsonLd data={businessData(settings)} />
       <JsonLd data={websiteData(settings)} />
-      <Hero settings={settings} menu={menus.at(-1)} />
+      <Hero settings={settings} menu={menu} dishes={menu ? menu.dishes : byCourse(await getDishes()).flatMap(({ dishes }) => dishes.slice(0, 2)).slice(0, 12)} />
       <Reviews />
 
       <Section title="Shop by categories" intro="Choose your event to see the menus that suit it, or make your own menu." tone="sand">
@@ -91,7 +92,8 @@ export default async function HomePage() {
   );
 }
 
-function Hero({ settings, menu }: { settings: Settings; menu?: Menu }) {
+/** `dishes` lie on the leaf: those of the menu or, while none is on sale, of the kitchen. */
+function Hero({ settings, menu, dishes }: { settings: Settings; menu?: Menu; dishes: Dish[] }) {
   const facts = [
     ["Starting at", `${rupees(settings.startingPrice)} per plate`],
     ["We cater for", `${settings.minGuests}–${settings.maxGuests} guests`],
@@ -124,17 +126,19 @@ function Hero({ settings, menu }: { settings: Settings; menu?: Menu }) {
             <Image src={settings.heroImage.url} alt={settings.heroImage.alt} fill preload sizes="(min-width: 1024px) 560px, 100vw" className="object-cover" />
           </div>
         ) : (
-          menu && (
+          dishes.length > 0 && (
             // The cut end of the leaf runs off the edge of the screen.
             <figure className="-mr-5 sm:-mr-8 lg:mr-[calc(-50vw+min(50vw,36rem)-2rem)]">
-              <LeafMeal dishes={menu.dishes} label={`Drawing of the ${menu.name} served on a banana leaf`} className="w-full" />
-              <figcaption className="mt-3 pr-5 lg:pl-16">
-                On the leaf:{" "}
-                <Link href={`/catering/${menu.slug}`} className="font-semibold text-terracotta underline underline-offset-4">
-                  {menu.name}
-                </Link>
-                , {rupees(menu.pricePerPerson)} per person
-              </figcaption>
+              <LeafMeal dishes={dishes} label={menu ? `Drawing of the ${menu.name} served on a banana leaf` : "Drawing of a meal served on a banana leaf"} className="w-full" />
+              {menu && (
+                <figcaption className="mt-3 pr-5 lg:pl-16">
+                  On the leaf:{" "}
+                  <Link href={`/catering/${menu.slug}`} className="font-semibold text-terracotta underline underline-offset-4">
+                    {menu.name}
+                  </Link>
+                  , {rupees(menu.pricePerPerson)} per person
+                </figcaption>
+              )}
             </figure>
           )
         )}

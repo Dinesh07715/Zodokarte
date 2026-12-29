@@ -9,7 +9,6 @@ import { settings, useChange } from "./api";
 import { PhotoField } from "./photo-field";
 import { PointPicker } from "./point-picker";
 import { LoadState } from "@/components/loading";
-import { SimpleRowsSkeleton } from "@/components/skeletons";
 import { SettingsSkeleton } from "./skeletons";
 
 type Kind = "number" | "text" | "longText" | "window" | "location" | "hours" | "switch" | "logo" | "photo";
@@ -147,20 +146,6 @@ export function SettingsPage() {
           ))}
         </section>
       ))}
-    </>
-  );
-}
-
-/** The logo and the large photograph, also among the other photos. */
-export function PhotoSettings() {
-  const query = useQuery({ queryKey: KEY, queryFn: () => request(settings, "GET", "/admin/settings") });
-  const values = query.data?.values;
-  return (
-    <>
-      <LoadState query={query} label="photos">
-        <SimpleRowsSkeleton count={2} />
-      </LoadState>
-      {values && GROUPS.flatMap((group) => group.settings).filter(({ kind }) => kind === "photo" || kind === "logo").map((setting) => <SettingRow key={`${setting.key} ${JSON.stringify(values[setting.key])}`} setting={setting} value={values[setting.key]} />)}
     </>
   );
 }
