@@ -9,11 +9,16 @@ export class SaveProfileDto {
   @ApiProperty() @Text() @IsNotEmpty() @MaxLength(100) name!: string;
   @ApiPropertyOptional() @OptionalText() @IsOptional() @IsEmail() @MaxLength(254) email?: string;
 }
+export class SavePhotoDto {
+  @ApiProperty({ description: 'As Cloudinary answered the upload' }) @IsString() @MaxLength(500) url!: string;
+}
 export class ProfileResponse {
   @ApiProperty({ type: String, nullable: true }) name!: string | null;
   @ApiProperty({ type: String, nullable: true }) email!: string | null;
   @ApiProperty({ type: String, nullable: true, description: 'Proven by a code at sign-in, so it cannot be edited. null: they sign in with Google only' }) phone!: string | null;
   @ApiProperty({ type: String, nullable: true, description: 'Google account they can sign in with' }) googleEmail!: string | null;
+  @ApiProperty({ type: String, nullable: true }) photoUrl!: string | null;
+  @ApiProperty({ description: 'false: photograph upload is not connected' }) canAddPhoto!: boolean;
 }
 
 export class SaveAddressDto extends VenueDto {

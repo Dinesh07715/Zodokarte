@@ -81,7 +81,7 @@ test("a customer signs in with Google in the middle of a booking, and nothing th
   await page.getByRole("button", { name: "Yes, cancel it" }).click();
   // The next booking starts from the beginning.
   await page.goto("/catering/book");
-  await expect(page.getByLabel("Number of guests")).toHaveValue("");
+  await expect(page.getByLabel("Number of guests")).toHaveValue("10");
 });
 
 test("a visitor fills in the checkout, signs in with Google, and finds everything there again", async ({ page }) => {

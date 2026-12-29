@@ -39,7 +39,7 @@ beforeEach(async () => {
   await setting('notifications.staffEmail', 'kitchen@example.com');
   await setting('payments.onlineEnabled', false);
   customer = await t.signInCustomer('+919000000041');
-  staff = await t.signInStaff('STAFF');
+  staff = await t.signInStaff('ADMIN');
   owner = await t.signInStaff('ADMIN');
   sent.length = 0;
   answer = null;
@@ -278,7 +278,7 @@ describe('admin', () => {
     await template('booking.received', 'EMAIL', { body: '{{password}}' }).expect(400);
     await template('booking.received', 'PIGEON', {}).expect(400);
     await template('nothing', 'EMAIL', {}).expect(404);
-    await staff.get(`${V1}/admin/notifications/templates`).expect(403);
+    await (await t.signInStaff('STAFF')).get(`${V1}/admin/notifications/templates`).expect(403);
     await customer.get(`${V1}/admin/notifications`).expect(403);
   });
 

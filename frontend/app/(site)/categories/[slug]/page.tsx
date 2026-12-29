@@ -7,6 +7,7 @@ import { getCategories } from "@/features/catering/categories";
 import { CategoryCards } from "@/features/catering/category-cards";
 import { eventPhoto } from "@/features/catering/events";
 import { getSettings } from "@/features/settings/api";
+import { DishPhotos } from "@/features/catering/dish-photo";
 import { MenuGrid } from "@/features/catering/menu-card";
 import { pageMetadata } from "@/lib/metadata";
 
@@ -38,7 +39,8 @@ export default async function CategoryPage({ params }: PageProps<"/categories/[s
     <>
       <BreadcrumbData trail={[["Catering", "/catering"], [name, `/categories/${slug}`]]} />
       <PageHeader title={name}>
-        {event && <p>{event.text}</p>}
+        {event?.text && <p>{event.text}</p>}
+        {!!event?.minGuests && <p>For {event.minGuests} guests or more.</p>}
         {dishes.length > 0 && <p>We cook: {dishes.map((dish) => dish.name).join(", ")}.</p>}
       </PageHeader>
       <div className="container-page pb-16">
@@ -47,8 +49,9 @@ export default async function CategoryPage({ params }: PageProps<"/categories/[s
             <Image src={photo.src} alt={photo.alt} fill preload sizes="(min-width: 1152px) 1088px, 100vw" className="object-cover" />
           </div>
         )}
+        <DishPhotos dishes={dishes} />
         <h2 className="mb-6 text-2xl text-green">{dishes.length > 0 ? `${count(menus.length)} with ${name.toLowerCase()}` : count(menus.length)}</h2>
-        <MenuGrid menus={menus} />
+        <MenuGrid menus={menus} event={event?.slug} />
       </div>
       <Section title="Other categories" tone="sand">
         <CategoryCards except={slug} />

@@ -87,34 +87,29 @@ test("an order is tracked by its own customer only, and ordered again", async ({
   const number = new URL(page.url()).pathname.split("/").pop()!;
   expect(number).toMatch(/^2\d{8}$/);
 
-  // Someone else with the number learns nothing about it.
+  // Someone else, even with the address of the order, learns nothing about it.
   const strangerContext = await browser.newContext();
   const stranger = await strangerContext.newPage();
   await stranger.goto("/track");
-  await stranger.getByLabel("Order or booking number").fill("hello");
-  await stranger.getByRole("button", { name: "Track", exact: true }).click();
-  await expect(stranger.getByText("Enter the number as shown on your order")).toBeVisible();
+  await expect(stranger.getByText("All your orders and bookings then appear here.")).toBeVisible();
   await expectAccessible(stranger);
-  await stranger.getByLabel("Order or booking number").fill(number.replace(/(\d{3})(?=\d)/g, "$1 "));
-  await stranger.getByRole("button", { name: "Track", exact: true }).click();
   await enterCode(stranger, newPhone());
-  await expect(stranger).toHaveURL(new RegExp(`/my-orders/${number}$`));
+  await expect(stranger.getByText("You have no orders or bookings yet.")).toBeVisible();
+  await expectAccessible(stranger);
+  await stranger.goto(`/my-orders/${number}`);
   await expect(stranger.getByText("We could not find this order.")).toBeVisible();
   await expect(stranger.getByText("If you ordered with another mobile number")).toBeVisible();
   await expect(stranger.getByText("1 Test Street")).toHaveCount(0);
   await expectAccessible(stranger);
-  // Numbers given before they were digits alone.
-  for (const [typed, path] of [["zb 7kq2m9xa", "/my-bookings/ZB-7KQ2M9XA"], ["ZS-7KQ2M9XA", "/my-orders/ZS-7KQ2M9XA"], ["123456789", "/my-bookings/123456789"]]) {
-    await stranger.goto("/track");
-    await stranger.getByLabel("Order or booking number").fill(typed);
-    await stranger.getByRole("button", { name: "Track", exact: true }).click();
-    await expect(stranger).toHaveURL(new RegExp(`${path}$`));
-  }
   await strangerContext.close();
 
+  // Its own customer finds it without any number.
   await page.goto("/track");
-  await page.getByLabel("Order or booking number").fill(number);
-  await page.getByRole("button", { name: "Track", exact: true }).click();
+  const underWay = page.getByRole("region", { name: "On the way" });
+  await expect(underWay.getByText("Waiting for us to accept")).toBeVisible();
+  await expect(underWay.getByText(`Number ${number}`)).toBeVisible();
+  await expectAccessible(page);
+  await underWay.getByRole("link", { name: "Snacks, 2 packs" }).click();
   await expect(page.getByRole("heading", { name: "We have your order" })).toBeVisible();
 
   await page.getByRole("button", { name: "Cancel order" }).click();
@@ -157,6 +152,32 @@ test("choosing an address elsewhere at checkout works the order out again", asyn
   await expect(page.getByLabel("Address", { exact: true })).toHaveValue("9 Far Street");
   await expect(page.getByLabel("PIN code", { exact: true })).toHaveValue("506002");
   await expectAccessible(page);
+});
+
+test("a customer adds a photo to their profile, and takes it away", async ({ page }) => {
+  const url = "https://res.cloudinary.com/demo/image/upload/sample.jpg";
+  let photoUrl: string | null = null;
+  const profile = () => ({ phone: "+919000000041", name: "Asha", email: null, googleEmail: null, photoUrl, canAddPhoto: true });
+  await page.route("**/api/v1/account/profile", (route) => route.fulfill({ json: profile() }));
+  await page.route("**/api/v1/account/photo/upload", (route) => route.fulfill({ json: { url: "https://api.cloudinary.com/v1_1/demo/image/upload", fields: { signature: "signed" } } }));
+  await page.route("https://api.cloudinary.com/**", (route) => route.fulfill({ json: { secure_url: url }, headers: { "Access-Control-Allow-Origin": "*" } }));
+  await page.route("**/api/v1/account/photo", (route) => {
+    photoUrl = route.request().method() === "PUT" ? (route.request().postDataJSON() as { url: string }).url : null;
+    return route.fulfill({ json: profile() });
+  });
+  await page.route("**/_next/image?*", (route) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }));
+  await page.goto("/profile");
+  await enterCode(page, newPhone());
+  const photo = page.getByRole("group", { name: "Your photo" });
+  await photo.getByLabel("Add a photo").setInputFiles({ name: "notes.pdf", mimeType: "application/pdf", buffer: Buffer.from("x") });
+  await expect(photo.getByText("Choose a JPG, PNG or WebP photograph.")).toBeVisible();
+  await photo.getByLabel("Add a photo").setInputFiles({ name: "me.jpg", mimeType: "image/jpeg", buffer: Buffer.from("photo bytes") });
+  await expect(photo.getByAltText("Your photo")).toBeVisible();
+  // Also beside the links of the account.
+  await expect(page.getByRole("navigation", { name: "Account" }).getByAltText("Your photo")).toBeVisible();
+  await expectAccessible(page);
+  await photo.getByRole("button", { name: "Remove photo" }).click();
+  await expect(page.getByAltText("Your photo")).toHaveCount(0);
 });
 
 test("staff have no customer profile", async ({ page }) => {

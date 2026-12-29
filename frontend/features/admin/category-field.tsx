@@ -3,9 +3,11 @@
 import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import { Select, TextField } from "@/components/form";
-import { EVENTS } from "@/features/catering/events";
+import { allEvents } from "@/features/catering/events";
+import { savedEvents } from "@/features/settings/schemas";
 import { request } from "@/lib/browser-api";
 import { adminCategories, groups, requestChange } from "./api";
+import { useSetting } from "./use-setting";
 
 export const useGroups = (path: "courses" | "menu-categories") => useQuery({ queryKey: ["admin", path], queryFn: () => request(groups, "GET", `/admin/${path}`) });
 export const useCategories = () => useQuery({ queryKey: ["admin", "product-categories"], queryFn: () => request(adminCategories, "GET", "/admin/product-categories") });
@@ -45,13 +47,16 @@ function useCategoryChoice(path: "menu-categories" | "product-categories", query
 }
 type Choice = ReturnType<typeof useCategoryChoice>;
 
-const EVENT_NAMES: Suggestions = { title: "Events", names: EVENTS.map(({ name }) => name) };
-export const useMenuCategoryChoice = () => useCategoryChoice("menu-categories", useGroups("menu-categories"), [EVENT_NAMES]);
+export function useMenuCategoryChoice() {
+  const { value = [] } = useSetting("catering.events", savedEvents);
+  return useCategoryChoice("menu-categories", useGroups("menu-categories"), [{ title: "Events", names: allEvents(value).map(({ name }) => name) }]);
+}
 /** Snacks have their own categories, apart from those of catering. */
 export const useProductCategoryChoice = () => useCategoryChoice("product-categories", useCategories(), []);
 
 export function CategoryField({ choice: { existing, others }, value, onChange }: { choice: Choice; value: string; onChange: (value: string) => void }) {
-  const [isAdding, setIsAdding] = useState(false);
+  // Words of their own that were kept over a reload.
+  const [isAdding, setIsAdding] = useState(value.startsWith(NEW) && !others.some(({ names }) => names.includes(value.slice(NEW.length))));
   // Once it is saved, the value is its id.
   const isWriting = isAdding && value.startsWith(NEW);
   return (

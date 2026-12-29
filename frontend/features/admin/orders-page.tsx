@@ -11,7 +11,8 @@ import { OrderDetails } from "@/features/orders/order-details";
 import { request } from "@/lib/browser-api";
 import { dateTime, mapLink, phoneNumber, rupees } from "@/lib/format";
 import { AdminTitle } from "./admin-shell";
-import { adminOrder, orderList, useChange } from "./api";
+import { adminOrder, orderList, useChange, useMayChange } from "./api";
+import { OrderSlip } from "./kitchen-slip";
 import { PaymentsFor } from "./payments-page";
 import { ContactCustomer, ListFilter, Pager, StatusChange, toQuery } from "./list-parts";
 import { LoadState } from "@/components/loading";
@@ -72,6 +73,7 @@ export function AdminOrderPage({ params }: { params: Promise<{ number: string }>
   const path = `/admin/orders/${encodeURIComponent(number)}` as const;
   const queryKey = ["admin", "order", number];
   const query = useQuery({ queryKey, queryFn: () => request(adminOrder, "GET", path) });
+  const mayChange = useMayChange();
   const status = useChange(adminOrder, queryKey);
   const delivery = useChange(adminOrder, queryKey);
   if (!query.data) {
@@ -96,9 +98,10 @@ export function AdminOrderPage({ params }: { params: Promise<{ number: string }>
         {order.status === "PLACED" && "Not paid yet. The packs are set aside; accept it only once you have agreed the payment with the customer."}
         {order.status === "READY_FOR_DISPATCH" && "Sending it out takes the packs out of your stock."}
       </StatusChange>
+      <OrderSlip order={order} />
       <ContactCustomer {...order.contact} about={`order ${order.orderNumber}`} />
       <OrderDetails order={order} />
-      {order.canEditDelivery && <DeliveryForm key={JSON.stringify([order.contact, order.address, order.instructions])} order={order} busy={delivery.isPending} error={delivery.error} onSave={(body) => delivery.mutate({ method: "PUT", path: `${path}/delivery`, body })} />}
+      {mayChange && order.canEditDelivery && <DeliveryForm key={JSON.stringify([order.contact, order.address, order.instructions])} order={order} busy={delivery.isPending} error={delivery.error} onSave={(body) => delivery.mutate({ method: "PUT", path: `${path}/delivery`, body })} />}
       <PaymentsFor reference={order.orderNumber} balance={order.status === "CANCELLED" ? "0" : order.balanceAmount} queryKey={queryKey} />
       <p className="mt-8"><TextLink href={mapLink(order.address)}>Open the address in Google Maps</TextLink></p>
     </>

@@ -77,7 +77,7 @@ describe('the complete journey', () => {
     expect(dishes).not.toContain('Veg Curry');
     expect(await ledger()).toMatchObject({ bookedCount: 1, bookedGuests: 120 });
 
-    const staff = await t.signInStaff('STAFF');
+    const staff = await t.signInStaff('ADMIN');
     const path = `/api/v1/admin/bookings/${booking.bookingNumber}`;
     expect((await staff.get(path).expect(200)).body).toMatchObject({ deliverySlot: delivery, totalAmount: '38100.00', balanceAmount: '38100.00' });
     await staff.post(`${path}/notes`).send({ body: 'Internal remark' }).expect(200);
@@ -162,7 +162,7 @@ describe('checking an event before choosing a menu', () => {
 
   it.each([
     ['too few guests', { guestCount: 9 }, 422, 'TOO_FEW_GUESTS'],
-    ['too many guests', { guestCount: 201 }, 422, 'TOO_MANY_GUESTS'],
+    ['too many guests', { guestCount: 2001 }, 422, 'TOO_MANY_GUESTS'],
     ['too little notice', { eventDate: addDays(businessDay('Asia/Kolkata'), 1) }, 409, 'SLOT_TOO_SOON'],
     ['a date beyond the calendar', { eventDate: addDays(DATE, 400) }, 409, 'SLOT_TOO_FAR'],
     ['an invalid PIN code', { pincode: '012345' }, 400, 'VALIDATION_FAILED'],
@@ -220,7 +220,7 @@ describe('checking an event before choosing a menu', () => {
 describe('rules checked on the server', () => {
   it.each([
     ['too few guests', { guestCount: 9, expectedTotal: '2160.00' }, 422, 'TOO_FEW_GUESTS'],
-    ['too many guests', { guestCount: 201, expectedTotal: '48240.00' }, 422, 'TOO_MANY_GUESTS'],
+    ['too many guests', { guestCount: 2001, expectedTotal: '48240.00' }, 422, 'TOO_MANY_GUESTS'],
     ['a total that is not ours', { expectedTotal: '1.00' }, 409, 'PRICE_CHANGED'],
     ['less than 48 hours', { eventDate: addDays(businessDay('Asia/Kolkata'), 1) }, 409, 'SLOT_TOO_SOON'],
     ['a past date', { eventDate: '2020-01-01' }, 409, 'SLOT_TOO_SOON'],
@@ -248,7 +248,7 @@ describe('rules checked on the server', () => {
 
   it('keeps whether the food is cooked with onions, for the customer and for staff', async () => {
     const needs = { lessSpice: false, jainFood: true };
-    const staff = await t.signInStaff('STAFF');
+    const staff = await t.signInStaff('ADMIN');
     for (const onionPreference of ['WITH_ONIONS', 'WITHOUT_ONIONS', undefined] as const) {
       const { bookingNumber, needs: answered } = await book({ needs: { ...needs, onionPreference } });
       expect(answered).toEqual({ ...needs, ...(onionPreference && { onionPreference }) });
@@ -282,7 +282,7 @@ describe('rules checked on the server', () => {
     await t.prisma.booking.update({ where: { bookingNumber }, data: { ...times, eventType: 'WEDDING', advanceAmount: '3000', hasLiftAccess: true, floorNumber: '3', parkingInfo: 'Gate 2' } });
     const old = { bookingNumber, schedule, deliverySlot: null, advanceAmount: '3000.00', needs: { hasLiftAccess: true, floorNumber: '3', parkingInfo: 'Gate 2' } };
     expect((await customer.get(`/api/v1/bookings/${bookingNumber}`).expect(200)).body).toMatchObject(old);
-    const staff = await t.signInStaff('STAFF');
+    const staff = await t.signInStaff('ADMIN');
     expect((await staff.get(`/api/v1/admin/bookings/${bookingNumber}`).expect(200)).body).toMatchObject(old);
     await staff.patch(`/api/v1/admin/bookings/${bookingNumber}/status`).send({ status: 'CONFIRMED' }).expect(200);
     expect(await t.prisma.booking.findUnique({ where: { bookingNumber } })).toMatchObject({ eventType: 'WEDDING' });
@@ -337,7 +337,7 @@ describe('staff decisions', () => {
 
   it('does not skip steps, and needs a reason to cancel', async () => {
     const { bookingNumber } = await book();
-    const staff = await t.signInStaff('STAFF');
+    const staff = await t.signInStaff('ADMIN');
     const move = (body: object) => staff.patch(`/api/v1/admin/bookings/${bookingNumber}/status`).send(body);
     expect(refused((await move({ status: 'DELIVERED' }).expect(409)).body)).toBe('STATUS_NOT_ALLOWED');
     expect(refused((await move({ status: 'CANCELLED' }).expect(400)).body)).toBe('REASON_REQUIRED');
@@ -377,7 +377,7 @@ describe('pending configuration', () => {
   it('saves nothing when one setting is invalid', async () => {
     const admin = await t.signInStaff('ADMIN');
     await admin.patch('/api/v1/admin/settings').send({ values: { 'catering.maxGuests': 500, 'catering.maxGuestsPerSlot': -1, nope: 1 } }).expect(400);
-    expect((await admin.get('/api/v1/admin/settings')).body).toMatchObject({ values: { 'catering.maxGuests': 200 } });
+    expect((await admin.get('/api/v1/admin/settings')).body).toMatchObject({ values: { 'catering.maxGuests': 2000 } });
   });
 
   it('lets the owner set up swaps and extras, with a price every time', async () => {

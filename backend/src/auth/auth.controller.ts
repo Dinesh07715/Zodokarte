@@ -4,7 +4,7 @@ import { IsEmail, IsString, Matches, MaxLength } from 'class-validator';
 import type { Request, Response } from 'express';
 import { IsIndianMobile } from '../common/validators.js';
 import { UserRole } from '../generated/prisma/client.js';
-import { CurrentUser, Guessable, OptionalAuth, Public, Roles, StaffOnly, type AuthUser } from './access.js';
+import { CurrentUser, Guessable, OptionalAuth, Public, Roles, StaffMayChange, StaffOnly, type AuthUser } from './access.js';
 import { OTP_RULES, OtpService } from './otp.service.js';
 import { IsNewPassword } from './password.js';
 import { PhoneAccountsService } from './phone-accounts.service.js';
@@ -106,6 +106,7 @@ export class AuthController {
   }
 
   @StaffOnly()
+  @StaffMayChange()
   @Guessable()
   @Post('staff/password')
   @HttpCode(204)

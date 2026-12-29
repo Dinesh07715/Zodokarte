@@ -5,12 +5,11 @@ import Image from "next/image";
 import { use, useState } from "react";
 import { Button, Checkbox, ErrorNotice, TextArea, TextField } from "@/components/form";
 import { TextLink } from "@/components/section";
-import { useSession } from "@/features/auth/api";
 import { PACKAGING_NAMES, PACKAGINGS } from "@/features/snacks/schemas";
 import { request } from "@/lib/browser-api";
 import { rupees } from "@/lib/format";
 import { AdminTitle, PendingBadge } from "./admin-shell";
-import { adminProduct, useChange, type AdminProduct } from "./api";
+import { adminProduct, useChange, useMayChange, type AdminProduct } from "./api";
 import { AddMissingSizes } from "./pack-sizes";
 import { PhotoField } from "./photo-field";
 import { CategoryField, useProductCategoryChoice } from "./category-field";
@@ -23,7 +22,7 @@ const MISSING = { PACKAGING: "how it is packed, which decides how far it can be 
 
 export function ProductPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const isOwner = useSession().data?.user?.role !== "STAFF";
+  const isOwner = useMayChange();
   const queryKey = ["admin", "product", id];
   const path = `/admin/products/${encodeURIComponent(id)}` as const;
   const query = useQuery({ queryKey, queryFn: () => request(adminProduct, "GET", path) });
@@ -208,6 +207,7 @@ function VariantForm({ variant, busy, onSave }: { variant?: AdminProduct["varian
 }
 
 function StockForm({ variant, path, change }: { variant: AdminProduct["variants"][number]; path: `/${string}`; change: Change }) {
+  const mayChange = useMayChange();
   const [amount, setAmount] = useState("");
   const send = (sign: 1 | -1) => change.mutate({ method: "POST", path: `${path}/variants/${variant.id}/stock`, body: { change: sign * Number(amount) } }, { onSuccess: () => setAmount("") });
   const isValid = Number(amount) > 0;
@@ -217,6 +217,7 @@ function StockForm({ variant, path, change }: { variant: AdminProduct["variants"
         <strong className="font-semibold">{variant.quantity - variant.reserved}</strong> to sell
         {variant.reserved > 0 && <span className="text-muted">, {variant.reserved} set aside for orders</span>}
       </p>
+      {mayChange && <>
       <TextField className="w-28" label="Packs" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} />
       <Button variant="secondary" disabled={!isValid} busy={change.isPending} onClick={() => send(1)}>
         Add to stock
@@ -224,6 +225,7 @@ function StockForm({ variant, path, change }: { variant: AdminProduct["variants"
       <Button variant="secondary" disabled={!isValid} busy={change.isPending} onClick={() => send(-1)}>
         Take out
       </Button>
+      </>}
     </div>
   );
 }

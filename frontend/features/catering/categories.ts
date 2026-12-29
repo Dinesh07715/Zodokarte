@@ -1,5 +1,6 @@
 import { getDishes, getMenus, type Dish, type Menu } from "./api";
-import { EVENTS, type CateredEvent } from "./events";
+import { getSettings } from "@/features/settings/api";
+import { allEvents, slugOf, type CateredEvent } from "./events";
 
 export interface Category {
   slug: string;
@@ -10,27 +11,31 @@ export interface Category {
   event?: CateredEvent;
 }
 
-const slugOf = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "menus";
-
 /** Whether it is a kind of event or a menu category of the owner, and not a course. */
 export const isForMenus = ({ dishes }: Category) => dishes.length === 0;
 
 /** Kinds of event, the owner's other menu categories, then the courses. Only those that lead to a menu on sale. */
 export async function getCategories(): Promise<Category[]> {
-  const [menus, dishes] = await Promise.all([getMenus(), getDishes()]);
+  const [menus, dishes, settings] = await Promise.all([getMenus(), getDishes(), getSettings()]);
   const courses = [...Map.groupBy(dishes, (dish) => dish.course.slug)].map(([slug, own]) => ({
     slug,
     name: own[0]!.course.name,
     dishes: own,
     menus: menus.filter((menu) => menu.dishes.some((dish) => dish.course.slug === slug)),
   }));
-  const events = EVENTS.map((event) => {
+  const kinds = allEvents(settings.events);
+  const isNamed = (event: CateredEvent, category: string) => [event.slug, slugOf(event.name)].includes(slugOf(category));
+  const events = kinds.filter(({ isActive }) => isActive !== false).map((event) => {
     const suited = event.menus.flatMap((slug) => menus.filter((menu) => menu.slug === slug));
-    const added = menus.filter((menu) => menu.category && slugOf(menu.category) === event.slug);
-    return { slug: event.slug, name: event.name, dishes: [], menus: [...new Set([...added, ...suited])], event };
+    const added = menus.filter((menu) => menu.category && isNamed(event, menu.category));
+    const own = [...new Set([...added, ...suited])];
+    // Without menus of its own, every menu suits it.
+    const least = event.minGuests ?? 0;
+    return { slug: event.slug, name: event.name, dishes: [], menus: (own.length > 0 ? own : menus).map((menu) => ({ ...menu, minGuests: Math.min(Math.max(menu.minGuests, least), menu.maxGuests) })), event };
   });
   const taken = new Set([...events, ...courses].map(({ slug }) => slug));
-  const isEvent = (name: string) => events.some(({ slug }) => slug === slugOf(name));
+  // Also of a hidden one: its category must not come back by itself.
+  const isEvent = (name: string) => kinds.some((event) => isNamed(event, name));
   const others = [...Map.groupBy(menus.filter((menu) => menu.category && !isEvent(menu.category)), (menu) => menu.category!)].map(([name, own]) => {
     let slug = slugOf(name);
     while (taken.has(slug)) slug += "-menus";

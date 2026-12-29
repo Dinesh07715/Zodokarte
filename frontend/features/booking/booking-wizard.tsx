@@ -12,6 +12,7 @@ import { request, RequestError } from "@/lib/browser-api";
 import { draftStore } from "@/lib/draft";
 import { longDate } from "@/lib/format";
 import type { Image as Photo } from "@/lib/image";
+import { bookPath } from "@/lib/navigation";
 import { booking, quote, SLOT_NAMES, slotText, type DeliverySlots, type Slot } from "./api";
 import { EventForm, type CheckedEvent } from "./event-form";
 import { forgetMenuWishes, keepMenuWishes, NO_OWN, OWN_MENU, toMenuRequest, useMenuWishes } from "./menu-wishes";
@@ -37,6 +38,8 @@ export interface BookingRules {
   maxGuests: number;
   breakfastNoticeHours: number;
   policy: string | null;
+  /** The kind of event chosen before coming here. */
+  event?: { slug: string; name: string };
 }
 
 /** What the wizard knows, so that signing in, a reload or a look at another page loses nothing. */
@@ -224,7 +227,7 @@ export function BookingWizard({ menus, rules, deliverySlots, chargesDelivery, ta
                 onChoose={(slug) => {
                   setMenuSlug(slug);
                   // Loading the page again must not bring back the menu it was first opened with.
-                  window.history.replaceState(null, "", `?${new URLSearchParams({ menu: slug })}`);
+                  window.history.replaceState(null, "", bookPath(slug, rules.event?.slug));
                 }}
               />
             ) : (

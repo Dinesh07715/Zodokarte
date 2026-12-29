@@ -5,9 +5,10 @@ import { CartLink } from "@/features/cart/cart-link";
 import { ContactMenu } from "@/features/contact/contact-buttons";
 import { KITCHEN, KITCHEN_LOGO } from "@/lib/brand";
 import { ButtonLink } from "./button-link";
+import type { NavLinks } from "@/lib/navigation";
 import { DesktopNav, MobileNav } from "./site-nav";
 
-export function SiteHeader({ name, logoUrl }: { name: string; logoUrl: string | null }) {
+export function SiteHeader({ name, logoUrl, links }: { name: string; logoUrl: string | null; links: NavLinks }) {
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-cream">
       <div className="container-page flex h-18 items-center justify-between gap-2 max-[24.3rem]:gap-1 sm:gap-4 lg:gap-3">
@@ -23,7 +24,7 @@ export function SiteHeader({ name, logoUrl }: { name: string; logoUrl: string | 
             </>
           )}
         </Link>
-        <DesktopNav />
+        <DesktopNav links={links} />
         <div className="flex items-center gap-1 sm:gap-2 lg:gap-0 xl:gap-1">
           <CartLink />
           <ContactMenu />
@@ -36,7 +37,7 @@ export function SiteHeader({ name, logoUrl }: { name: string; logoUrl: string | 
               Book<span className="max-[30rem]:hidden lg:max-xl:hidden"> an Event</span>
             </span>
           </ButtonLink>
-          <MobileNav />
+          <MobileNav links={links} />
           {!logoUrl && <Image src={KITCHEN_LOGO} alt={`${KITCHEN} logo`} width={64} height={64} preload className="size-14 shrink-0 max-[24.3rem]:size-12 sm:size-16 lg:ml-2" />}
         </div>
       </div>

@@ -41,6 +41,7 @@ const ITEMS: Item[] = [
       { href: "/admin/bookings", label: "Bookings", waiting: "bookings" },
       { href: "/admin/availability", label: "Dates" },
       { href: "/admin/menus", label: "Menus", for: OWNERS, also: ["/admin/categories"] },
+      { href: "/admin/events", label: "Events", for: OWNERS },
       { href: "/admin/dishes", label: "Products", for: OWNERS },
       { href: "/admin/daily-menu", label: "Daily menu" },
     ],
@@ -62,6 +63,7 @@ const ITEMS: Item[] = [
       { href: "/admin/messages", label: "Messages", waiting: "failedMessages" },
     ],
   },
+  { label: "Offers", tabs: [{ href: "/admin/offers", label: "Offers", for: OWNERS }] },
   { label: "Reviews", tabs: [{ href: "/admin/reviews", label: "Reviews", for: OWNERS }] },
   {
     label: "Settings",

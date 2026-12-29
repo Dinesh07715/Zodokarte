@@ -9,7 +9,7 @@ export interface DraftStore<T> {
 }
 
 /** The API checks every value again, so a draft needs no trust, only the right shape: raise `version` when that changes. */
-export function draftStore<T extends object>(name: string, version: number): DraftStore<T> {
+export function draftStore<T extends object>(name: string, version: number, lifetimeMs = LIFETIME_MS): DraftStore<T> {
   const key = `${PREFIX}${name}-${version}`;
   const quietly = <R>(act: () => R): R | null => {
     try {
@@ -19,7 +19,7 @@ export function draftStore<T extends object>(name: string, version: number): Dra
     }
   };
   return {
-    save: (draft) => void quietly(() => sessionStorage.setItem(key, JSON.stringify({ draft, until: Date.now() + LIFETIME_MS }))),
+    save: (draft) => void quietly(() => sessionStorage.setItem(key, JSON.stringify({ draft, until: Date.now() + lifetimeMs }))),
     read: () =>
       quietly(() => {
         const kept = JSON.parse(sessionStorage.getItem(key) ?? "null") as { draft: T; until: number } | null;

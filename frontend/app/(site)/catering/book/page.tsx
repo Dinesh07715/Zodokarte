@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/section";
 import { BookingFormSkeleton } from "@/components/site-skeletons";
 import { BookingEntry } from "@/features/booking/booking-entry";
 import { byCourse, getMenus, noticeText } from "@/features/catering/api";
+import { allEvents } from "@/features/catering/events";
 import { ContactButtons } from "@/features/contact/contact-buttons";
 import { getSettings } from "@/features/settings/api";
 import { pageMetadata, UNLISTED } from "@/lib/metadata";
@@ -32,6 +33,7 @@ export default async function BookPage() {
               meals,
               courses: byCourse(dishes).map((course) => ({ name: course.name, dishes: course.dishes.map((d) => (d.rotatesDaily ? `${d.name} (changes daily)` : d.name)) })),
             }))}
+            events={allEvents(settings.events).filter(({ isActive }) => isActive !== false).map(({ slug, name, minGuests }) => ({ slug, name, minGuests: minGuests ?? 0 }))}
             rules={{ minGuests: settings.minGuests, maxGuests: settings.maxGuests, breakfastNoticeHours: settings.breakfastNoticeHours, policy: settings.cancellationPolicy }}
             whatsapp={settings.whatsapp}
           />

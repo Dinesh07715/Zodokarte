@@ -5,6 +5,7 @@ import { RefreshButton } from "@/components/refresh-button";
 import { DayMenuSkeleton } from "@/components/site-skeletons";
 import { longDate } from "@/lib/format";
 import { byCourse, getTodaysMenu } from "./api";
+import { DishPhoto } from "./dish-photo";
 
 /** Loaded per visit, so a page cached yesterday never shows yesterday's food. */
 export function TodaysMenu() {
@@ -47,8 +48,9 @@ async function Dishes() {
               <div key={course.name} className="grid gap-x-6 border-t border-line py-3 sm:grid-cols-[12rem_1fr]">
                 <dt className="text-muted">{course.name}</dt>
                 {course.dishes.map((dish) => (
-                  <dd key={dish.name} className="text-lg font-medium sm:col-start-2">
-                    {dish.isAvailable ? dish.name : <><s>{dish.name}</s> <span className="font-normal text-muted">(finished for today)</span></>}
+                  <dd key={dish.name} className="flex items-center gap-3 py-0.5 text-lg font-medium sm:col-start-2">
+                    <DishPhoto src={dish.image?.url} />
+                    <span>{dish.isAvailable ? dish.name : <><s>{dish.name}</s> <span className="font-normal text-muted">(finished for today)</span></>}</span>
                   </dd>
                 ))}
               </div>

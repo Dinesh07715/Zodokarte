@@ -38,6 +38,29 @@ const tariff = z
   .object({ minCharge: charge, maxCharge: charge, perKmCharge: rupees })
   .refine((t) => Number(t.minCharge) <= Number(t.maxCharge), { path: ['maxCharge'], error: 'The maximum delivery charge must not be below the minimum' });
 
+/** Told to visitors of the home page. It changes no price: what is charged comes from the menus and products. */
+const offer = z.object({
+  id: z.uuid(),
+  title: z.string().trim().min(1, 'Give the offer a title').max(100),
+  text: z.string().trim().max(500),
+  imageUrl: photo.nullable(),
+  /** Where its button leads. null: no button. */
+  link: z.enum(['/catering', '/snacks']).nullable(),
+  isActive: z.boolean(),
+});
+/** A kind of event. One with the slug of a kind the website knows changes that one; any other is added to them. */
+const cateredEvent = z.object({
+  slug: z.string().regex(/^[\p{L}\p{N}]+(-[\p{L}\p{N}]+)*$/u).max(100),
+  name: z.string().trim().min(1, 'Give the event a name').max(100),
+  text: z.string().trim().max(300),
+  /** Slugs of the menus that suit it, best first. Empty: every menu does. */
+  menus: z.array(z.string().min(1).max(200)).max(200),
+  /** null: only the minimum of each menu counts. */
+  minGuests: guests.max(100_000).nullable(),
+  isActive: z.boolean(),
+});
+const unique = <T>(list: T[], key: (item: T) => string) => new Set(list.map(key)).size === list.length;
+
 /** Where the photo of a snack category is kept in `website.categoryPhotos`. A catering category can have the same slug. */
 export const snackPhotoKey = (slug: string) => `snacks-${slug}`;
 
@@ -55,6 +78,9 @@ export const SETTINGS = {
   'business.heroImage': define(true, z.object({ url: photo, alt: text }).nullable(), null),
   /** Photographs for the category pictures on the website, by category. The website draws or picks one for the rest. */
   'website.categoryPhotos': define(true, z.record(z.string().min(1).max(200), photo).refine((all) => Object.keys(all).length <= 200, 'too many photographs'), {}),
+  'website.offers': define(true, z.array(offer).max(20, 'Keep up to 20 offers').refine((all) => unique(all, ({ id }) => id), 'the same offer twice'), []),
+  /** The owner's switch for “Today's kitchen menu”. */
+  'website.showTodaysMenu': define(true, z.boolean(), true),
   'business.phone': define(true, typedNumber.pipe(z.string().regex(/^\+?\d{5,15}$/, 'Enter a phone number such as +91 98765 43210')).nullable(), null),
   'business.whatsapp': define(true, typedNumber.pipe(z.string().regex(/^\+[1-9]\d{7,14}$/, 'Enter the number with its country code, such as +91 98765 43210')).nullable(), null),
   /** When someone answers the phone, Monday first. A day without hours is closed. null: not decided, so the site says nothing. */
@@ -69,9 +95,10 @@ export const SETTINGS = {
   /** Origin for road-distance calculations. */
   'business.kitchenLocation': define(false, z.object({ latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180) }).nullable(), null),
 
-  'catering.startingPrice': define(true, z.number().positive(), 149),
+  'catering.startingPrice': define(true, z.number().positive(), 199),
   'catering.minGuests': define(true, guests, 10),
-  'catering.maxGuests': define(true, guests, 200),
+  'catering.maxGuests': define(true, guests, 2000),
+  'catering.events': define(true, z.array(cateredEvent).max(50, 'Keep up to 50 events').refine((all) => unique(all, ({ slug }) => slug), 'There is already an event with this name'), []),
   'catering.advanceNoticeHours': define(true, z.int().min(0), 48),
   /** "Above 100 guests" in the brief. */
   'catering.customizationMinGuests': define(true, guests, 101),

@@ -38,8 +38,10 @@ export const MyOrders = () => (
   </CustomerOnly>
 );
 
+export const useMyOrders = (options: { refetchInterval?: number } = {}) => useQuery({ queryKey: ["orders"], queryFn: () => request(z.array(orderSummary), "GET", "/orders"), ...options });
+
 function OrderList() {
-  const query = useQuery({ queryKey: ["orders"], queryFn: () => request(z.array(orderSummary), "GET", "/orders") });
+  const query = useMyOrders();
   if (!query.data) {
     return (
       <LoadState query={query} label="your orders">

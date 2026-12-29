@@ -219,7 +219,7 @@ describe('ordering', () => {
     expect((await cartOf(customer)).items).toEqual([]);
     expect(await stock(pack.dry)).toEqual({ quantity: DEMO_STOCK, reserved: 2 });
 
-    const staff = await t.signInStaff('STAFF');
+    const staff = await t.signInStaff('ADMIN');
     const path = `${V1}/admin/orders/${placed.orderNumber}`;
     expect((await staff.get(`${V1}/admin/orders?status=PLACED&search=test%20cust`).expect(200)).body).toMatchObject({ total: 1, orders: [{ orderNumber: placed.orderNumber, contactPhone: PHONE }] });
     const move = (status: string, note?: string) => staff.patch(`${path}/status`).send({ status, note });
@@ -294,7 +294,7 @@ describe('ordering', () => {
     expect(await stock(pack.dry)).toEqual({ quantity: DEMO_STOCK, reserved: 0 });
 
     const second = await order(customer);
-    const staff = await t.signInStaff('STAFF');
+    const staff = await t.signInStaff('ADMIN');
     const path = `${V1}/admin/orders/${second.orderNumber}/status`;
     await staff.patch(path).send({ status: 'ACCEPTED' }).expect(200);
     expect(codeOf((await cancel(second).expect(409)).body)).toBe('CANNOT_CANCEL');
@@ -460,11 +460,11 @@ describe('admin', () => {
     expect((await cartOf(customer)).delivery?.status).toBe('DISTANCE_UNKNOWN');
   });
 
-  it('lets staff count stock but not change products, prices or charges', async () => {
+  it('lets staff see products but not change stock, prices or charges', async () => {
     const staff = await t.signInStaff('STAFF');
     const products = (await staff.get(`${V1}/admin/products`).expect(200)).body as AdminProductResponse[];
     const { id } = products.find((p) => p.slug === 'sample-dry-mixture')!;
-    await staff.post(`${V1}/admin/products/${id}/variants/${pack.dry}/stock`).send({ change: 1 }).expect(200);
+    await staff.post(`${V1}/admin/products/${id}/variants/${pack.dry}/stock`).send({ change: 1 }).expect(403);
     await staff.put(`${V1}/admin/products/${id}/variants/${pack.dry}`).send({ label: 'x', price: '1', isActive: true }).expect(403);
     await staff.post(`${V1}/admin/products`).send(newProduct).expect(403);
     await staff.get(`${V1}/admin/delivery`).expect(403);

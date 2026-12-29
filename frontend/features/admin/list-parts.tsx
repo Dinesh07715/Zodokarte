@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import { ButtonLink } from "@/components/button-link";
 import { Button, ErrorNotice, Select, TextArea, TextField } from "@/components/form";
 import { dateTime, whatsappLink } from "@/lib/format";
+import { useMayChange } from "./api";
 
 export interface Filter {
   status: string;
@@ -75,8 +76,9 @@ export function StatusChange<S extends string>({
   onChange: (body: { status: S; note: string }, done: () => void) => void;
   children?: ReactNode;
 }) {
+  const mayChange = useMayChange();
   const [message, setMessage] = useState("");
-  if (statuses.length === 0) return null;
+  if (statuses.length === 0 || !mayChange) return null;
   return (
     <section aria-label="Change status" className="mb-10 max-w-3xl space-y-4 rounded-lg bg-sand p-6">
       <TextField label="Message to the customer" hint="Optional, but needed to cancel. It appears in their timeline." value={message} onChange={(e) => setMessage(e.target.value)} />
@@ -94,7 +96,9 @@ export function StatusChange<S extends string>({
 }
 
 export function NoteList({ notes, busy, error, onAdd }: { notes: { body: string; author: string | null; at: string }[]; busy: boolean; error: unknown; onAdd: (body: string, done: () => void) => void }) {
+  const mayChange = useMayChange();
   const [note, setNote] = useState("");
+  if (!mayChange && notes.length === 0) return null;
   return (
     <section className="mt-10 max-w-3xl border-t border-line pt-6">
       <h2 className="mb-3 text-2xl text-green">Internal notes</h2>
@@ -108,7 +112,7 @@ export function NoteList({ notes, busy, error, onAdd }: { notes: { body: string;
           </li>
         ))}
       </ul>
-      <form
+      {mayChange && <form
         className="space-y-3"
         onSubmit={(event) => {
           event.preventDefault();
@@ -120,7 +124,7 @@ export function NoteList({ notes, busy, error, onAdd }: { notes: { body: string;
           Add note
         </Button>
         <ErrorNotice error={error} />
-      </form>
+      </form>}
     </section>
   );
 }

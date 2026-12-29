@@ -25,9 +25,9 @@ export function StaffPage() {
       </AdminTitle>
       <dl className="mb-10 grid gap-x-4 gap-y-2 rounded-lg bg-sand p-6 sm:grid-cols-[8rem_1fr]">
         <dt className="font-semibold">Staff</dt>
-        <dd>Bookings, orders, payments received, stock, the daily menu and customers. Sees no totals of revenue.</dd>
+        <dd>Sees bookings, orders, payments, stock, dates, the daily menu and customers, and prints orders for the kitchen. Changes nothing, and sees no totals of revenue.</dd>
         <dt className="font-semibold">Admin</dt>
-        <dd>All of that, and menus, prices, dates, refunds, reports and settings.</dd>
+        <dd>Sees all of that and changes it: accepts orders, and looks after menus, prices, offers, dates, refunds, reports and settings.</dd>
         <dt className="font-semibold">Super admin</dt>
         <dd>All of that, and this page.</dd>
       </dl>

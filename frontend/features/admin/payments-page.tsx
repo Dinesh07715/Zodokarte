@@ -6,13 +6,12 @@ import { use, useRef, useState } from "react";
 import { z } from "zod";
 import { Button, ErrorNotice, Select, TextField } from "@/components/form";
 import { TextLink } from "@/components/section";
-import { useSession } from "@/features/auth/api";
 import { PAYMENT_STATUS_NAMES, PAYMENT_STATUSES, PURPOSE_NAMES, PURPOSES } from "@/features/payments/api";
 import { request } from "@/lib/browser-api";
 import { dateTime, phoneNumber, rupees } from "@/lib/format";
 import { adminPath, isBookingNumber } from "@/lib/navigation";
 import { AdminTitle } from "./admin-shell";
-import { useChange } from "./api";
+import { useChange, useMayChange } from "./api";
 import { ListFilter, Pager, toQuery } from "./list-parts";
 import { LoadState } from "@/components/loading";
 import { Lines } from "@/components/skeletons";
@@ -97,7 +96,7 @@ export function AdminPaymentPage({ params }: { params: Promise<{ id: string }> }
   const path = `/admin/payments/${encodeURIComponent(id)}` as const;
   const queryKey = ["admin", "payment", id];
   const query = useQuery({ queryKey, queryFn: () => request(payment, "GET", path) });
-  const session = useSession();
+  const isOwner = useMayChange();
   if (!query.data) {
     return (
       <>
@@ -110,7 +109,6 @@ export function AdminPaymentPage({ params }: { params: Promise<{ id: string }> }
   }
   const p = query.data;
   const isPaid = p.status === "SUCCEEDED" || p.status === "PARTIALLY_REFUNDED";
-  const isOwner = !!session.data?.user && session.data.user.role !== "STAFF";
   const left = (Number(p.amount) - Number(p.refundedAmount)).toFixed(2);
   return (
     <>
@@ -216,6 +214,7 @@ const METHODS = { cash: "Cash", upi: "UPI", "bank transfer": "Bank transfer", ca
 
 /** On a booking or order: what was paid, and money received in person. */
 export function PaymentsFor({ reference, balance, queryKey }: { reference: string; balance: string; queryKey: unknown[] }) {
+  const mayChange = useMayChange();
   const queryClient = useQueryClient();
   const listKey = ["admin", "payments", "for", reference];
   const query = useQuery({ queryKey: listKey, queryFn: () => request(list, "GET", `/admin/payments?search=${encodeURIComponent(reference)}`) });
@@ -241,7 +240,7 @@ export function PaymentsFor({ reference, balance, queryKey }: { reference: strin
       </LoadState>
       {query.data?.payments.length === 0 && <p className="text-lg">None yet.</p>}
       <PaymentList payments={query.data?.payments ?? []} />
-      {Number(balance) > 0 && (
+      {mayChange && Number(balance) > 0 && (
         <form
           aria-label="Record a payment"
           className="mt-4 flex flex-wrap items-end gap-4"

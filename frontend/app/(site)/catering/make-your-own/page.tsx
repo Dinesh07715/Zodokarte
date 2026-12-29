@@ -16,7 +16,7 @@ export default async function MakeYourOwnPage() {
         <p>Choose the dishes you want. If a dish is not on our list, write its name. We check your menu and tell you the price before you pay.</p>
       </PageHeader>
       <div className="container-page pb-20">
-        <OwnMenuForm courses={byCourse(dishes).map((course) => ({ name: course.name, dishes: [...new Set(course.dishes.map((dish) => dish.name))] }))} />
+        <OwnMenuForm photos={Object.fromEntries(dishes.flatMap((dish) => (dish.image ? [[dish.name, dish.image.url]] : [])))} courses={byCourse(dishes).map((course) => ({ name: course.name, dishes: [...new Set(course.dishes.map((dish) => dish.name))] }))} />
         <section className="mt-14 border-t border-line pt-8">
           <h2 className="mb-5 text-2xl text-green">Need help choosing?</h2>
           <ContactButtons reason="CATERING" />

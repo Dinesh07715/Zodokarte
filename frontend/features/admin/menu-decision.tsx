@@ -7,6 +7,7 @@ import { DishChoices } from "@/features/booking/dish-choices";
 import { MenuRequestDetails } from "@/features/booking/menu-request";
 import { toChanges, toMenuRequest, unfinished } from "@/features/booking/menu-wishes";
 import { rupees } from "@/lib/format";
+import { useMayChange } from "./api";
 
 type Charge = NonNullable<Booking["menuRequest"]>["charges"][number];
 interface DecisionProps {
@@ -24,11 +25,12 @@ const OWN_PRICE: Charge = { name: "Your menu", chargeType: "PER_PERSON", price: 
 
 /** The changes a customer asked for, with the decision while it can still be taken. */
 export function MenuDecision({ booking, ...props }: DecisionProps) {
+  const mayChange = useMayChange();
   const [isEditing, setIsEditing] = useState(false);
   const request = booking.menuRequest;
   if (!request) return null;
   const { isOwn } = request;
-  const isOpen = booking.status === "PENDING";
+  const isOpen = mayChange && booking.status === "PENDING";
   return (
     <div className="mb-10 space-y-6">
       <MenuRequestDetails booking={booking} title={(isOwn && OWN_TITLES[request.state]) || TITLES[request.state]}>

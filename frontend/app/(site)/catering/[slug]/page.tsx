@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ButtonLink } from "@/components/button-link";
 import { BreadcrumbData, JsonLd } from "@/components/json-ld";
 import { TextLink } from "@/components/section";
 import { byCourse, getMenu, getMenus } from "@/features/catering/api";
+import { BookMenuLink } from "@/features/catering/book-menu-link";
+import { DishPhoto } from "@/features/catering/dish-photo";
 import { MenuPicture } from "@/features/catering/menu-card";
 import { ContactButtons } from "@/features/contact/contact-buttons";
 import { getSettings } from "@/features/settings/api";
@@ -44,7 +45,7 @@ export default async function MenuPage({ params }: PageProps<"/catering/[slug]">
           </p>
           {menu.description && <p className="mt-5 text-lg">{menu.description}</p>}
           <div className="mt-8 flex flex-wrap gap-3">
-            <ButtonLink href={`/catering/book?menu=${menu.slug}`}>Book this menu</ButtonLink>
+            <BookMenuLink menu={menu.slug} />
           </div>
         </div>
         <div className="relative aspect-[11/6] self-start overflow-hidden rounded-lg bg-sand">
@@ -58,9 +59,12 @@ export default async function MenuPage({ params }: PageProps<"/catering/[slug]">
             <div key={course.name} className="grid grid-cols-[9rem_1fr] gap-x-4 border-t border-line py-4">
               <dt className="text-muted">{course.name}</dt>
               {course.dishes.map((dish) => (
-                <dd key={dish.name} className="col-start-2 text-lg font-medium">
-                  {dish.name}
-                  {dish.rotatesDaily && <span className="font-normal text-muted"> (changes daily)</span>}
+                <dd key={dish.name} className="col-start-2 flex items-center gap-3 py-0.5 text-lg font-medium">
+                  <DishPhoto src={dish.image?.url} />
+                  <span>
+                    {dish.name}
+                    {dish.rotatesDaily && <span className="font-normal text-muted"> (changes daily)</span>}
+                  </span>
                 </dd>
               ))}
             </div>

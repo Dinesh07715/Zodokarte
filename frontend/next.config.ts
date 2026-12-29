@@ -30,6 +30,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // Longer than lib/api.ts waits for an API that is just restarting.
+  staticPageGenerationTimeout: 180,
   // Shared hosting shows all of the machine's processors but allows few processes.
   experimental: { cpus: 2 },
   cacheLife: {

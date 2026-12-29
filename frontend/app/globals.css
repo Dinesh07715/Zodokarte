@@ -31,6 +31,13 @@
       background-position: -100% 0;
     }
   }
+  /* Half its width: the second half is a copy of the first. */
+  --animate-offers: offers 40s linear infinite;
+  @keyframes offers {
+    to {
+      transform: translateX(-50%);
+    }
+  }
   @keyframes appear {
     from {
       opacity: 0;
@@ -74,5 +81,15 @@
   animation: appear 200ms ease-out var(--appear-delay, 250ms) backwards;
   @media (prefers-reduced-motion: reduce) {
     animation-duration: 1ms;
+  }
+}
+
+/* Only the slip for the kitchen goes on paper: see kitchen-slip.tsx. */
+@media print {
+  body:has(> .kitchen-slip) {
+    background: none;
+  }
+  body:has(> .kitchen-slip) > :not(.kitchen-slip) {
+    display: none !important;
   }
 }

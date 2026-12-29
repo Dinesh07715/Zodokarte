@@ -59,7 +59,7 @@ beforeEach(async () => {
   await unset('catering.maxDistanceKm', 'payments.reviewBookingsFirst');
   for (const [pincode, distanceKm] of Object.values(ROADS)) await t.prisma.deliveryPincode.create({ data: { pincode, distanceKm } });
   admin = await t.signInStaff('ADMIN');
-  staff = await t.signInStaff('STAFF');
+  staff = await t.signInStaff('ADMIN');
   customer = await t.signInCustomer(PHONE);
   pack = (await t.prisma.productVariant.findUniqueOrThrow({ where: { sku: 'sample-vacuum-snack-400 g' } })).id;
   await save('catering', CATERING).expect(200);

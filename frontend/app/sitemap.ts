@@ -16,7 +16,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...categories.map((category) => `/categories/${encodeURIComponent(category.slug)}`),
     "/snacks",
     ...products.map((product) => `/snacks/${product.slug}`),
-    "/today-menu",
+    ...(settings.showTodaysMenu ? ["/today-menu"] : []),
     "/reviews",
     "/track",
     "/about",

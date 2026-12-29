@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ContactProvider } from "@/features/contact/contact-provider";
 import { getSettings } from "@/features/settings/api";
+import { navLinks } from "@/lib/navigation";
 import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
 import { WhatsAppButton } from "./whatsapp-button";
@@ -11,7 +12,7 @@ export async function SiteFrame({ children }: { children: ReactNode }) {
   const { phone, whatsapp, hours, callbacks } = settings;
   return (
     <ContactProvider details={{ phone, whatsapp, hours, callbacks }}>
-      <SiteHeader name={settings.name} logoUrl={settings.logoUrl} />
+      <SiteHeader name={settings.name} logoUrl={settings.logoUrl} links={navLinks(settings)} />
       <main id="main" className="grow">
         {children}
       </main>

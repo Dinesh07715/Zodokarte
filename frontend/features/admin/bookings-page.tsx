@@ -12,10 +12,11 @@ import { FoodInstructions } from "@/features/booking/food-instructions";
 import { request } from "@/lib/browser-api";
 import { longDate, mapLink, phoneNumber, rupees } from "@/lib/format";
 import { AdminTitle } from "./admin-shell";
+import { BookingSlip } from "./kitchen-slip";
 import { MenuDecision } from "./menu-decision";
 import { PaymentsFor } from "./payments-page";
 import { ContactCustomer, ListFilter, NoteList, Pager, StatusChange, toQuery } from "./list-parts";
-import { adminBooking, bookingList, useChange } from "./api";
+import { adminBooking, bookingList, useChange, useMayChange } from "./api";
 import { LoadState } from "@/components/loading";
 import { BookingSkeleton, RowsSkeleton } from "./skeletons";
 
@@ -132,6 +133,7 @@ export function AdminBookingPage({ params }: { params: Promise<{ number: string 
   const path = `/admin/bookings/${encodeURIComponent(number)}` as const;
   const queryKey = ["admin", "booking", number];
   const query = useQuery({ queryKey, queryFn: () => request(adminBooking, "GET", path) });
+  const mayChange = useMayChange();
   const status = useChange(adminBooking, queryKey);
   const menu = useChange(adminBooking, queryKey);
   const delivery = useChange(adminBooking, queryKey);
@@ -149,7 +151,7 @@ export function AdminBookingPage({ params }: { params: Promise<{ number: string 
     );
   }
   const booking = query.data;
-  const isDeliveryOpen = booking.status === "PENDING" && booking.price.delivery?.charge === null;
+  const isDeliveryOpen = mayChange && booking.status === "PENDING" && booking.price.delivery?.charge === null;
   return (
     <>
       <TextLink href="/admin/bookings">All bookings</TextLink>
@@ -164,6 +166,7 @@ export function AdminBookingPage({ params }: { params: Promise<{ number: string 
         {booking.status === "PENDING" && !booking.isMenuWaiting && "Ask for payment, and the booking is confirmed as soon as it is paid. Or confirm without it. Confirming checks the date and the price again."}
         {booking.status === "AWAITING_PAYMENT" && "The payment confirms this booking by itself. If it is paid and still waiting, the date was closed meanwhile."}
       </StatusChange>
+      <BookingSlip booking={booking} />
       <ContactCustomer {...booking.contact} about={`booking ${booking.bookingNumber}`} />
       {isDeliveryOpen && <DeliveryCharge busy={delivery.isPending} error={delivery.error} onSave={(charge) => delivery.mutate({ method: "POST", path: `${path}/delivery-charge`, body: { charge } })} />}
       <MenuDecision booking={booking} busy={menu.isPending} error={menu.error} onDecide={(body, done) => menu.mutate({ method: "POST", path: `${path}/menu-request`, body }, { onSuccess: done })} />
