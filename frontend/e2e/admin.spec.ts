@@ -137,7 +137,7 @@ test("a new menu is seen by visitors at once, and gone at once when hidden", asy
 });
 
 test("a breakfast menu is made on one page and has its own place on the website", async ({ page, isMobile }) => {
-  test.skip(isMobile, "The dishes with one press have fixed names, so two runs at once would clash");
+  test.skip(isMobile, "The common breakfast items have fixed names, so two runs at once would clash");
   const name = unique("breakfast");
   await openAdmin(page, "/admin/menus");
   await page.getByRole("link", { name: "Add breakfast menu" }).click();
@@ -150,9 +150,30 @@ test("a breakfast menu is made on one page and has its own place on the website"
   await form.getByLabel("Fewest guests").fill("10");
   const breakfast = form.getByRole("group", { name: "Breakfast dishes" });
   for (const dish of ["Idli", "Vada"]) {
-    await breakfast.getByRole("button", { name: dish, exact: true }).click();
-    await expect(form.getByLabel(dish, { exact: true })).toBeChecked();
+    await breakfast.getByLabel(dish, { exact: true }).click();
+    await expect(breakfast.getByLabel(dish, { exact: true })).toBeChecked();
   }
+  // Any other item can be added, and any item deleted for good.
+  const own = unique("ragi idli");
+  await breakfast.getByLabel("Add a breakfast item").fill(own);
+  await breakfast.getByRole("button", { name: "Add item" }).click();
+  await expect(breakfast.getByLabel(own, { exact: true })).toBeChecked();
+  await expect(form.getByRole("heading", { name: "2. Dishes, 3 chosen" })).toBeVisible();
+  // An earlier run on the same database has deleted this one already.
+  if ((await breakfast.getByLabel("Uttapam", { exact: true }).count()) === 0) {
+    await breakfast.getByLabel("Add a breakfast item").fill("Uttapam");
+    await breakfast.getByRole("button", { name: "Add item" }).click();
+    await expect(breakfast.getByLabel("Uttapam", { exact: true })).toBeChecked();
+  }
+  for (const item of [own, "Uttapam"]) {
+    await breakfast.getByRole("button", { name: `Delete ${item}`, exact: true }).click();
+    await breakfast.getByRole("button", { name: "Yes, delete it" }).click();
+    await expect(breakfast.getByLabel(item, { exact: true })).toHaveCount(0);
+  }
+  await expect(form.getByRole("heading", { name: "2. Dishes, 2 chosen" })).toBeVisible();
+  await page.reload();
+  await expect(breakfast.getByLabel("Idli", { exact: true })).toBeChecked();
+  await expect(breakfast.getByLabel("Uttapam", { exact: true })).toHaveCount(0);
   await expectAccessible(page);
   await form.getByRole("button", { name: "Add menu to the website" }).click();
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
