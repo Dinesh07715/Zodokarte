@@ -19,9 +19,9 @@ export function PackChoice({ variants, value, onChange, isSmall }: { variants: P
         {variants.map((v) => (
           <label
             key={v.id}
-            className={`grid cursor-pointer place-items-center rounded-md border border-muted bg-white text-center font-medium has-checked:border-green has-checked:bg-green has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-terracotta ${isSmall ? "min-h-9 grow px-2 text-sm" : "min-h-12 px-5"}`}
+            className={`relative grid cursor-pointer place-items-center rounded-md border border-muted bg-white text-center font-medium has-checked:border-green has-checked:bg-green has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-terracotta ${isSmall ? "min-h-9 grow px-2 text-sm" : "min-h-12 px-5"}`}
           >
-            <input type="radio" name={name} checked={v.id === value} onChange={() => onChange(v.id)} className="sr-only" />
+            <input type="radio" name={name} checked={v.id === value} onChange={() => onChange(v.id)} className="absolute inset-0 size-full cursor-pointer opacity-0" />
             <span>
               {v.label}
               {!v.inStock && <span className={isSmall ? "sr-only" : "block text-sm"}> Out of stock</span>}

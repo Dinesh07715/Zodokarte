@@ -53,7 +53,7 @@ test("a snack goes into the cart from its card, in the pack that was chosen", as
   await page.goto("/snacks");
   const card = page.getByRole("form", { name: "Sample dry mixture" });
   await expect(main(page).getByText("₹110", { exact: true })).toBeVisible();
-  await card.getByText("500 g").click();
+  await card.getByRole("radio", { name: "500 g" }).check();
   await expect(main(page).getByText("₹200", { exact: true })).toBeVisible();
   await card.getByRole("button", { name: "More Sample dry mixture" }).click();
   await card.getByRole("button", { name: "Add Sample dry mixture to the cart" }).click();
@@ -62,7 +62,7 @@ test("a snack goes into the cart from its card, in the pack that was chosen", as
   await expect(page.getByRole("form", { name: "Sample sold-out snack" }).getByRole("button", { name: "Out of stock" })).toBeDisabled();
   await expectAccessible(page);
   await card.getByRole("link", { name: "See your cart" }).click();
-  await expect(page.getByRole("group", { name: /Sample dry mixture/ })).toContainText("500 g");
+  await expect(main(page).getByText("500 g, ₹200 each")).toBeVisible();
 });
 
 test("a customer orders snacks, and staff deliver them", async ({ page, browser }) => {
