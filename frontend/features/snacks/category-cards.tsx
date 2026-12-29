@@ -1,54 +1,55 @@
 import { Cookie } from "lucide-react";
-import type { StaticImageData } from "next/image";
-import { CategoryCard, CategoryPhoto } from "@/components/category-card";
+import Image, { type StaticImageData } from "next/image";
+import Link from "next/link";
 import { Section, TextLink } from "@/components/section";
-import { LeafMeal } from "@/features/catering/leaf-meal";
 import { getSettings } from "@/features/settings/api";
-import { rupees } from "@/lib/format";
 import { getProducts, getSnackCategories } from "./api";
-import fried from "./category-photos/fried.jpg";
-import traditional from "./category-photos/traditional.jpg";
-import type { Product } from "./schemas";
-
-/** Examples, for as long as the owner has no photo of their own. */
-const EXAMPLES: Record<string, { src: StaticImageData; alt: string }> = {
-  "fried-snacks": { src: fried, alt: "A bowl of fried vadas with lemon" },
-  "traditional-andhra-snacks": { src: traditional, alt: "Lentil vadas on a banana leaf" },
-};
+import { ALL_SNACKS_PHOTO, examplePhoto } from "./example-photos";
 
 /** The owner's photos are kept with those of the catering categories, which can have the same names. */
 export const photoKey = (slug: string) => `snacks-${slug}`;
+/** The picture for all snacks. No category has this slug, as it has a capital letter. */
+export const ALL_SNACKS = { key: photoKey("All"), name: "Shop All" };
 
-const summary = ({ name, fromPrice, packs, inStock }: Product) => `${name}, ${packs.length > 1 ? "from " : ""}${rupees(fromPrice)} for ${packs[0]}${inStock ? "" : " (out of stock)"}`;
+interface Circle {
+  key: string;
+  name: string;
+  href: string;
+  own?: string;
+  example?: StaticImageData;
+}
 
-/** One card for each snack category that has something in it, or nothing at all. */
+/** A round picture for each snack category that has something in it, after one for all snacks. */
 export async function SnackCategories({ tone }: { tone?: "sand" }) {
   const [products, categories, { categoryPhotos }] = await Promise.all([getProducts(), getSnackCategories(), getSettings()]);
-  const cards = categories
-    .map(({ slug, name }) => {
-      const contents = products.filter((product) => product.category === name);
-      const own = categoryPhotos[photoKey(slug)] ?? contents.find(({ image }) => image)?.image?.url;
-      return { slug, name, contents, photo: own ? { src: own, alt: "" } : EXAMPLES[slug], isExample: !own && slug in EXAMPLES };
-    })
-    .filter(({ contents }) => contents.length > 0);
-  if (cards.length === 0) return null;
+  const filled = categories.map((category) => ({ ...category, products: products.filter((product) => product.category === category.name) })).filter((category) => category.products.length > 0);
+  if (filled.length === 0) return null;
+  const circles: Circle[] = [
+    { ...ALL_SNACKS, href: "/snacks#snacks-list", own: categoryPhotos[ALL_SNACKS.key], example: ALL_SNACKS_PHOTO },
+    ...filled.map(({ slug, name, products }) => ({
+      key: photoKey(slug),
+      name,
+      href: `/snacks?category=${encodeURIComponent(slug)}#snacks-list`,
+      own: categoryPhotos[photoKey(slug)] ?? products.find(({ image }) => image)?.image?.url,
+      example: examplePhoto(name),
+    })),
+  ];
   return (
-    <Section title="Snack categories" intro="Choose a kind of snack to see what we make." tone={tone}>
-      <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {cards.map(({ slug, name, contents, photo }) => (
-          <CategoryCard
-            key={slug}
-            icon={Cookie}
-            name={name}
-            contents={contents.slice(0, 4).map((product) => ({ key: product.slug, text: summary(product) }))}
-            href={`/snacks?category=${encodeURIComponent(slug)}#snacks-list`}
-            link={<>See snacks<span className="sr-only"> in {name}</span></>}
-            picture={photo ? <CategoryPhoto {...photo} /> : <LeafMeal dishes={contents.map(asStarter)} label="Drawing of snacks on a banana leaf" className="size-full" />}
-          />
+    <Section title="Snack categories" tone={tone}>
+      <ul className="grid grid-cols-3 gap-x-4 gap-y-8 sm:grid-cols-4 sm:gap-x-8 lg:grid-cols-6">
+        {circles.map((circle) => (
+          <li key={circle.key}>
+            <Link href={circle.href} className="group flex flex-col items-center gap-3 rounded-lg text-center text-lg leading-snug font-semibold text-green hover:underline">
+              <span className="relative block aspect-square w-full max-w-40 overflow-hidden rounded-full border border-line bg-white">
+                <Picture {...circle} />
+              </span>
+              {circle.name}
+            </Link>
+          </li>
         ))}
       </ul>
-      {cards.some(({ isExample }) => isExample) && (
-        <p className="mt-6 text-muted">
+      {circles.some(({ own, example }) => !own && example) && (
+        <p className="mt-10 text-muted">
           Some photos are examples, not our own food. <TextLink href="/photo-credits">Photo credits</TextLink>
         </p>
       )}
@@ -56,4 +57,13 @@ export async function SnackCategories({ tone }: { tone?: "sand" }) {
   );
 }
 
-const asStarter = ({ name }: Product) => ({ name, description: null, image: null, course: { slug: "starters", name: "Starters" }, rotatesDaily: false });
+function Picture({ own, example }: Circle) {
+  const src = own ?? example;
+  // The name below says what it is.
+  if (src) return <Image src={src} alt="" fill sizes="160px" className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none" />;
+  return (
+    <span className="grid size-full place-items-center bg-green text-white">
+      <Cookie aria-hidden className="size-1/3" />
+    </span>
+  );
+}

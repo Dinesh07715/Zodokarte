@@ -68,7 +68,7 @@ export function CategoryPhotosPage({ pictures, isForSnacks }: { pictures: Pictur
       </AdminTitle>
       <CategoryPhotos
         pictures={pictures}
-        help={isForSnacks ? "Without your photo, a category shows the photo of one of its products, an example photo or a drawing." : "Shown under “Shop by categories”. Without your photo, an event shows an example photo and the others a drawing."}
+        help={isForSnacks ? "Without your photo, a category shows the photo of one of its products, an example photo or an icon." : "Shown under “Shop by categories”. Without your photo, an event shows an example photo and the others a drawing."}
       />
     </div>
   );
