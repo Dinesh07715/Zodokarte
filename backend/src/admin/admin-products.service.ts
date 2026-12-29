@@ -4,10 +4,13 @@ import { newReference, slugOf } from '../common/reference.js';
 import { money } from '../common/response.js';
 import type { Prisma, ProductStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { snackPhotoKey } from '../settings/settings.registry.js';
+import { SettingsService } from '../settings/settings.service.js';
 import { AuditService } from './audit.service.js';
 import type { AddImageDto, AdminCategoryResponse, AdminProductResponse, SaveCategoryDto, SaveProductDto, SaveVariantDto } from './products.dto.js';
 
 type Tx = Prisma.TransactionClient;
+const PHOTOS = 'website.categoryPhotos';
 
 const include = {
   variants: { where: { deletedAt: null }, orderBy: [{ price: 'asc' }, { label: 'asc' }], include: { inventory: true } },
@@ -50,26 +53,40 @@ export class AdminProductsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly settings: SettingsService,
   ) {}
 
   async listCategories(): Promise<AdminCategoryResponse[]> {
-    const rows = await this.prisma.productCategory.findMany({
-      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-      include: { _count: { select: { products: { where: { deletedAt: null } } } } },
-    });
-    return rows.map(({ id, name, isActive, sortOrder, _count }) => ({ id, name, isActive, sortOrder, productCount: _count.products }));
+    const [rows, photos] = await Promise.all([
+      this.prisma.productCategory.findMany({
+        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+        include: { _count: { select: { products: { where: { deletedAt: null } } } } },
+      }),
+      this.settings.get(PHOTOS),
+    ]);
+    return rows.map(({ id, slug, name, isActive, sortOrder, _count }) => ({ id, name, isActive, sortOrder, photo: photos[snackPhotoKey(slug)] ?? null, productCount: _count.products }));
   }
 
   /** `id` is null for a new category. */
-  async saveCategory(actor: AuthUser, id: string | null, dto: SaveCategoryDto): Promise<AdminCategoryResponse[]> {
+  async saveCategory(actor: AuthUser, id: string | null, { photo, ...dto }: SaveCategoryDto): Promise<AdminCategoryResponse[]> {
     await this.prisma.$transaction(async (tx) => {
       const before = id ? await tx.productCategory.findUniqueOrThrow({ where: { id } }) : undefined;
       const row = id
         ? await tx.productCategory.update({ where: { id }, data: dto })
         : await tx.productCategory.create({ data: { ...dto, slug: slugOf(dto.name) } });
       await this.audit.record(tx, actor, { action: id ? 'category.changed' : 'category.added', entityType: 'category', entityId: row.id, before, after: row });
+      if (photo !== undefined) await this.savePhoto(tx, actor, snackPhotoKey(row.slug), photo);
     });
     return this.listCategories();
+  }
+
+  /** Category photos are one setting, so the others in it are kept. */
+  private async savePhoto(tx: Tx, actor: AuthUser, key: string, photo: string | null): Promise<void> {
+    const before = (await this.settings.getAll(tx))[PHOTOS];
+    if ((before[key] ?? null) === photo) return;
+    const value = Object.fromEntries(Object.entries({ ...before, [key]: photo }).filter((entry): entry is [string, string] => entry[1] !== null));
+    await tx.businessSetting.upsert({ where: { key: PHOTOS }, create: { key: PHOTOS, value }, update: { value } });
+    await this.audit.record(tx, actor, { action: 'setting.changed', entityType: 'setting', entityId: PHOTOS, before, after: value });
   }
 
   async list(): Promise<AdminProductResponse[]> {

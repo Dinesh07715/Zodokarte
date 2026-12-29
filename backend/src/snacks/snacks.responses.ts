@@ -7,6 +7,13 @@ export class SnackCategoryResponse {
   @ApiProperty() name!: string;
 }
 
+export class PackResponse {
+  @ApiProperty() id!: string;
+  @ApiProperty({ example: '250 g' }) label!: string;
+  @ApiProperty({ example: '120.00' }) price!: string;
+  @ApiProperty() inStock!: boolean;
+}
+
 export class ProductSummaryResponse {
   @ApiProperty() slug!: string;
   @ApiProperty() name!: string;
@@ -17,17 +24,10 @@ export class ProductSummaryResponse {
   @ApiProperty({ type: [String], example: ['250 g', '500 g'] }) packs!: string[];
   @ApiProperty() inStock!: boolean;
   @ApiProperty({ enum: PackagingType, isArray: true, description: 'Decides how far it can be sent' }) packaging!: PackagingType[];
-}
-
-export class PackResponse {
-  @ApiProperty() id!: string;
-  @ApiProperty({ example: '250 g' }) label!: string;
-  @ApiProperty({ example: '120.00' }) price!: string;
-  @ApiProperty() inStock!: boolean;
+  @ApiProperty({ type: [PackResponse] }) variants!: PackResponse[];
 }
 
 export class ProductResponse extends ProductSummaryResponse {
   @ApiProperty({ type: String, nullable: true }) ingredients!: string | null;
   @ApiProperty({ type: [ImageResponse] }) images!: ImageResponse[];
-  @ApiProperty({ type: [PackResponse] }) variants!: PackResponse[];
 }

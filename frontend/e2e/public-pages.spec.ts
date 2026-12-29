@@ -30,6 +30,21 @@ test("the categories are events and a menu of one's own, not kinds of dish", asy
   await expect(page.getByText(/choose by dish/i)).toHaveCount(0);
 });
 
+test("each snack category leads to its own snacks, and Shop All to all of them", async ({ page }) => {
+  for (const path of ["/", "/snacks"]) {
+    await page.goto(path);
+    const section = page.locator("section").filter({ has: page.getByRole("heading", { name: "Snack categories" }) });
+    await expect(section.getByRole("link").first()).toHaveText("Shop All");
+    await section.getByRole("link", { name: "Traditional Andhra Snacks" }).click();
+    await expect(page).toHaveURL(/\/snacks\?category=traditional-andhra-snacks#snacks-list$/);
+    await expect(page.locator("#snacks-list").getByRole("heading", { name: "Traditional Andhra Snacks", level: 2 })).toBeInViewport();
+    await expect(page.getByRole("link", { name: "Sample dry mixture" }).filter({ visible: true })).toBeVisible();
+    await page.getByRole("link", { name: "Shop All" }).filter({ visible: true }).click();
+    await expect(page).toHaveURL(/\/snacks#snacks-list$/);
+    await expect(page.getByRole("heading", { name: "All snacks" })).toBeVisible();
+  }
+});
+
 test("reviews come first on the home page, and customers can send one", async ({ page }) => {
   for (const path of ["/", "/catering", "/snacks"]) {
     await page.goto(path);

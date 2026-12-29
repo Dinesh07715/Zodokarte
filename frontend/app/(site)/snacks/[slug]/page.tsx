@@ -6,7 +6,9 @@ import { TextLink } from "@/components/section";
 import { AddToCart } from "@/features/cart/add-to-cart";
 import { ContactButtons } from "@/features/contact/contact-buttons";
 import { getSettings } from "@/features/settings/api";
-import { getDeliveryZones, getProduct, getProducts } from "@/features/snacks/api";
+import { getDeliveryZones, getProduct, getProducts, getSnackCategories } from "@/features/snacks/api";
+import { ProductPicture } from "@/features/snacks/product-card";
+import { ProductGrid } from "@/features/snacks/product-grid";
 import { PACKAGING_NAMES, reach } from "@/features/snacks/schemas";
 import { env } from "@/lib/env";
 import { rupees } from "@/lib/format";
@@ -29,11 +31,21 @@ export async function generateMetadata({ params }: PageProps<"/snacks/[slug]">):
 
 export default async function ProductPage({ params }: PageProps<"/snacks/[slug]">) {
   const { slug } = await params;
-  const [product, zones, settings] = await Promise.all([getProduct(slug), getDeliveryZones(), getSettings()]);
+  const [product, zones, settings, all, categories] = await Promise.all([getProduct(slug), getDeliveryZones(), getSettings(), getProducts(), getSnackCategories()]);
   if (!product) notFound();
   const { name, images, variants } = product;
+  const category = categories.find((one) => one.name === product.category);
+  const facts = [
+    ["Delivery", `${reach(product.packaging, zones)}, by road`],
+    ["Packing", product.packaging.map((kind) => PACKAGING_NAMES[kind]).join(", ")],
+    ["Packs", variants.map((v) => v.label).join(", ")],
+    ...(product.ingredients ? [["Ingredients", product.ingredients]] : []),
+  ];
+  // Those of the same category first.
+  const others = all.filter((one) => one.slug !== product.slug);
+  const related = [...others.filter((one) => one.category === product.category), ...others.filter((one) => one.category !== product.category)].slice(0, 4);
   return (
-    <article className="container-page py-10 sm:py-14">
+    <article className="container-page py-5 sm:py-8">
       <BreadcrumbData trail={[["Snacks", "/snacks"], [name, `/snacks/${product.slug}`]]} />
       <JsonLd
         data={{
@@ -46,37 +58,50 @@ export default async function ProductPage({ params }: PageProps<"/snacks/[slug]"
           offers: variants.map((v) => ({ "@type": "Offer", name: v.label, price: v.price, priceCurrency: "INR", availability: `https://schema.org/${v.inStock ? "InStock" : "OutOfStock"}` })),
         }}
       />
-      <TextLink href="/snacks">All snacks</TextLink>
-      <div className={`mt-6 grid gap-10 lg:gap-14 ${images.length > 0 ? "lg:grid-cols-2" : "max-w-2xl"}`}>
-        <div>
-          {product.category && <p className="text-muted">{product.category}</p>}
-          <h1 className="text-4xl text-green sm:text-5xl">{name}</h1>
-          {product.description && <p className="mt-4 text-lg">{product.description}</p>}
-          <dl className="my-6 grid grid-cols-[7rem_1fr] gap-x-4 gap-y-2">
-            <dt className="text-muted">Delivery</dt>
-            <dd>{reach(product.packaging, zones)}, by road</dd>
-            <dt className="text-muted">Packing</dt>
-            <dd>{product.packaging.map((kind) => PACKAGING_NAMES[kind]).join(", ")}</dd>
-            {product.ingredients && (
-              <>
-                <dt className="text-muted">Ingredients</dt>
-                <dd className="whitespace-pre-line">{product.ingredients}</dd>
-              </>
-            )}
-          </dl>
-          <AddToCart key={product.slug} product={{ name, variants, packaging: product.packaging }} whatsapp={settings.whatsapp} />
-        </div>
-        {images.length > 0 && (
-          <ul className="grid gap-4 self-start">
-            {images.map((image, i) => (
-              <li key={image.url} className="relative aspect-[4/3] overflow-hidden rounded-lg bg-sand">
-                <Image src={image.url} alt={image.alt} fill sizes="(min-width: 1024px) 550px, 100vw" preload={i === 0} className="object-cover" />
-              </li>
-            ))}
-          </ul>
+      <nav aria-label="Where you are" className="flex flex-wrap gap-x-3 text-muted">
+        <TextLink href="/snacks">All snacks</TextLink>
+        {category && (
+          <>
+            <span aria-hidden className="py-1">/</span>
+            <TextLink href={`/snacks?category=${encodeURIComponent(category.slug)}#snacks-list`}>{category.name}</TextLink>
+          </>
         )}
+      </nav>
+      <div className="mt-3 grid gap-5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-10">
+        <ul className="grid grid-cols-3 gap-3 self-start">
+          <li className="relative col-span-full aspect-[4/3] overflow-hidden sm:aspect-square rounded-lg bg-sand">
+            <ProductPicture product={{ name, image: images[0] ?? null }} sizes="(min-width: 640px) 420px, 100vw" preload />
+          </li>
+          {images.slice(1).map((image) => (
+            <li key={image.url} className="relative aspect-square overflow-hidden rounded-lg bg-sand">
+              <Image src={image.url} alt={image.alt} fill sizes="(min-width: 1024px) 180px, 33vw" className="object-cover" />
+            </li>
+          ))}
+        </ul>
+        <div>
+          <h1 className="text-3xl text-green sm:text-4xl">{name}</h1>
+          {product.description && <p className="mt-1">{product.description}</p>}
+          <div className="mt-3">
+            <AddToCart key={product.slug} product={{ name, variants, packaging: product.packaging }} whatsapp={settings.whatsapp} />
+          </div>
+          <h2 className="mt-7 border-b border-line pb-2 text-xl text-green">More about it</h2>
+          <dl className="divide-y divide-line">
+            {facts.map(([term, value]) => (
+              <div key={term} className="grid grid-cols-[7rem_1fr] gap-4 py-2">
+                <dt className="font-semibold">{term}</dt>
+                <dd className="whitespace-pre-line">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
       </div>
-      <section className="mt-14 border-t border-line pt-8">
+      {related.length > 0 && (
+        <section className="mt-9">
+          <h2 className="mb-4 text-2xl text-green">More snacks</h2>
+          <ProductGrid products={related} />
+        </section>
+      )}
+      <section className="mt-9 border-t border-line pt-8">
         <h2 className="mb-5 text-2xl text-green">Questions about this snack?</h2>
         <ContactButtons reason="SNACKS" />
       </section>

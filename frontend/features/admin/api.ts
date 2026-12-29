@@ -110,7 +110,7 @@ export const attention = z.object({ bookings: z.number(), orders: z.number(), ca
 export type Attention = z.output<typeof attention>;
 export const useAttention = () => useQuery({ queryKey: ["admin", "attention"], queryFn: () => request(attention, "GET", "/admin/attention"), refetchInterval: 60_000 });
 
-export const adminCategories = z.array(z.object({ id: z.string(), name: z.string(), isActive: z.boolean(), sortOrder: z.number(), productCount: z.number() }));
+export const adminCategories = z.array(z.object({ id: z.string(), name: z.string(), isActive: z.boolean(), sortOrder: z.number(), productCount: z.number(), photo: z.url().nullish() }));
 export type AdminCategory = z.output<typeof adminCategories>[number];
 
 const packaging = z.array(z.enum(PACKAGINGS));

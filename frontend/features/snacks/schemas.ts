@@ -5,6 +5,9 @@ export const PACKAGINGS = ["FRESH", "TRAVEL_SAFE", "VACUUM_SEALED"] as const;
 export type Packaging = (typeof PACKAGINGS)[number];
 export const PACKAGING_NAMES: Record<Packaging, string> = { FRESH: "Fresh", TRAVEL_SAFE: "Travel-safe box", VACUUM_SEALED: "Vacuum-packed" };
 
+const pack = z.object({ id: z.string(), label: z.string(), price: z.string(), inStock: z.boolean() });
+export type Pack = z.output<typeof pack>;
+
 export const product = z.object({
   slug: z.string(),
   name: z.string(),
@@ -15,13 +18,14 @@ export const product = z.object({
   packs: z.array(z.string()),
   inStock: z.boolean(),
   packaging: z.array(z.enum(PACKAGINGS)),
+  // An older API sends them only with a single product.
+  variants: z.array(pack).default([]),
 });
 export type Product = z.output<typeof product>;
 
 export const productDetail = product.extend({
   ingredients: z.string().nullable(),
   images: z.array(imageSchema),
-  variants: z.array(z.object({ id: z.string(), label: z.string(), price: z.string(), inStock: z.boolean() })),
 });
 export type ProductDetail = z.output<typeof productDetail>;
 

@@ -6,6 +6,7 @@ import { Button, ErrorNotice } from "@/components/form";
 import { LoadState } from "@/components/loading";
 import { TextLink } from "@/components/section";
 import { ButtonBar } from "@/components/skeletons";
+import { PackChoice, usePack } from "@/features/snacks/pack-choice";
 import type { ProductDetail } from "@/features/snacks/schemas";
 import { rupees, whatsappLink } from "@/lib/format";
 import { useCart, useCartChange } from "./api";
@@ -13,45 +14,30 @@ import { Quantity } from "./quantity";
 
 export function AddToCart({ product, whatsapp }: { product: Pick<ProductDetail, "name" | "packaging" | "variants">; whatsapp: string | null }) {
   const { name, variants, packaging } = product;
-  const [packId, setPackId] = useState((variants.find((v) => v.inStock) ?? variants[0])?.id);
+  const [pack, choosePack] = usePack(variants);
   const [quantity, setQuantity] = useState(1);
   const cart = useCart();
   const add = useCartChange();
-  const pack = variants.find((v) => v.id === packId);
   const delivery = cart.data?.delivery;
   const cannotTravel = !!delivery?.allowedPackaging.length && !delivery.allowedPackaging.some((kind) => packaging.includes(kind));
 
   return (
     <form
-      className="space-y-6"
+      className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (pack) add.mutate({ type: "add", variantId: pack.id, quantity }, { onSuccess: () => setQuantity(1) });
       }}
     >
-      <fieldset>
-        <legend className="mb-3 text-lg font-medium">Pack</legend>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {variants.map((v) => (
-            <label key={v.id} className="flex min-h-14 items-center gap-3 rounded-md border border-muted bg-white px-4 py-2 has-checked:border-green has-checked:outline-1 has-checked:outline-green">
-              <input
-                type="radio"
-                name="pack"
-                checked={v.id === packId}
-                onChange={() => {
-                  setPackId(v.id);
-                  add.reset();
-                }}
-                className="size-5 accent-green"
-              />
-              <span>
-                {v.label}, <strong className="font-semibold text-terracotta">{rupees(v.price)}</strong>
-                {!v.inStock && <span className="block">Out of stock</span>}
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      {pack && <p className="text-2xl font-semibold text-terracotta">{rupees(pack.price)}</p>}
+      <PackChoice
+        variants={variants}
+        value={pack?.id}
+        onChange={(id) => {
+          choosePack(id);
+          add.reset();
+        }}
+      />
       {cannotTravel && <p className="font-medium text-terracotta">This snack cannot be sent to {delivery.pincode}, the PIN code of your cart.</p>}
       {!cart.data && (
         <LoadState query={cart} label="your cart">

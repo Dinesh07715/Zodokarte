@@ -29,6 +29,7 @@ async function staysOnSite(page: Page) {
 
 test("snacks can be searched, filtered and sorted, and the result can be shared", async ({ page }) => {
   await page.goto("/snacks");
+  await page.getByText("Filter and sort").filter({ visible: true }).click();
   await page.getByLabel("Distance from our kitchen").selectOption("Beyond 200 km");
   await expect(main(page).getByRole("link", { name: "Sample vacuum-packed snack" })).toBeVisible();
   await expect(main(page).getByRole("link", { name: "Sample fresh snack" })).toBeHidden();
@@ -43,9 +44,25 @@ test("snacks can be searched, filtered and sorted, and the result can be shared"
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByText("Nothing matches.")).toBeVisible();
   await page.goto("/snacks?sort=price-high&search=sample&inStock=true");
-  await expect(main(page).getByRole("listitem").first()).toContainText("vacuum-packed");
+  await expect(page.locator("#snacks-list").getByRole("listitem").first()).toContainText("vacuum-packed");
   await page.goto("/snacks/sample-sold-out-snack");
   await expect(page.getByRole("button", { name: "Out of stock" })).toBeDisabled();
+});
+
+test("a snack goes into the cart from its card, in the pack that was chosen", async ({ page }) => {
+  await page.goto("/snacks");
+  const card = page.getByRole("form", { name: "Sample dry mixture" });
+  await expect(main(page).getByText("₹110", { exact: true })).toBeVisible();
+  await card.getByRole("radio", { name: "500 g" }).check();
+  await expect(main(page).getByText("₹200", { exact: true })).toBeVisible();
+  await card.getByRole("button", { name: "More Sample dry mixture" }).click();
+  await card.getByRole("button", { name: "Add Sample dry mixture to the cart" }).click();
+  await expect(card.getByText("Added.")).toBeVisible();
+  await expect(cartLink(page, "2 packs")).toBeVisible();
+  await expect(page.getByRole("form", { name: "Sample sold-out snack" }).getByRole("button", { name: "Out of stock" })).toBeDisabled();
+  await expectAccessible(page);
+  await card.getByRole("link", { name: "See your cart" }).click();
+  await expect(main(page).getByText("500 g, ₹200 each")).toBeVisible();
 });
 
 test("a customer orders snacks, and staff deliver them", async ({ page, browser }) => {

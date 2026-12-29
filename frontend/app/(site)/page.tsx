@@ -13,6 +13,7 @@ import { ContactButtons } from "@/features/contact/contact-buttons";
 import { getSettings, type Settings } from "@/features/settings/api";
 import { getDeliveryZones, getProducts } from "@/features/snacks/api";
 import { DeliveryBands } from "@/features/snacks/delivery-bands";
+import { SnackCategories } from "@/features/snacks/category-cards";
 import { ProductGrid } from "@/features/snacks/product-grid";
 import { KITCHEN, SITE_NAME } from "@/lib/brand";
 import { businessData, websiteData } from "@/lib/business-data";
@@ -48,6 +49,7 @@ export default async function HomePage() {
       <Section title="Shop by categories" intro="Choose your event to see the menus that suit it, or make your own menu." tone="sand">
         <CategoryCards />
       </Section>
+      <SnackCategories tone="sand" />
 
       {menus.length > 0 && (
         <Section
@@ -70,7 +72,7 @@ export default async function HomePage() {
         intro={allProducts.length > 0 ? "What we can send depends on how far you are from our kitchen." : "What we can send depends on how far you are from our kitchen. Our online snacks list is on its way."}
         tone="green"
       >
-        {products.length > 0 && <div className="mb-14"><ProductGrid products={products} zones={zones} /></div>}
+        {products.length > 0 && <div className="mb-14"><ProductGrid products={products} /></div>}
         <DeliveryBands zones={zones} />
         <ButtonLink href="/snacks" variant="light" className="mt-10">
           Explore Snacks

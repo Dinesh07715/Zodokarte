@@ -407,7 +407,20 @@ describe('admin', () => {
     const { id } = list.find((c) => c.name === 'Sample category')!;
     try {
       const saved = (await admin.put(`${V1}/admin/product-categories/${id}`).send({ name: 'Sample category 2', isActive: false, sortOrder: 98 }).expect(200)).body as object[];
-      expect(saved).toContainEqual({ id, name: 'Sample category 2', isActive: false, sortOrder: 98, productCount: 0 });
+      expect(saved).toContainEqual({ id, name: 'Sample category 2', isActive: false, sortOrder: 98, photo: null, productCount: 0 });
+      // Without a product it is on the website only once it has a photo.
+      const photo = 'https://res.cloudinary.com/demo/image/upload/sample.jpg';
+      const shown = async () => ((await t.agent().get(`${V1}/snacks/categories`).expect(200)).body as { name: string }[]).map(({ name }) => name);
+      const save = (body: object) => admin.put(`${V1}/admin/product-categories/${id}`).send({ name: 'Sample category 2', isActive: true, sortOrder: 98, ...body });
+      await save({}).expect(200);
+      expect(await shown()).not.toContain('Sample category 2');
+      await save({ photo: 'https://example.com/a.jpg' }).expect(400);
+      expect((await save({ photo }).expect(200)).body).toContainEqual(expect.objectContaining({ id, photo }));
+      expect((await save({}).expect(200)).body).toContainEqual(expect.objectContaining({ id, photo }));
+      expect(await shown()).toContain('Sample category 2');
+      await save({ isActive: false }).expect(200);
+      expect(await shown()).not.toContain('Sample category 2');
+      expect((await save({ photo: null }).expect(200)).body).toContainEqual(expect.objectContaining({ id, photo: null }));
       await admin.post(`${V1}/admin/product-categories`).send({ name: 'మిక్చర్', isActive: true, sortOrder: 1 }).expect(422);
     } finally {
       await t.prisma.productCategory.delete({ where: { id } });

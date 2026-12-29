@@ -17,15 +17,15 @@ export interface Picture {
   name: string;
 }
 
-/** The pictures of "Shop by categories". */
-export function CategoryPhotos({ pictures }: { pictures: Picture[] }) {
+/** The pictures of the categories on the website. */
+export function CategoryPhotos({ pictures, help }: { pictures: Picture[]; help: string }) {
   const query = useQuery({ queryKey: SETTINGS_KEY, queryFn: () => request(settings, "GET", "/admin/settings") });
   const saved = query.data?.values[PHOTOS] as Record<string, string> | undefined;
   // An older API could not save them.
   if (query.data && !saved) return null;
   return (
     <section>
-      <p className="mb-5 text-lg text-muted">Shown under “Shop by categories”. Without your photo, an event shows an example photo and the others a drawing.</p>
+      <p className="mb-5 text-lg text-muted">{help}</p>
       <LoadState query={query} label="category photos">
         <SimpleRowsSkeleton count={3} />
       </LoadState>
