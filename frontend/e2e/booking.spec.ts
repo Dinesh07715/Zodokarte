@@ -691,7 +691,7 @@ test("the owner sees what is pending and cannot remove a value booking needs", a
   await expect(page.getByText("Online booking still needs: Guests per meal")).toBeVisible();
 
   // Catering shows all that belongs to catering, and Snacks all that belongs to snacks.
-  for (const [part, pages] of [["Catering", ["Bookings", "Dates", "Menus", "Daily menu"]], ["Snacks", ["Snack orders", "Products", "Add product", "Categories"]]] as const) {
+  for (const [part, pages] of [["Catering", ["Bookings", "Dates", "Menus", "Products", "Daily menu"]], ["Snacks", ["Snack orders", "Products", "Add product", "Categories"]]] as const) {
     if (isMobile) await page.getByRole("button", { name: "Open menu" }).click();
     await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: part }).click();
     const tabs = page.getByRole("navigation", { name: `${part} pages` });

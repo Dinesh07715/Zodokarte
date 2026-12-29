@@ -26,7 +26,7 @@ export function ProductsPage() {
   return (
     <div className="max-w-4xl">
       <div className="flex flex-wrap items-start justify-between gap-x-4 max-sm:mb-8">
-        <AdminTitle title="Products">
+        <AdminTitle title="Snack products">
           <p>Snacks with their price and stock. Changes show on the website at once.</p>
         </AdminTitle>
         {isOwner && <ButtonLink href="/admin/products/new">Add product</ButtonLink>}

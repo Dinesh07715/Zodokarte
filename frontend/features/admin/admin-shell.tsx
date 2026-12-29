@@ -40,7 +40,8 @@ const ITEMS: Item[] = [
     tabs: [
       { href: "/admin/bookings", label: "Bookings", waiting: "bookings" },
       { href: "/admin/availability", label: "Dates" },
-      { href: "/admin/menus", label: "Menus", for: OWNERS, also: ["/admin/dishes", "/admin/categories"] },
+      { href: "/admin/menus", label: "Menus", for: OWNERS, also: ["/admin/categories"] },
+      { href: "/admin/dishes", label: "Products", for: OWNERS },
       { href: "/admin/daily-menu", label: "Daily menu" },
     ],
   },

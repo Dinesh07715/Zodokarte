@@ -49,7 +49,7 @@ export function MenuCategories() {
     <div className="mt-14 space-y-12 border-t border-line pt-10">
       <div id="dish-categories" className="scroll-mt-6">
         <CategoryList path="courses" query={courses} rows={courseRows} title="Dish categories" one="dish category" noun={["dish", "dishes"]} help="Such as Rice, Dal or Sweets, in the order they are served. Your dishes are sorted by these." />
-        <TextLink href="/admin/dishes">Add or change a dish</TextLink>
+        <TextLink href="/admin/dishes">Add or change a catering product</TextLink>
       </div>
       <div>
       <CategoryList path="menu-categories" query={menus} rows={menuRows} title="Menu categories" one="menu category" noun={["menu", "menus"]} help="Such as Weddings or Office lunches. You choose one when you add a menu." />

@@ -19,7 +19,7 @@ test("every new admin page loads and is accessible", async ({ page }) => {
   await openAdmin(page, "/admin");
   await expect(page).toHaveURL(/\/admin\/dashboard$/);
   for (const [path, heading] of [
-    ["dashboard", "Dashboard"], ["reports", "Reports"], ["dishes", "Dishes"], ["daily-menu", "Daily menu"], ["categories/photos", "Category photos"], ["snack-categories", "Snack categories"], ["menus/new", "Add menu"], ["products/new", "Add product"],
+    ["dashboard", "Dashboard"], ["reports", "Reports"], ["dishes", "Catering products"], ["daily-menu", "Daily menu"], ["categories/photos", "Category photos"], ["snack-categories", "Snack categories"], ["menus/new", "Add menu"], ["products/new", "Add product"],
     ["customers", "Customers"], ["staff", "Staff"], ["profile", "My profile"], ["reviews", "Reviews"],
   ] as const) {
     await page.goto(`/admin/${path}`);
@@ -103,7 +103,7 @@ test("a new menu is seen by visitors at once, and gone at once when hidden", asy
   await page.goto("/admin/dishes");
   await page.getByRole("button", { name: `Change ${dish}` }).click();
   await page.getByLabel(/^In use/).uncheck();
-  await page.getByRole("button", { name: "Save dish" }).click();
+  await page.getByRole("button", { name: "Save product" }).click();
   await expect(page.getByRole("button", { name: `Change ${dish}` })).toBeVisible();
 });
 
@@ -145,7 +145,7 @@ test("a dish is added with a photograph that goes straight to Cloudinary", async
   });
   await page.route("**/_next/image?*", (route) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }));
   await openAdmin(page, "/admin/dishes");
-  await page.getByRole("button", { name: "New dish" }).click();
+  await page.getByRole("button", { name: "Add product" }).click();
   await page.getByLabel("Name", { exact: true }).fill(name);
   await page.getByLabel("Category").selectOption("Sweets");
   await page.getByLabel("Choose a photograph").setInputFiles({ name: "notes.pdf", mimeType: "application/pdf", buffer: Buffer.from("x") });
@@ -155,13 +155,13 @@ test("a dish is added with a photograph that goes straight to Cloudinary", async
   expect(sent).toContain("signed");
   expect(sent).toContain("photo bytes");
   await expectAccessible(page);
-  await page.getByRole("button", { name: "Add dish" }).click();
-  await page.getByRole("searchbox", { name: "Find a dish" }).fill(name);
+  await page.getByRole("button", { name: "Add product" }).click();
+  await page.getByRole("searchbox", { name: "Find a product" }).fill(name);
   await expect(page.getByText("On no menu")).toBeVisible();
   // Out of use again, so that it does not pile up in the lists.
   await page.getByRole("button", { name: `Change ${name}` }).click();
   await page.getByLabel(/^In use/).uncheck();
-  await page.getByRole("button", { name: "Save dish" }).click();
+  await page.getByRole("button", { name: "Save product" }).click();
   await expect(page.getByText("Hidden. On no menu")).toBeVisible();
 });
 
