@@ -44,7 +44,7 @@ npm run db:demo
 Create the owner's account (there is no public registration; the owner adds staff under Admin, Staff):
 
 ```bash
-STAFF_PASSWORD='at least 12 characters' npm run staff:create -- --email you@example.com --role SUPER_ADMIN
+STAFF_PASSWORD='at least 8 characters' npm run staff:create -- --email you@example.com --role SUPER_ADMIN
 ```
 
 Run both in `backend/`. Customer sign-in codes are not texted in development: they appear in the API's terminal, as do the emails and messages it would send. Payments are simulated.
