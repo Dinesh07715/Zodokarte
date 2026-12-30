@@ -177,3 +177,20 @@ test("a menu that is slow to open shows that it is on its way", async ({ page })
   release((route) => route.continue());
   await expect(page.getByRole("heading", { name: "What is served" })).toBeVisible();
 });
+
+test("a page left open during an update of the website loads the next one by itself", async ({ page }) => {
+  // The scripts of the old version are gone until the page is loaded again.
+  let isOld = false;
+  let reloads = 0;
+  await page.route("**/_next/static/chunks/**", (route) => (isOld ? route.fulfill({ status: 404, body: "" }) : route.continue()));
+  await page.goto("/privacy-policy", { waitUntil: "domcontentloaded" });
+  isOld = true;
+  page.on("request", (request) => {
+    if (!request.isNavigationRequest()) return;
+    reloads++;
+    isOld = false;
+  });
+  await page.getByRole("contentinfo").getByRole("link", { name: "Snacks", exact: true }).first().click();
+  await expect(page.getByRole("heading", { name: "South Indian snacks", level: 1 })).toBeVisible();
+  expect(reloads).toBe(1);
+});

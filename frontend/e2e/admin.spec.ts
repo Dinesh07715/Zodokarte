@@ -197,6 +197,42 @@ test("a breakfast menu is made on one page and has its own place on the website"
   await remove("Breakfast");
 });
 
+test("a deleted menu goes from pages that visitors have open", async ({ page, browser }) => {
+  test.slow();
+  const name = unique("short-lived menu");
+  await openAdmin(page, "/admin/menus/new");
+  const form = page.getByRole("form", { name: "Add menu" });
+  await form.getByLabel("Name", { exact: true }).fill(name);
+  await form.getByLabel("Price per person, in rupees").fill("99");
+  await form.getByLabel("Fewest guests").fill("10");
+  await form.getByLabel("White Rice", { exact: true }).check();
+  await form.getByRole("button", { name: "Add menu to the website" }).click();
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+  // One visitor returns to the page, the other only keeps looking at it.
+  const context = await browser.newContext();
+  const [returning, looking] = [await context.newPage(), await context.newPage()];
+  for (const visitor of [returning, looking]) {
+    await visitor.goto("/");
+    await expect(visitor.getByRole("heading", { name })).toBeVisible();
+    await visitor.goto("/catering");
+    await expect(visitor.getByRole("heading", { name })).toBeVisible();
+  }
+  await page.goto("/admin/menus");
+  await page.getByRole("button", { name: `Delete ${name}`, exact: true }).click();
+  await page.getByRole("button", { name: "Yes, delete it" }).click();
+  await expect(page.getByRole("link", { name })).toHaveCount(0);
+  await returning.waitForTimeout(3000);
+  await returning.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(returning.getByRole("heading", { name })).toHaveCount(0);
+  // Nor does it come back on another page.
+  await returning.getByRole("banner").locator('a[href="/"]:visible').first().click();
+  await expect(returning).toHaveURL(/\/$/);
+  await expect(returning.getByRole("heading", { level: 1 }).first()).toBeVisible();
+  await expect(returning.getByRole("heading", { name })).toHaveCount(0);
+  await expect(looking.getByRole("heading", { name })).toHaveCount(0, { timeout: 45_000 });
+  await context.close();
+});
+
 test("a review is shown to visitors, and gone when deleted", async ({ page }) => {
   const words = unique("review");
   await openAdmin(page, "/admin/reviews");
