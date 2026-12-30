@@ -83,6 +83,9 @@ export const EVENTS: CateredEvent[] = [
   },
 ];
 
+/** A menu whose category is called like the event belongs to it without being ticked. */
+export const suitsByCategory = ({ slug, name }: CateredEvent, category: string | null | undefined) => !!category && [slug, slugOf(name)].includes(slugOf(category));
+
 /** The card for a menu of one's own. The owner's photo for it is kept under this key. */
 export const OWN_MENU_CARD = { key: "make-your-own", name: "Make your own menu" };
 

@@ -4,8 +4,8 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { BreadcrumbData } from "@/components/json-ld";
 import { PageHeader, Section } from "@/components/section";
-import { getCategories } from "@/features/catering/categories";
-import { CategoryCards } from "@/features/catering/category-cards";
+import { getCategories, isMenuCategory } from "@/features/catering/categories";
+import { EventCards, MenuCategoryCards } from "@/features/catering/category-cards";
 import { eventPhoto } from "@/features/catering/events";
 import { getSettings } from "@/features/settings/api";
 import { DishPhotos } from "@/features/catering/dish-photo";
@@ -37,6 +37,7 @@ export default async function CategoryPage({ params }: PageProps<"/categories/[s
   const category = await find(params);
   if (!category) notFound();
   const { slug, name, dishes, menus, event } = category;
+  const others = (await getCategories()).filter((other) => other.slug !== slug);
   const photo = event && eventPhoto(event, (await getSettings()).categoryPhotos);
   return (
     <>
@@ -60,14 +61,25 @@ export default async function CategoryPage({ params }: PageProps<"/categories/[s
           </>
         ) : (
           <>
-            <p className="mb-5 text-lg">Choose every dish yourself. We check your list and tell you the price before you pay.</p>
-            <ButtonLink href="/catering/make-your-own">Make your own menu</ButtonLink>
+            <p className="mb-5 text-lg">There is no set menu for {name} yet. See all our menus, or choose every dish yourself, and we tell you the price before you pay.</p>
+            <div className="flex flex-wrap gap-3">
+              <ButtonLink href="/catering">See all menus</ButtonLink>
+              <ButtonLink href="/catering/make-your-own" variant="secondary">Make your own menu</ButtonLink>
+            </div>
           </>
         )}
       </div>
-      <Section title="Other categories" tone="sand">
-        <CategoryCards except={slug} />
-      </Section>
+      {event || dishes.length > 0 ? (
+        <Section title={event ? "Other events" : "Events"} tone="sand">
+          <EventCards except={slug} />
+        </Section>
+      ) : (
+        others.some(isMenuCategory) && (
+          <Section title="Other menu categories" tone="sand">
+            <MenuCategoryCards except={slug} />
+          </Section>
+        )
+      )}
     </>
   );
 }

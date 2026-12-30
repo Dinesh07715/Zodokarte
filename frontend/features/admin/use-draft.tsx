@@ -12,7 +12,7 @@ const LIFETIME_MS = 24 * 60 * 60_000;
  * `forget` is for when the form has been sent or closed.
  */
 export function useDraft<T extends object>(name: string, initial: T) {
-  const [store] = useState(() => draftStore<T>(`admin-${name}`, 1, LIFETIME_MS));
+  const [store] = useState(() => draftStore<T>(`admin-${name}`, 1, { lifetimeMs: LIFETIME_MS }));
   const [first] = useState(() => ({ initial, kept: store.read() }));
   const [draft, setState] = useState<T>(first.kept ?? initial);
   const [isRestored, setIsRestored] = useState(first.kept !== null);

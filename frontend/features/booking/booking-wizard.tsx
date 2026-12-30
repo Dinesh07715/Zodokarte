@@ -9,12 +9,12 @@ import { ReviewSkeleton } from "@/components/site-skeletons";
 import { Amounts } from "@/components/skeletons";
 import { Steps } from "@/components/steps";
 import { request, RequestError } from "@/lib/browser-api";
-import { draftStore } from "@/lib/draft";
+import { draftStore, FOR_A_DAY } from "@/lib/draft";
 import { longDate } from "@/lib/format";
 import type { Image as Photo } from "@/lib/image";
 import { bookPath } from "@/lib/navigation";
 import { booking, quote, SLOT_NAMES, slotText, type DeliverySlots, type Slot } from "./api";
-import { EventForm, type CheckedEvent } from "./event-form";
+import { eventDrafts, EventForm, type CheckedEvent } from "./event-form";
 import { forgetMenuWishes, keepMenuWishes, NO_OWN, OWN_MENU, toMenuRequest, useMenuWishes } from "./menu-wishes";
 import { ChosenMenu, fitsMenu, MenuChoice } from "./menu-step";
 import { PriceSummary } from "./price-summary";
@@ -48,7 +48,7 @@ const drafts = draftStore<{
   menuSlug: string | null;
   isPicking: boolean;
   attempt: { body: string; key: string };
-}>("booking", 3);
+}>("booking", 3, FOR_A_DAY);
 const NEW_ATTEMPT = { body: "", key: "" };
 
 /** The menu step says "Your menu" once one has been chosen. */
@@ -66,6 +66,8 @@ export function BookingWizard({ menus, rules, deliverySlots, chargesDelivery, ta
     // They have since pressed "Book Now" on another menu, or theirs is no longer offered.
     return { ...kept, step: Math.min(kept.step, 1), menuSlug: isOffered(initialMenu) ? initialMenu : null, isPicking: !isOffered(initialMenu) };
   });
+  /** Something was filled in before this page was opened. */
+  const [isRestored, setIsRestored] = useState(() => draft !== null || eventDrafts.read() !== null);
   const [step, setStep] = useState(draft?.step ?? 0);
   const [event, setEvent] = useState<CheckedEvent | null>(draft?.event ?? null);
   const [menuSlug, setMenuSlug] = useState(draft ? draft.menuSlug : (menus.find((m) => m.slug === initialMenu)?.slug ?? null));
@@ -175,6 +177,13 @@ export function BookingWizard({ menus, rules, deliverySlots, chargesDelivery, ta
     setStep(next);
   };
 
+  /** For the next person at this device, or for another event. The menu stays. */
+  const startAgain = () => {
+    eventDrafts.forget();
+    setIsRestored(false);
+    setEvent(null);
+    goTo(0);
+  };
   const changeMenu = () => {
     setIsPicking(true);
     goTo(1);
@@ -185,6 +194,7 @@ export function BookingWizard({ menus, rules, deliverySlots, chargesDelivery, ta
     const isChosen = !isPicking && !!menu && fitsMenu(menu, guestCount) && menu.meals.includes(slot);
     setEvent(checked);
     setIsAfresh(false);
+    setIsRestored(false);
     if (!isChosen) setIsPicking(true);
     goTo(isChosen ? 2 : 1);
   };
@@ -202,8 +212,17 @@ export function BookingWizard({ menus, rules, deliverySlots, chargesDelivery, ta
       <Steps names={steps.map(({ name }) => name)} current={steps.findIndex(({ i }) => i === step)} />
       <h2 ref={heading} tabIndex={-1} className="mb-6 text-3xl text-green outline-none">{steps.find(({ i }) => i === step)?.name}</h2>
 
+      {isRestored && (
+        <div role="status" className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-md bg-sand px-4 py-2">
+          <p>We kept the details you had filled in.</p>
+          <Button variant="secondary" onClick={startAgain}>
+            Clear and start again
+          </Button>
+        </div>
+      )}
       {step === 0 && (
         <EventForm
+          key={isRestored ? "restored" : "new"}
           takesOnionPreference={takesOnionPreference}
           rules={rules}
           today={today}

@@ -55,11 +55,11 @@ export function MenuCategories() {
         <TextLink href="/admin/dishes">Add or change a catering product</TextLink>
       </div>
       <div>
-      <CategoryList path="menu-categories" query={menus} rows={menuRows} title="Menu categories" one="menu category" noun={["menu", "menus"]} help="Such as Weddings or Office lunches. You choose one when you add a menu." />
+      <CategoryList path="menu-categories" query={menus} rows={menuRows} title="Menu categories" one="menu category" noun={["menu", "menus"]} help="Such as Thalis or Wedding menus. You choose one when you add a menu. Events are under Events." />
       </div>
       <section>
         <h2 className="mb-2 text-2xl text-green">Photos of the menu categories</h2>
-        <CategoryPhotos pictures={[...(menus.data ?? []).map(({ name }) => ({ key: slugOf(name), name })), OWN_MENU_CARD]} help="Shown under “Shop by categories” on the home page. The photo of an event is under Events." />
+        <CategoryPhotos pictures={[...(menus.data ?? []).map(({ name }) => ({ key: slugOf(name), name })), OWN_MENU_CARD]} help="Shown under “Menu categories” on the home page. “Make your own menu” stands under “Events”. The photo of an event is under Events." />
       </section>
     </div>
   );

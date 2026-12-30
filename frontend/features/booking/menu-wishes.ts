@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { DRAFTS_FORGOTTEN, draftStore } from "@/lib/draft";
+import { DRAFTS_FORGOTTEN, draftStore, FOR_A_DAY } from "@/lib/draft";
 
 /**
  * What a customer would like changed on a menu, before it is booked. Filled in on the menu's own page and sent with
@@ -23,7 +23,7 @@ export const NO_OWN: OwnDishes = { dishes: [], others: [] };
 export const NO_WISHES: MenuWishes = { changes: {}, requirements: "" };
 
 type ByMenu = Record<string, MenuWishes>;
-const store = draftStore<ByMenu>("menu-wishes", 1);
+const store = draftStore<ByMenu>("menu-wishes", 1, FOR_A_DAY);
 const NONE: ByMenu = {};
 let current: ByMenu | undefined;
 const listeners = new Set<() => void>();
