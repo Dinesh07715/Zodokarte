@@ -225,7 +225,7 @@ test("a deleted menu goes from pages that visitors have open", async ({ page, br
   await returning.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(returning.getByRole("heading", { name })).toHaveCount(0);
   // Nor does it come back on another page.
-  await returning.getByRole("banner").getByRole("link", { name: "Home", exact: true }).first().click();
+  await returning.getByRole("banner").locator('a[href="/"]:visible').first().click();
   await expect(returning).toHaveURL(/\/$/);
   await expect(returning.getByRole("heading", { level: 1 }).first()).toBeVisible();
   await expect(returning.getByRole("heading", { name })).toHaveCount(0);
