@@ -18,9 +18,9 @@ for (const path of PAGES) {
   });
 }
 
-test("the categories are events and a menu of one's own, not kinds of dish", async ({ page }) => {
+test("the events section has events and a menu of one's own, not kinds of dish", async ({ page }) => {
   await page.goto("/");
-  const section = page.locator("section").filter({ has: page.getByRole("heading", { name: "Shop by categories" }) });
+  const section = page.locator("section").filter({ has: page.getByRole("heading", { name: "Events", exact: true }) });
   await expect(section.getByRole("link", { name: /^See menus for/ })).not.toHaveCount(0);
   await expect(section.getByRole("heading", { level: 3 }).last()).toHaveText("Make your own menu");
   await expect(page.getByText(/choose by dish/i)).toHaveCount(0);

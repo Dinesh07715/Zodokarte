@@ -4,7 +4,8 @@ import { ButtonLink } from "@/components/button-link";
 import { JsonLd } from "@/components/json-ld";
 import { Section, TextLink } from "@/components/section";
 import { byCourse, getDishes, getMenus, getPopularDishes, type Dish, type Menu } from "@/features/catering/api";
-import { CategoryCards } from "@/features/catering/category-cards";
+import { getCategories, isMenuCategory } from "@/features/catering/categories";
+import { EventCards, MenuCategoryCards } from "@/features/catering/category-cards";
 import { LeafMeal } from "@/features/catering/leaf-meal";
 import { MenuGrid } from "@/features/catering/menu-card";
 import { TodaysMenu } from "@/features/catering/todays-menu";
@@ -33,13 +34,14 @@ export const metadata = {
 };
 
 export default async function HomePage() {
-  const [settings, featured, allMenus, zones, products, allProducts] = await Promise.all([
+  const [settings, featured, allMenus, zones, products, allProducts, categories] = await Promise.all([
     getSettings(),
     getMenus({ featured: true }),
     getMenus(),
     getDeliveryZones(),
     getProducts({ featured: true }),
     getProducts(),
+    getCategories(),
   ]);
   // Every menu on sale, those the owner has marked first.
   const menus = [...featured, ...allMenus.filter(({ slug }) => !featured.some((marked) => marked.slug === slug))];
@@ -52,8 +54,8 @@ export default async function HomePage() {
       <Hero settings={settings} menu={menu} dishes={menu ? menu.dishes : byCourse(await getDishes()).flatMap(({ dishes }) => dishes.slice(0, 2)).slice(0, 12)} />
       <Reviews />
 
-      <Section title="Shop by categories" intro="Choose your event to see the menus that suit it, or make your own menu." tone="sand">
-        <CategoryCards />
+      <Section title="Events" intro="Choose your event to see its menus, or make your own menu." tone="sand">
+        <EventCards />
       </Section>
       {menus.length > 0 && (
         <Section
@@ -62,6 +64,11 @@ export default async function HomePage() {
           link={{ href: "/catering", label: "See every menu" }}
         >
           <MenuGrid menus={menus} />
+        </Section>
+      )}
+      {categories.some(isMenuCategory) && (
+        <Section title="Menu categories">
+          <MenuCategoryCards />
         </Section>
       )}
       <SnackCategories tone="sand" />

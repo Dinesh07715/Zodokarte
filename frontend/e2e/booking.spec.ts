@@ -615,6 +615,41 @@ test("another menu can be chosen on purpose, and a reload keeps it", async ({ pa
   await expect(summary.getByRole("heading", { name: "Festive Veg Spread" })).toBeVisible();
 });
 
+test("what was filled in is still there after a refresh and in a new tab, and can be cleared", async ({ page, context }) => {
+  await page.goto("/catering/book?menu=bagara-special");
+  await page.getByLabel("Number of guests").fill("40");
+  const day = await chooseDate(page, true);
+  await chooseSlot(page);
+  await fillAddress(page, newPhone());
+  const isKept = async (tab: Page) => {
+    await expect(tab.getByText("We kept the details you had filled in.")).toBeVisible();
+    await expect(tab.getByLabel("Number of guests")).toHaveValue("40");
+    await expect(tab.getByRole("button", { name: day })).toHaveAttribute("aria-pressed", "true");
+    await expect(tab.getByLabel("Name")).toHaveValue("Browser Test");
+    await expect(tab.getByLabel("PIN code")).toHaveValue("500050");
+  };
+  await page.reload();
+  await isKept(page);
+  await page.close();
+  const later = await context.newPage();
+  await later.goto("/catering/book?menu=bagara-special");
+  await isKept(later);
+  await expectAccessible(later);
+  // Also once the event has been checked.
+  await continueBooking(later);
+  const summary = (tab: Page) => tab.getByRole("region", { name: "Order summary" });
+  await expect(summary(later)).toContainText("Browser Test");
+  await later.close();
+  const last = await context.newPage();
+  await last.goto("/catering/book?menu=bagara-special");
+  await expect(summary(last)).toContainText("Browser Test");
+  await last.getByRole("button", { name: "Clear and start again" }).click();
+  await expect(last.getByLabel("Name")).toHaveValue("");
+  await last.reload();
+  await expect(last.getByLabel("Name")).toHaveValue("");
+  await expect(last.getByRole("button", { name: "Clear and start again" })).toHaveCount(0);
+});
+
 test("an event that cannot be booked is refused with the reason, and can be corrected", async ({ page, isMobile }) => {
   await page.goto("/catering/book");
   await page.getByLabel("Number of guests").fill("20");

@@ -126,6 +126,70 @@ test("the owner adds a type of event, and its guests start at its own minimum", 
   await expect(page.getByRole("button", { name: "Change Housewarmings" })).toHaveCount(1);
 });
 
+test("an event shows only its own menus, which can be added from it", async ({ page, browser }) => {
+  test.setTimeout(60_000);
+  const [name, menu] = [unique("event"), unique("event menu")];
+  await openAdmin(page, "/admin/events");
+  await page.getByRole("button", { name: "Add event" }).click();
+  const eventForm = page.getByRole("form", { name: "New event" });
+  await eventForm.getByLabel("Name").fill(name);
+  await eventForm.getByRole("button", { name: "Add event" }).click();
+  const row = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: `Change ${name}` }) });
+  await expect(row).toContainText("No menus yet");
+
+  // Without one it says so, and does not show the menus of others.
+  const visitor = await (await browser.newContext()).newPage();
+  const card = visitor.getByRole("link", { name: `See menus for ${name.toLowerCase()}` });
+  await expect(async () => {
+    await visitor.goto("/");
+    await expect(card).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await card.click();
+  await expect(visitor.getByText(`There is no set menu for ${name} yet.`)).toBeVisible();
+  await expect(visitor.getByRole("main").getByRole("link", { name: /^Book Now/ })).toHaveCount(0);
+  await expectAccessible(visitor);
+  const address = visitor.url();
+
+  await row.getByRole("link", { name: `Add menu for ${name}` }).click();
+  const form = page.getByRole("form", { name: "Add menu" });
+  await expect(form.getByLabel(name, { exact: true })).toBeChecked();
+  await form.getByLabel("Name", { exact: true }).fill(menu);
+  await form.getByLabel("Price per person, in rupees").fill("150");
+  await form.getByLabel("Fewest guests").fill("10");
+  await form.getByLabel("White Rice", { exact: true }).check();
+  await expectAccessible(page);
+  await form.getByRole("button", { name: "Add menu to the website" }).click();
+  await expect(page.getByRole("heading", { name: menu, level: 1 })).toBeVisible();
+
+  const onSite = (title: string) => visitor.getByRole("main").getByRole("article").filter({ has: visitor.getByRole("heading", { name: title }) }).getByRole("link", { name: /^Book Now/ });
+  await expect(async () => {
+    await visitor.goto(address);
+    await expect(onSite(menu)).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await expect(visitor.getByRole("main").getByRole("link", { name: /^Book Now/ })).toHaveCount(1);
+  await visitor.goto("/catering");
+  await expect(onSite(menu)).toBeVisible();
+
+  // Taken off the event, it stays under Catering.
+  await expect(page.getByRole("checkbox", { name, exact: true })).toBeChecked();
+  await page.getByRole("checkbox", { name, exact: true }).uncheck();
+  await page.getByRole("button", { name: "Save details" }).click();
+  await expect(async () => {
+    await visitor.goto(address);
+    await expect(visitor.getByText(`There is no set menu for ${name} yet.`)).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await visitor.goto("/catering");
+  await expect(onSite(menu)).toBeVisible();
+
+  await page.getByRole("button", { name: `Delete ${menu}` }).click();
+  await page.getByRole("button", { name: "Yes, delete it" }).click();
+  await expect(page).toHaveURL(/\/admin\/menus$/);
+  await page.goto("/admin/events");
+  await page.getByRole("button", { name: `Delete ${name}` }).click();
+  await page.getByRole("button", { name: "Yes, delete it" }).click();
+  await expect(page.getByRole("button", { name: `Change ${name}` })).toHaveCount(0);
+});
+
 test("today's menu is switched off and on", async ({ page, browser }) => {
   await openAdmin(page, "/admin/daily-menu");
   const visitor = await (await browser.newContext()).newPage();

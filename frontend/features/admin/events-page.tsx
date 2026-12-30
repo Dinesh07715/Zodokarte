@@ -3,11 +3,12 @@
 import { useQuery } from "@tanstack/react-query";
 import Image from "next/image";
 import { useState } from "react";
+import { ButtonLink } from "@/components/button-link";
 import { Button, Checkbox, ErrorNotice, TextArea, TextField } from "@/components/form";
 import { LoadState } from "@/components/loading";
 import { TextLink } from "@/components/section";
 import { SimpleRowsSkeleton } from "@/components/skeletons";
-import { allEvents, eventPhoto, EVENTS, slugOf, type CateredEvent } from "@/features/catering/events";
+import { allEvents, eventPhoto, EVENTS, slugOf, suitsByCategory, type CateredEvent } from "@/features/catering/events";
 import { savedEvents, type SavedEvent } from "@/features/settings/schemas";
 import { request } from "@/lib/browser-api";
 import { AdminTitle } from "./admin-shell";
@@ -22,8 +23,12 @@ const PHOTOS = "website.categoryPhotos";
 const photosOf = (setting: Setting) => (setting.values?.[PHOTOS] ?? {}) as Record<string, string>;
 const isBuiltIn = (event: CateredEvent) => EVENTS.some(({ slug }) => slug === event.slug);
 
+const useMenus = () => useQuery({ queryKey: ["admin", "menus"], queryFn: () => request(menuList, "GET", "/admin/menus") });
+
 export function EventsPage() {
   const setting = useSetting("catering.events", savedEvents);
+  const menus = useMenus();
+  const menusOf = (event: CateredEvent) => (menus.data ?? []).filter((menu) => event.menus.includes(menu.slug) || suitsByCategory(event, menu.category)).map(({ name, isActive }) => (isActive ? name : `${name} (hidden)`));
   const place = useDraft<{ open: string | null }>("events-open", { open: null });
   const { open } = place.draft;
   const setOpen = (slug: string | null) => place.setDraft({ open: slug });
@@ -39,7 +44,7 @@ export function EventsPage() {
     <div className="max-w-3xl">
       <div className="flex flex-wrap items-start justify-between gap-x-4 mb-8">
         <AdminTitle title="Types of events">
-          <p>Such as Weddings or Birthday parties. Customers see them on the home page and under Catering, and choose a menu from there.</p>
+          <p>Such as Weddings or Birthday parties. Customers see them under Events on the home page, and choose a menu from there.</p>
         </AdminTitle>
         {events && open !== "new" && <Button onClick={() => setOpen("new")}>Add event</Button>}
       </div>
@@ -66,11 +71,15 @@ export function EventsPage() {
                   <div className="min-w-0 flex-1 basis-60">
                     <p className="text-lg font-medium">{event.name}</p>
                     {event.text && <p>{event.text}</p>}
+                    {menus.data && <p>{menusOf(event).length > 0 ? `Menus: ${menusOf(event).join(", ")}` : "No menus yet"}</p>}
                     <p className="text-muted">
                       {event.minGuests ? `${event.minGuests} guests or more` : "The minimum of each menu counts"}
                       {event.isActive === false && <strong className="font-semibold text-terracotta">. Hidden</strong>}
                     </p>
                   </div>
+                  <ButtonLink href={`/admin/menus/new?event=${encodeURIComponent(event.slug)}`} variant="secondary">
+                    Add menu<span className="sr-only"> for {event.name}</span>
+                  </ButtonLink>
                   <Button variant="secondary" aria-label={`Change ${event.name}`} onClick={() => setOpen(event.slug)}>
                     Change
                   </Button>
@@ -88,7 +97,7 @@ export function EventsPage() {
 }
 
 function EventForm({ event, events, setting, onClose }: { event?: CateredEvent; events: CateredEvent[]; setting: Setting; onClose: () => void }) {
-  const menus = useQuery({ queryKey: ["admin", "menus"], queryFn: () => request(menuList, "GET", "/admin/menus") });
+  const menus = useMenus();
   const photos = photosOf(setting);
   const { draft, setDraft, forget, notice } = useDraft(`event-${event?.slug ?? "new"}`, {
     name: event?.name ?? "",
@@ -132,7 +141,7 @@ function EventForm({ event, events, setting, onClose }: { event?: CateredEvent; 
       <PhotoField label="Photograph (optional)" folder="site" value={draft.photo} onChange={(photo) => setDraft((now) => ({ ...now, photo }))} />
       <fieldset>
         <legend className="font-medium">Menus for this event</legend>
-        <p className="text-muted">Tick none to show all your menus. Menus in a menu category of the same name are always shown.</p>
+        <p className="text-muted">Customers see these when they press See menus. Menus in a menu category of the same name are always shown.</p>
         <LoadState query={menus} label="menus">
           <SimpleRowsSkeleton count={2} />
         </LoadState>

@@ -16,7 +16,7 @@ import { AddressField } from "@/features/places/address-field";
 import { useChosenPlace, type Chosen } from "@/features/places/use-chosen-place";
 import { request } from "@/lib/browser-api";
 import { contactFields, optionalText, pincodeText } from "@/lib/fields";
-import { draftStore } from "@/lib/draft";
+import { draftStore, FOR_A_DAY } from "@/lib/draft";
 import { longDate } from "@/lib/format";
 import { eventCheck, mealTimes, ONION_NAMES, reach, SLOT_NAMES, SLOTS, slotText, type DeliverySlots } from "./api";
 import type { BookableMenu, BookingRules } from "./booking-wizard";
@@ -51,7 +51,7 @@ interface Limits {
 }
 type Schema = ReturnType<typeof eventSchema>;
 type Input = z.input<Schema>;
-const drafts = draftStore<{ typed: Input; place?: Chosen }>("event", 4);
+export const eventDrafts = draftStore<{ typed: Input; place?: Chosen }>("event", 4, FOR_A_DAY);
 
 /** The API's shape of the same answers. */
 const toPayload = (v: z.output<Schema>) => ({
@@ -112,9 +112,9 @@ function Fields({ rules, deliverySlots, takesOnionPreference, menu, today, event
   const queryClient = useQueryClient();
   const offered = SLOTS.filter((s) => deliverySlots[s].length > 0 && (!menu || menu.meals.includes(s)));
   const { minGuests, maxGuests } = menu ?? rules;
-  const [draft] = useState(drafts.read);
+  const [draft] = useState(eventDrafts.read);
   // Starts at the fewest the menu or event is cooked for, also when fewer were typed for another one.
-  const start = (typed: Input): Partial<Input> => (/^\d+$/.test(typed.guests.trim()) && Number(typed.guests) >= minGuests ? {} : { guests: String(minGuests), date: "" });
+  const start = (typed: Input): Partial<Input> => ({ ...(typed.date < today && { date: "" }), ...(/^\d+$/.test(typed.guests.trim()) && Number(typed.guests) >= minGuests ? {} : { guests: String(minGuests), date: "" }) });
   const typedBefore = draft?.typed ?? event?.typed;
   const usual = draft || event ? undefined : addresses.find((a) => a.isDefault);
   const { register, handleSubmit, formState, setValue, getValues, control } = useForm<Input, unknown, z.output<Schema>>({
@@ -170,7 +170,7 @@ function Fields({ rules, deliverySlots, takesOnionPreference, menu, today, event
   const { chosen } = place;
   const untouched = useRef(typed);
   useEffect(() => {
-    if (typed !== untouched.current) drafts.save({ typed: JSON.parse(typed) as Input, place: chosen });
+    if (typed !== untouched.current) eventDrafts.save({ typed: JSON.parse(typed) as Input, place: chosen });
   }, [typed, chosen]);
   const choice = useAddressChoice(addresses, saved, (picked) => {
     const values = picked ? { ...addressFields(picked), pincode: picked.pincode } : { addressLine: "", landmark: "", state: "", pincode: "" };
@@ -182,7 +182,7 @@ function Fields({ rules, deliverySlots, takesOnionPreference, menu, today, event
     mutationFn: ({ payload: { eventDate, slot, deliverySlot, guestCount, venue } }: Omit<CheckedEvent, "isDeliveryChecked">) =>
       request(eventCheck, "POST", "/bookings/check", { eventDate, slot, deliverySlot, guestCount, pincode: venue.pincode, placeId: venue.placeId, ...place.destination(venue) }),
     onSuccess: ({ isDeliveryChecked }, checked) => {
-      drafts.forget();
+      eventDrafts.forget();
       return onAvailable({ ...checked, isDeliveryChecked });
     },
     // The calendar was drawn earlier; the date may have been taken since.

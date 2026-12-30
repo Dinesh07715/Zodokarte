@@ -18,6 +18,7 @@ import { CategoryField, useGroups, useMenuCategoryChoice } from "./category-fiel
 import { ConfirmDelete, DeleteButton } from "./delete-button";
 import { DishPicker, type PickableDish } from "./dish-picker";
 import { DISHES_KEY, useDishes } from "./dishes-page";
+import { EventsField, saveMenuEvents } from "./menu-events";
 import { FreshForm, useFreshAfter } from "./fresh-form";
 import { useDraft } from "./use-draft";
 import { useSetting } from "./use-setting";
@@ -104,16 +105,20 @@ export const NewMenuPage = () => <FreshForm form={NewMenu} />;
 function NewMenu({ onLeave }: { onLeave: () => void }) {
   const router = useRouter();
   const category = useMenuCategoryChoice();
-  const isBreakfast = useSearchParams().get("meal") === "breakfast";
-  const { draft: kept, setDraft: keep, forget, notice } = useDraft(isBreakfast ? "menu-new-breakfast" : "menu-new", {
+  const params = useSearchParams();
+  const isBreakfast = params.get("meal") === "breakfast";
+  /** Pressed "Add menu" beside an event. */
+  const forEvent = params.get("event");
+  const { draft: kept, setDraft: keep, forget, notice } = useDraft(forEvent ? `menu-new-${forEvent}` : isBreakfast ? "menu-new-breakfast" : "menu-new", {
     details: { name: "", category: "", pricePerPerson: "", minGuests: "", description: "", imageUrl: "" },
     chosen: [] as string[],
     /** Missing in a draft from before it could be chosen here. */
     meals: (isBreakfast ? ["BREAKFAST"] : [...SLOTS]) as Meal[] | undefined,
+    events: forEvent ? [forEvent] : ([] as string[]),
     /** Made, though a later step may have failed. Sent again it would be a second menu. */
     made: null as string | null,
   });
-  const { details: draft, made, meals = [...SLOTS] } = kept;
+  const { details: draft, made, meals = [...SLOTS], events = [] } = kept;
   const dishes = useDishes();
   // A dish may have been deleted since it was ticked.
   const chosen = dishes.data ? kept.chosen.filter((id) => dishes.data.some((dish) => dish.id === id)) : kept.chosen;
@@ -132,6 +137,7 @@ function NewMenu({ onLeave }: { onLeave: () => void }) {
       }
       const path = `/admin/menus/${encodeURIComponent(slug)}` as const;
       await requestChange(adminMenu, "PUT", `${path}/dishes`, { dishIds: chosen });
+      await saveMenuEvents(slug, events);
       if (isShown) await requestChange(adminMenu, "PATCH", `${path}/status`, { isActive: true });
       return slug;
     },
@@ -162,6 +168,7 @@ function NewMenu({ onLeave }: { onLeave: () => void }) {
           <TextField label="Price per person, in rupees" inputMode="decimal" required value={draft.pricePerPerson} onChange={(e) => setDraft({ ...draft, pricePerPerson: e.target.value })} />
           <TextField label="Fewest guests" inputMode="numeric" pattern="[0-9]+" required value={draft.minGuests} onChange={(e) => setDraft({ ...draft, minGuests: e.target.value })} />
           <MealsField meals={meals} onChange={(next) => keep((now) => ({ ...now, meals: next }))} />
+          <EventsField category={category.nameOf(draft.category)} chosen={events} onChange={(next) => keep((now) => ({ ...now, events: next }))} />
           <TextArea className="sm:col-span-2" label="Description (optional)" rows={2} maxLength={1000} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
           <div className="sm:col-span-2">
             <PhotoField label="Photograph (optional)" folder="menus" value={draft.imageUrl} onChange={(imageUrl) => setDraft((now) => ({ ...now, imageUrl }))} />
@@ -399,7 +406,7 @@ function MealsField({ meals, onChange }: { meals: Meal[]; onChange: (meals: Meal
 
 function DetailsForm({ menu, busy, onSave }: { menu: AdminMenu; busy: boolean; onSave: (body: object) => void }) {
   const category = useMenuCategoryChoice();
-  const saving = useMutation({ mutationFn: category.save });
+  const client = useQueryClient();
   const { draft, setDraft, forget, notice } = useDraft(`menu-${menu.slug}`, {
     name: menu.name,
     description: menu.description ?? "",
@@ -412,6 +419,15 @@ function DetailsForm({ menu, busy, onSave }: { menu: AdminMenu; busy: boolean; o
     sortOrder: String(menu.sortOrder),
     imageUrl: menu.imageUrl ?? "",
     imageAlt: menu.imageAlt ?? "",
+    events: null as string[] | null,
+  });
+  const saving = useMutation({
+    mutationFn: async (categoryId: string) => {
+      const id = await category.save(categoryId);
+      if (draft.events) await saveMenuEvents(menu.slug, draft.events);
+      return id;
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: ["admin", "settings"] }),
   });
   const { meals } = draft;
   return (
@@ -425,6 +441,8 @@ function DetailsForm({ menu, busy, onSave }: { menu: AdminMenu; busy: boolean; o
             forget();
             onSave({
               ...draft,
+              // Saved already, with the events.
+              events: undefined,
               categoryId,
               minGuests: Number(draft.minGuests),
               maxGuests: draft.maxGuests.trim() ? Number(draft.maxGuests) : null,
@@ -446,6 +464,7 @@ function DetailsForm({ menu, busy, onSave }: { menu: AdminMenu; busy: boolean; o
       {meals && (
         <MealsField meals={meals} onChange={(next) => setDraft({ ...draft, meals: next })} />
       )}
+      <EventsField menu={menu.slug} category={category.nameOf(draft.categoryId)} chosen={draft.events ?? null} onChange={(events) => setDraft({ ...draft, events })} />
       <Checkbox label="Put it first on the home page" checked={draft.isFeatured} onChange={(e) => setDraft({ ...draft, isFeatured: e.target.checked })} />
       <div className="space-y-4 sm:col-span-2">
         <PhotoField label="Photograph" folder="menus" value={draft.imageUrl} onChange={(imageUrl) => setDraft((now) => ({ ...now, imageUrl }))} />
