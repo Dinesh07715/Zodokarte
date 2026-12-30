@@ -13,7 +13,7 @@ import { LoadState } from "@/components/loading";
 import { SimpleRowsSkeleton } from "@/components/skeletons";
 
 const KEY = ["admin", "staff"];
-const MIN_PASSWORD = 12;
+const MIN_PASSWORD = 8;
 
 export function StaffPage() {
   const me = useSession().data?.user;

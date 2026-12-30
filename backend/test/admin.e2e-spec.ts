@@ -180,7 +180,7 @@ describe('customers', () => {
 
 describe('staff accounts', () => {
   const login = (email: string, password: string) => t.agent().post(`${V1}/auth/staff/login`).send({ email, password });
-  const person = { name: 'Ravi', email: 'Ravi@Example.com', role: 'STAFF', password: 'a long first password' };
+  const person = { name: 'Ravi', email: 'Ravi@Example.com', role: 'STAFF', password: 'eight 88' };
 
   it('are managed by super admins only', async () => {
     for (const agent of [customer, staff, owner]) {
@@ -193,7 +193,7 @@ describe('staff accounts', () => {
     const ravi = (res.body as { id: string; email: string }[]).find((s) => s.email === 'ravi@example.com')!;
     expect(ravi).toMatchObject({ name: 'Ravi', role: 'STAFF', status: 'ACTIVE' });
     await superAdmin.post(`${V1}/admin/staff`).send(person).expect(409);
-    await superAdmin.post(`${V1}/admin/staff`).send({ ...person, email: 'x@example.com', password: 'short' }).expect(400);
+    await superAdmin.post(`${V1}/admin/staff`).send({ ...person, email: 'x@example.com', password: 'seven 7' }).expect(400);
     await superAdmin.post(`${V1}/admin/staff`).send({ ...person, email: 'x@example.com', role: 'CUSTOMER' }).expect(400);
 
     await login('ravi@example.com', person.password).expect(204);

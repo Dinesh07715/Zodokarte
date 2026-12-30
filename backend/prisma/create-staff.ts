@@ -13,8 +13,8 @@ const email = values.email?.toLowerCase();
 const role = Object.values(UserRole).find((r) => r === values.role && r !== 'CUSTOMER');
 const password = process.env.STAFF_PASSWORD ?? '';
 
-if (!email?.includes('@') || !role || password.length < 12) {
-  console.error('Usage: STAFF_PASSWORD=<12+ characters> npm run staff:create -- --email name@example.com --role STAFF|ADMIN|SUPER_ADMIN\n   or: STAFF_PASSWORD=<12+ characters> npm run staff:create -- --email name@example.com --reset');
+if (!email?.includes('@') || !role || password.length < 8) {
+  console.error('Usage: STAFF_PASSWORD=<8+ characters> npm run staff:create -- --email name@example.com --role STAFF|ADMIN|SUPER_ADMIN\n   or: STAFF_PASSWORD=<8+ characters> npm run staff:create -- --email name@example.com --reset');
   process.exit(1);
 }
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });

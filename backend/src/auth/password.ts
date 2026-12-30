@@ -9,4 +9,4 @@ export const hashPassword = (password: string) => hash(password, OPTIONS);
 export const verifyPassword = (passwordHash: string, password: string) => verify(passwordHash, password);
 
 /** Length protects better than required symbols, which people meet with "Password1!". */
-export const IsNewPassword = () => applyDecorators(IsString(), MinLength(12, { message: 'Use at least 12 characters.' }), MaxLength(200));
+export const IsNewPassword = () => applyDecorators(IsString(), MinLength(8, { message: 'Use at least 8 characters.' }), MaxLength(200));

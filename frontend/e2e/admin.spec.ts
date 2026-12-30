@@ -465,7 +465,7 @@ test("a super admin adds staff, who see less and choose their own password", asy
   const form = page.getByRole("form", { name: "Add a person" });
   await form.getByLabel("Name").fill("Sample staff");
   await form.getByLabel("Email").fill(email);
-  await form.getByLabel("First password").fill("first long password");
+  await form.getByLabel("First password").fill("first 88");
   await form.getByRole("button", { name: "Add person" }).click();
   const row = page.getByRole("listitem").filter({ hasText: email });
   await expect(row.getByText("Has not signed in yet")).toBeVisible();
@@ -477,7 +477,7 @@ test("a super admin adds staff, who see less and choose their own password", asy
     await staff.getByRole("button", { name: "Sign in" }).click();
   };
   await staff.goto("/admin/login");
-  await signIn("first long password");
+  await signIn("first 88");
   await expect(staff.getByRole("heading", { name: "Dashboard" })).toBeVisible();
   await expect(staff.getByText("Pending bookings")).toBeVisible();
   await expect(staff.getByText("Total revenue")).toHaveCount(0);
@@ -494,7 +494,7 @@ test("a super admin adds staff, who see less and choose their own password", asy
   await expect(staff.getByRole("main").getByRole("alert")).toBeVisible();
 
   await staff.goto("/admin/profile");
-  await staff.getByLabel("Current password").fill("first long password");
+  await staff.getByLabel("Current password").fill("first 88");
   await staff.getByLabel("New password", { exact: true }).fill("second long password");
   await staff.getByLabel("New password again").fill("something else");
   await expect(staff.getByText("This is not the same password.")).toBeVisible();
